@@ -1,0 +1,279 @@
+import type {
+  Id,
+  ModifierDef,
+  StatDef,
+  WorldBundle,
+} from '../content/types';
+import { type CompiledExpr, compileExpr, evalExpr } from '../expr';
+import type { PlayerState } from '../state/types';
+
+interface BundleStatCache {
+  statsSource: readonly StatDef[];
+  statsCount: number;
+  statsById: Map<Id, StatDef>;
+  compiledFormulas: Map<string, CompiledExpr>;
+}
+
+interface ModifierTotals {
+  add: number;
+  mul: number;
+}
+
+const bundleCache = new WeakMap<WorldBundle, BundleStatCache>();
+
+function buildStatMap(stats: readonly StatDef[]): Map<Id, StatDef> {
+  const map = new Map<Id, StatDef>();
+  for (const stat of stats) {
+    map.set(stat.id, stat);
+  }
+  return map;
+}
+
+function getBundleCache(bundle: WorldBundle): BundleStatCache {
+  const stats = bundle.manifest.stats;
+  let cache = bundleCache.get(bundle);
+  if (!cache) {
+    cache = {
+      statsSource: stats,
+      statsCount: stats.length,
+      statsById: buildStatMap(stats),
+      compiledFormulas: new Map(),
+    };
+    bundleCache.set(bundle, cache);
+    return cache;
+  }
+
+  if (cache.statsSource !== stats || cache.statsCount !== stats.length) {
+    cache.statsSource = stats;
+    cache.statsCount = stats.length;
+    cache.statsById = buildStatMap(stats);
+  }
+
+  return cache;
+}
+
+function getCompiledExpr(
+  cache: BundleStatCache,
+  formula: string,
+): CompiledExpr {
+  let compiled = cache.compiledFormulas.get(formula);
+  if (!compiled) {
+    compiled = compileExpr(formula);
+    cache.compiledFormulas.set(formula, compiled);
+  }
+  return compiled;
+}
+
+function buildModifierTotals(
+  bundle: WorldBundle,
+  player: PlayerState,
+): Map<Id, ModifierTotals> {
+  const totals = new Map<Id, ModifierTotals>();
+  for (const mod of collectModifiers(bundle, player)) {
+    const entry = totals.get(mod.stat);
+    if (entry) {
+      entry.add += mod.add ?? 0;
+      entry.mul += mod.mul ?? 0;
+    } else {
+      totals.set(mod.stat, {
+        add: mod.add ?? 0,
+        mul: mod.mul ?? 0,
+      });
+    }
+  }
+  return totals;
+}
+
+function applyModifiers(
+  baseValue: number,
+  statId: Id,
+  modifierTotals: Map<Id, ModifierTotals>,
+): number {
+  const mod = modifierTotals.get(statId);
+  if (!mod) {
+    return baseValue === 0 ? 0 : baseValue;
+  }
+  const result = (baseValue + mod.add) * (1 + mod.mul);
+  return result === 0 ? 0 : result;
+}
+
+function formatCyclePath(visiting: Set<string>, nextKey: string): string {
+  return [...visiting, nextKey]
+    .map((key) =>
+      key.startsWith('max:') ? `${key.slice(4)}上限` : key.slice(5),
+    )
+    .join(' -> ');
+}
+
+function evalStatFormula(
+  bundle: WorldBundle,
+  player: PlayerState,
+  formula: string,
+  modifierTotals: Map<Id, ModifierTotals>,
+  visiting: Set<string>,
+): number {
+  const cache = getBundleCache(bundle);
+  const expr = getCompiledExpr(cache, formula);
+
+  return evalExpr(expr, (path) => {
+    // 裸名与 `self.<statId>` 均解析为同一玩家对应属性的最终值
+    const targetId = path.startsWith('self.') ? path.slice(5) : path;
+    if (!cache.statsById.has(targetId)) {
+      return undefined;
+    }
+    return evalStatInternal(
+      bundle,
+      player,
+      targetId,
+      modifierTotals,
+      visiting,
+    );
+  });
+}
+
+function evalStatMaxInternal(
+  bundle: WorldBundle,
+  player: PlayerState,
+  statId: Id,
+  modifierTotals: Map<Id, ModifierTotals>,
+  visiting: Set<string>,
+): number {
+  const cache = getBundleCache(bundle);
+  const statDef = cache.statsById.get(statId);
+  if (!statDef) {
+    throw new Error(`未知属性 "${statId}"`);
+  }
+  if (statDef.kind !== 'resource') {
+    throw new Error(`属性 "${statId}" 不是资源类型，无法获取上限`);
+  }
+
+  const visitKey = `max:${statId}`;
+  if (visiting.has(visitKey)) {
+    throw new Error(
+      `属性公式存在循环依赖：${formatCyclePath(visiting, visitKey)}`,
+    );
+  }
+
+  visiting.add(visitKey);
+  try {
+    const rawMax =
+      statDef.max !== undefined
+        ? evalStatFormula(
+            bundle,
+            player,
+            statDef.max,
+            modifierTotals,
+            visiting,
+          )
+        : (statDef.default ?? 0);
+
+    // 针对资源属性 id 的修正器统一作用于其上限；当前值以原始数值保存在 player.stats 中
+    return applyModifiers(rawMax, statId, modifierTotals);
+  } finally {
+    visiting.delete(visitKey);
+  }
+}
+
+function evalStatInternal(
+  bundle: WorldBundle,
+  player: PlayerState,
+  statId: Id,
+  modifierTotals: Map<Id, ModifierTotals>,
+  visiting: Set<string>,
+): number {
+  const cache = getBundleCache(bundle);
+  const statDef = cache.statsById.get(statId);
+  if (!statDef) {
+    throw new Error(`未知属性 "${statId}"`);
+  }
+
+  const visitKey = `stat:${statId}`;
+  if (visiting.has(visitKey)) {
+    throw new Error(
+      `属性公式存在循环依赖：${formatCyclePath(visiting, visitKey)}`,
+    );
+  }
+
+  visiting.add(visitKey);
+  try {
+    if (statDef.kind === 'base') {
+      const raw = Object.hasOwn(player.stats, statId)
+        ? player.stats[statId]
+        : undefined;
+      return applyModifiers(raw ?? statDef.default ?? 0, statId, modifierTotals);
+    }
+
+    if (statDef.kind === 'derived') {
+      if (statDef.formula === undefined) {
+        throw new Error(`派生属性 "${statId}" 缺少公式`);
+      }
+      const computed = evalStatFormula(
+        bundle,
+        player,
+        statDef.formula,
+        modifierTotals,
+        visiting,
+      );
+      return applyModifiers(computed, statId, modifierTotals);
+    }
+
+    const max = evalStatMaxInternal(
+      bundle,
+      player,
+      statId,
+      modifierTotals,
+      visiting,
+    );
+    const raw = Object.hasOwn(player.stats, statId)
+      ? player.stats[statId]
+      : undefined;
+    const current = raw ?? statDef.default ?? max;
+    return Math.min(current, max);
+  } finally {
+    visiting.delete(visitKey);
+  }
+}
+
+/**
+ * 收集玩家当前生效的所有属性修正器（M1 仅来自已装备物品）。
+ */
+export function collectModifiers(
+  bundle: WorldBundle,
+  player: PlayerState,
+): ModifierDef[] {
+  const modifiers: ModifierDef[] = [];
+  for (const itemId of Object.values(player.equipment)) {
+    if (!itemId || !Object.hasOwn(bundle.items, itemId)) {
+      continue;
+    }
+    const itemDef = bundle.items[itemId];
+    if (itemDef) {
+      modifiers.push(...itemDef.modifiers);
+    }
+  }
+  return modifiers;
+}
+
+/**
+ * 计算玩家指定属性的最终值。
+ */
+export function getStat(
+  bundle: WorldBundle,
+  player: PlayerState,
+  statId: Id,
+): number {
+  const modifierTotals = buildModifierTotals(bundle, player);
+  return evalStatInternal(bundle, player, statId, modifierTotals, new Set());
+}
+
+/**
+ * 计算玩家指定资源属性的上限值；非资源属性或未知属性将抛出错误。
+ */
+export function getStatMax(
+  bundle: WorldBundle,
+  player: PlayerState,
+  statId: Id,
+): number {
+  const modifierTotals = buildModifierTotals(bundle, player);
+  return evalStatMaxInternal(bundle, player, statId, modifierTotals, new Set());
+}
