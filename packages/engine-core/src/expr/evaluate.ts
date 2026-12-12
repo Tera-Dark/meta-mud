@@ -36,17 +36,17 @@ const EAGER_BINARY_OPS: Record<
   '>=': (l, r) => (l >= r ? 1 : 0),
 };
 
-const FUNCTION_IMPLS: Record<string, (args: number[]) => number> = {
-  min: (args) => Math.min(...args),
-  max: (args) => Math.max(...args),
-  floor: (args) => Math.floor(args[0] ?? 0),
-  ceil: (args) => Math.ceil(args[0] ?? 0),
-  round: (args) => Math.round(args[0] ?? 0),
-  abs: (args) => Math.abs(args[0] ?? 0),
-  sqrt: (args) => Math.sqrt(args[0] ?? 0),
-  pow: (args) => Math.pow(args[0] ?? 0, args[1] ?? 0),
-  clamp: (args) => Math.min(Math.max(args[0] ?? 0, args[1] ?? 0), args[2] ?? 0),
-};
+const FUNCTION_IMPLS = new Map<string, (args: number[]) => number>([
+  ['min', (args) => Math.min(...args)],
+  ['max', (args) => Math.max(...args)],
+  ['floor', (args) => Math.floor(args[0] ?? 0)],
+  ['ceil', (args) => Math.ceil(args[0] ?? 0)],
+  ['round', (args) => Math.round(args[0] ?? 0)],
+  ['abs', (args) => Math.abs(args[0] ?? 0)],
+  ['sqrt', (args) => Math.sqrt(args[0] ?? 0)],
+  ['pow', (args) => Math.pow(args[0] ?? 0, args[1] ?? 0)],
+  ['clamp', (args) => Math.min(Math.max(args[0] ?? 0, args[1] ?? 0), args[2] ?? 0)],
+]);
 
 function evalNode(
   node: ExprNode,
@@ -98,7 +98,7 @@ function evalNode(
     }
 
     case 'call': {
-      const impl = FUNCTION_IMPLS[node.name];
+      const impl = FUNCTION_IMPLS.get(node.name);
       if (!impl) {
         throw new ExprEvalError(`未知函数 ${node.name}`);
       }

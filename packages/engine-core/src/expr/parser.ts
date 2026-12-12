@@ -12,17 +12,17 @@ export const EXPR_FUNCTIONS: readonly string[] = [
   'clamp',
 ];
 
-const FUNCTION_ARITY: Record<string, readonly [number, number]> = {
-  min: [1, Infinity],
-  max: [1, Infinity],
-  floor: [1, 1],
-  ceil: [1, 1],
-  round: [1, 1],
-  abs: [1, 1],
-  sqrt: [1, 1],
-  pow: [2, 2],
-  clamp: [3, 3],
-};
+const FUNCTION_ARITY = new Map<string, readonly [number, number]>([
+  ['min', [1, Infinity]],
+  ['max', [1, Infinity]],
+  ['floor', [1, 1]],
+  ['ceil', [1, 1]],
+  ['round', [1, 1]],
+  ['abs', [1, 1]],
+  ['sqrt', [1, 1]],
+  ['pow', [2, 2]],
+  ['clamp', [3, 3]],
+]);
 
 export type BinaryOp =
   | '+'
@@ -244,7 +244,7 @@ class Parser {
     }
 
     if (this.peek().type === 'lparen') {
-      const arity = FUNCTION_ARITY[path];
+      const arity = FUNCTION_ARITY.get(path);
       if (!arity) {
         throw new ExprSyntaxError(`未知函数 ${path}`, startPos);
       }

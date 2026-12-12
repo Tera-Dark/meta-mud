@@ -112,6 +112,18 @@ test('语法错误带位置', () => {
 test('未知函数与参数数量校验在编译期报错', () => {
   expect(() => compileExpr('self.foo(1)')).toThrow(ExprSyntaxError);
   expect(() => compileExpr('self.foo(1)')).toThrow(/未知函数 self\.foo/);
+  expect(() => compileExpr('toString()')).toThrow(ExprSyntaxError);
+  expect(() => compileExpr('toString()')).toThrow(/未知函数 toString/);
+  expect(() => compileExpr('constructor(1)')).toThrow(ExprSyntaxError);
+  expect(() => compileExpr('constructor(1)')).toThrow(/未知函数 constructor/);
+  expect(() => compileExpr('valueOf()')).toThrow(/未知函数 valueOf/);
+  expect(() => compileExpr('__proto__()')).toThrow(/未知函数 __proto__/);
+  expect(() =>
+    evalExpr(
+      { src: 'toString()', ast: { type: 'call', name: 'toString', args: [] }, identifiers: [] },
+      () => undefined,
+    ),
+  ).toThrow(ExprEvalError);
   expect(() => compileExpr('min()')).toThrow(ExprSyntaxError);
   expect(() => compileExpr('floor(1, 2)')).toThrow(ExprSyntaxError);
   expect(() => compileExpr('pow(2)')).toThrow(ExprSyntaxError);
