@@ -83,3 +83,25 @@ export function countItem(stacks: readonly ItemStack[], item: Id): number {
   }
   return total;
 }
+
+/**
+ * 按物品 ID 合并统计堆列表中的有效数量，保持首次出现的顺序。
+ */
+export function groupStacksByItem(stacks: readonly ItemStack[]): ItemStack[] {
+  const result: ItemStack[] = [];
+  const byId = new Map<Id, ItemStack>();
+  for (const stack of stacks) {
+    if (stack.count <= 0) {
+      continue;
+    }
+    const existing = byId.get(stack.item);
+    if (existing) {
+      existing.count += stack.count;
+    } else {
+      const merged: ItemStack = { item: stack.item, count: stack.count };
+      byId.set(stack.item, merged);
+      result.push(merged);
+    }
+  }
+  return result;
+}

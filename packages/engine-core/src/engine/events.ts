@@ -1,4 +1,11 @@
-import type { FlagValue, Id, ItemDef, WorldBundle } from '../content/types';
+import type {
+  FlagValue,
+  Id,
+  ItemDef,
+  ItemStack,
+  RoomDef,
+  WorldBundle,
+} from '../content/types';
 import {
   type GameState,
   LOG_LIMIT,
@@ -27,18 +34,25 @@ export type GameEvent =
     }
   | { type: 'timeAdvanced'; ticks: number };
 
-export function requirePlayer(state: GameState, playerId: Id): PlayerState {
+export function findPlayer(
+  state: GameState,
+  playerId: Id,
+): PlayerState | undefined {
   if (!Object.hasOwn(state.players, playerId)) {
-    throw new Error(`玩家不存在：${playerId}`);
+    return undefined;
   }
-  const player = state.players[playerId];
+  return state.players[playerId];
+}
+
+export function requirePlayer(state: GameState, playerId: Id): PlayerState {
+  const player = findPlayer(state, playerId);
   if (!player) {
     throw new Error(`玩家不存在：${playerId}`);
   }
   return player;
 }
 
-function requireItemDef(bundle: WorldBundle, itemId: Id): ItemDef {
+export function requireItemDef(bundle: WorldBundle, itemId: Id): ItemDef {
   if (!Object.hasOwn(bundle.items, itemId)) {
     throw new Error(`未知物品：${itemId}`);
   }
@@ -49,10 +63,24 @@ function requireItemDef(bundle: WorldBundle, itemId: Id): ItemDef {
   return def;
 }
 
-function requireRoom(bundle: WorldBundle, roomId: Id): void {
+export function requireRoom(bundle: WorldBundle, roomId: Id): RoomDef {
   if (!Object.hasOwn(bundle.rooms, roomId)) {
     throw new Error(`未知房间：${roomId}`);
   }
+  const room = bundle.rooms[roomId];
+  if (!room) {
+    throw new Error(`未知房间：${roomId}`);
+  }
+  return room;
+}
+
+export function getRoomStacks(
+  state: GameState,
+  roomId: Id,
+): ItemStack[] | undefined {
+  return Object.hasOwn(state.world.roomItems, roomId)
+    ? state.world.roomItems[roomId]
+    : undefined;
 }
 
 /**
@@ -107,9 +135,7 @@ export function applyEvent(
     case 'roomItemAdded': {
       requireRoom(bundle, ev.room);
       const def = requireItemDef(bundle, ev.item);
-      let stacks = Object.hasOwn(state.world.roomItems, ev.room)
-        ? state.world.roomItems[ev.room]
-        : undefined;
+      let stacks = getRoomStacks(state, ev.room);
       if (!stacks) {
         stacks = [];
         state.world.roomItems[ev.room] = stacks;
@@ -120,9 +146,7 @@ export function applyEvent(
 
     case 'roomItemRemoved': {
       requireRoom(bundle, ev.room);
-      const stacks = Object.hasOwn(state.world.roomItems, ev.room)
-        ? state.world.roomItems[ev.room]
-        : undefined;
+      const stacks = getRoomStacks(state, ev.room);
       if (stacks) {
         removeFromStacks(stacks, ev.item, ev.count);
       }

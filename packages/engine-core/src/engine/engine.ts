@@ -1,6 +1,8 @@
+import { builtinCommands as defaultBuiltinCommands } from '../commands';
 import type { Command } from '../commands/types';
 import type { Condition, Effect, Id, WorldBundle } from '../content/types';
-import { builtinConditions } from '../rules/conditions';
+import type { RngHolder } from '../rng';
+import { builtinConditions, createConditionChecker } from '../rules/conditions';
 import { builtinEffects } from '../rules/effects';
 import type { GameState } from '../state/types';
 import type {
@@ -57,7 +59,7 @@ export class Engine {
     bundle: WorldBundle,
     state: GameState,
     opts?: EngineOptions,
-    builtinCommands: Record<string, CommandHandler> = {},
+    builtinCommands: Record<string, CommandHandler> = defaultBuiltinCommands,
   ) {
     this.bundle = bundle;
     this._state = state;
@@ -80,30 +82,22 @@ export class Engine {
     return this._state;
   }
 
-  private createEvalContext(playerId: Id): EvalContext {
+  private createEvalContext(
+    playerId: Id,
+    rng: RngHolder = this._state,
+  ): EvalContext {
     return {
       bundle: this.bundle,
       state: this._state,
       playerId,
-      rng: this._state,
+      rng,
     };
   }
 
   private createCheck(
     evalCtx: EvalContext,
   ): (c: Condition) => boolean {
-    const condCtx: EvalContext & { check(c: Condition): boolean } = {
-      ...evalCtx,
-      check: (c) => check(c),
-    };
-    const check = (c: Condition): boolean => {
-      const handler = this.conditions.get(c.type);
-      if (!handler) {
-        throw new Error(`未知条件类型：${c.type}`);
-      }
-      return handler(c, condCtx);
-    };
-    return check;
+    return createConditionChecker(this.conditions, evalCtx);
   }
 
   dispatch(cmd: Command): DispatchResult {
@@ -183,9 +177,13 @@ export class Engine {
     };
   }
 
-  checkCondition(c: Condition, playerId: Id): boolean {
+  checkCondition(
+    c: Condition,
+    playerId: Id,
+    rng: RngHolder = this._state,
+  ): boolean {
     requirePlayer(this._state, playerId);
-    const check = this.createCheck(this.createEvalContext(playerId));
+    const check = this.createCheck(this.createEvalContext(playerId, rng));
     return check(c);
   }
 }

@@ -40,7 +40,22 @@ export { collectModifiers, getStat, getStatMax } from './systems/stats';
 export { getGameTime } from './systems/time';
 export type { GameTime } from './systems/time';
 export { addToStacks, countItem, removeFromStacks } from './systems/inventory';
+export { builtinCommands } from './commands';
 export type { Command } from './commands/types';
+export { getRoomView } from './view/roomView';
+export type {
+  RoomExitView,
+  RoomItemView,
+  RoomNpcView,
+  RoomView,
+} from './view/roomView';
+export { getPlayerView } from './view/playerView';
+export type {
+  PlayerEquipmentView,
+  PlayerInventoryView,
+  PlayerStatView,
+  PlayerView,
+} from './view/playerView';
 export { applyEvent } from './engine/events';
 export type { GameEvent } from './engine/events';
 export type {

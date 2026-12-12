@@ -1,0 +1,193 @@
+import {
+  Engine,
+  createNewGame,
+  getPlayerView,
+  getRoomView,
+  type EnginePlugin,
+} from '../src';
+import { miniWorld } from './fixtures/miniWorld';
+
+function setup(opts?: { plugins?: EnginePlugin[]; debug?: boolean; seed?: number }) {
+  const bundle = miniWorld();
+  const state = createNewGame(bundle, {
+    playerId: 'p1',
+    playerName: '张三',
+    seed: opts?.seed ?? 1,
+  });
+  const engine = new Engine(bundle, state, {
+    plugins: opts?.plugins,
+    debug: opts?.debug,
+  });
+  return { bundle, state, engine };
+}
+
+test('getRoomView：只含可见出口、toName 仅对去过的房间给出、包含物品与 NPC', () => {
+  const { bundle, state, engine } = setup({ debug: true });
+
+  // 初始广场：北(未去过，toName undefined)、东(可见)、下(不可见)
+  const v1 = getRoomView({ bundle, state }, 'p1');
+  expect(v1.id).toBe('room.square');
+  expect(v1.name).toBe('广场');
+  expect(v1.areaName).toBe('小镇');
+  expect(v1.description).toBe('小镇中央的青石广场。');
+  expect(v1.exits).toEqual([
+    { dir: '北', to: 'room.inn' },
+    { dir: '东', to: 'room.gate' },
+  ]);
+  expect(v1.exits[0]!.toName).toBeUndefined();
+  expect(v1.items).toEqual([]);
+  expect(v1.npcs).toEqual([]);
+
+  // 设置 cellar_found 后可见“下”
+  engine.dispatch({
+    type: 'debug.setFlag',
+    playerId: 'p1',
+    flag: 'cellar_found',
+  });
+  // 去客栈后再回来
+  engine.dispatch({ type: 'move', playerId: 'p1', dir: '北' });
+  const innView = getRoomView(engine, 'p1');
+  expect(innView.items).toEqual([{ item: 'item.sword', name: '木剑', count: 1 }]);
+  expect(innView.npcs).toEqual([{ id: 'npc.waiter', name: '店小二' }]);
+  expect(innView.exits).toEqual([
+    { dir: '南', to: 'room.square', toName: '广场' },
+  ]);
+
+  engine.dispatch({ type: 'move', playerId: 'p1', dir: '南' });
+  const v2 = getRoomView(engine, 'p1');
+  expect(v2.exits).toEqual([
+    { dir: '北', to: 'room.inn', toName: '客栈' },
+    { dir: '东', to: 'room.gate' },
+    { dir: '下', to: 'room.cellar' },
+  ]);
+  expect(v2.exits[0]!.toName).toBe('客栈');
+});
+
+test('getRoomView 含 chance 条件的可见出口不推进真实 state.rng 且支持插件条件', () => {
+  const plugin: EnginePlugin = {
+    name: 'view-cond-plugin',
+    conditions: {
+      alwaysSecret() {
+        return true;
+      },
+    },
+  };
+
+  const { bundle, state, engine } = setup({ plugins: [plugin], seed: 42 });
+  bundle.rooms['room.square']!.exits.push(
+    {
+      dir: '密道1',
+      to: 'room.cellar',
+      visibleIf: { type: 'chance', p: 0.5 },
+    },
+    {
+      dir: '密道2',
+      to: 'room.gate',
+      visibleIf: { type: 'alwaysSecret' },
+    },
+  );
+
+  const rngBefore = state.rng;
+  const view = getRoomView(engine, 'p1');
+  expect(state.rng).toBe(rngBefore);
+  expect(view.exits.some((e) => e.dir === '密道2')).toBe(true);
+
+  // 用纯 { bundle, state } 仅含 chance 出口也同样不推进 rng
+  const b2 = miniWorld();
+  const s2 = createNewGame(b2, { playerId: 'p1', playerName: '张三', seed: 42 });
+  b2.rooms['room.square']!.exits.push({
+    dir: '密道',
+    to: 'room.cellar',
+    visibleIf: { type: 'chance', p: 0.5 },
+  });
+  const rngBefore2 = s2.rng;
+  getRoomView({ bundle: b2, state: s2 }, 'p1');
+  expect(s2.rng).toBe(rngBefore2);
+});
+
+test('getPlayerView：money、time、非 hidden 属性及 max、背包标记与装备槽', () => {
+  const { bundle, state, engine } = setup();
+  bundle.manifest.stats.push({
+    id: '隐藏分',
+    name: '隐藏分',
+    kind: 'base',
+    default: 99,
+    hidden: true,
+  });
+
+  const pv1 = getPlayerView(engine, 'p1');
+  expect(pv1.name).toBe('张三');
+  expect(pv1.room).toBe('room.square');
+  expect(pv1.money).toBe(100);
+  expect(pv1.time).toEqual({ day: 1, hourIndex: 4, hourName: '辰' });
+  expect(pv1.stats.some((s) => s.id === '隐藏分')).toBe(false);
+  expect(pv1.stats.find((s) => s.id === '气血')).toEqual({
+    id: '气血',
+    name: '气血',
+    kind: 'resource',
+    value: 90,
+    max: 90,
+  });
+  expect(pv1.stats.find((s) => s.id === '攻击')).toEqual({
+    id: '攻击',
+    name: '攻击',
+    kind: 'derived',
+    value: 13,
+  });
+  expect(pv1.inventory).toEqual([
+    {
+      item: 'item.pill',
+      name: '金创药',
+      count: 2,
+      equippable: false,
+      usable: true,
+    },
+  ]);
+  expect(pv1.equipment).toEqual([
+    { slot: 'weapon', slotName: '兵器' },
+    { slot: 'body', slotName: '衣服' },
+  ]);
+
+  // 拿剑并装备后更新装备视图，且不设 currencyStat 时省略 money
+  engine.dispatch({ type: 'move', playerId: 'p1', dir: '北' });
+  engine.dispatch({ type: 'take', playerId: 'p1', item: 'item.sword' });
+  const pvBag = getPlayerView(engine, 'p1');
+  expect(pvBag.inventory.find((i) => i.item === 'item.sword')).toEqual({
+    item: 'item.sword',
+    name: '木剑',
+    count: 1,
+    equippable: true,
+    usable: false,
+  });
+
+  engine.dispatch({ type: 'equip', playerId: 'p1', item: 'item.sword' });
+  const pvEq = getPlayerView({ bundle, state }, 'p1');
+  expect(pvEq.equipment).toEqual([
+    {
+      slot: 'weapon',
+      slotName: '兵器',
+      item: { id: 'item.sword', name: '木剑' },
+    },
+    { slot: 'body', slotName: '衣服' },
+  ]);
+
+  // 去掉 currencyStat 后不返回 money 字段
+  delete bundle.manifest.currencyStat;
+  const pvNoMoney = getPlayerView({ bundle, state }, 'p1');
+  expect('money' in pvNoMoney).toBe(false);
+  expect(pvNoMoney.money).toBeUndefined();
+
+  // 多堆同种不可堆叠物品在视图中合并计数
+  const dbgEngine = new Engine(bundle, state, { debug: true });
+  dbgEngine.dispatch({ type: 'debug.give', playerId: 'p1', item: 'item.key', count: 2 });
+  const pvMerged = getPlayerView(dbgEngine, 'p1');
+  expect(pvMerged.inventory.filter((i) => i.item === 'item.key')).toEqual([
+    {
+      item: 'item.key',
+      name: '铜钥匙',
+      count: 2,
+      equippable: false,
+      usable: false,
+    },
+  ]);
+});

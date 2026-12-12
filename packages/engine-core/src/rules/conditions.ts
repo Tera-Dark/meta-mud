@@ -1,11 +1,43 @@
 import type { Condition, FlagValue } from '../content/types';
-import type { ConditionHandler } from '../engine/context';
+import type { ConditionHandler, EvalContext } from '../engine/context';
 import { requirePlayer } from '../engine/events';
 import { nextRandom } from '../rng';
 import { countItem } from '../systems/inventory';
 import { getStat } from '../systems/stats';
 import { getGameTime } from '../systems/time';
 import { evalScopedExpr, readFlag } from './exprScope';
+
+function lookupConditionHandler(
+  registry: ReadonlyMap<string, ConditionHandler> | Record<string, ConditionHandler>,
+  type: string,
+): ConditionHandler | undefined {
+  if (registry instanceof Map) {
+    return (registry as ReadonlyMap<string, ConditionHandler>).get(type);
+  }
+  const record = registry as Record<string, ConditionHandler>;
+  return Object.hasOwn(record, type) ? record[type] : undefined;
+}
+
+/**
+ * 基于条件注册表构造递归条件求值函数。
+ */
+export function createConditionChecker(
+  registry: ReadonlyMap<string, ConditionHandler> | Record<string, ConditionHandler>,
+  evalCtx: EvalContext,
+): (c: Condition) => boolean {
+  const condCtx: EvalContext & { check(c: Condition): boolean } = {
+    ...evalCtx,
+    check: (c) => check(c),
+  };
+  const check = (c: Condition): boolean => {
+    const handler = lookupConditionHandler(registry, c.type);
+    if (!handler) {
+      throw new Error(`未知条件类型：${c.type}`);
+    }
+    return handler(c, condCtx);
+  };
+  return check;
+}
 
 export const builtinConditions: Record<string, ConditionHandler> = {
   all(params, ctx) {
