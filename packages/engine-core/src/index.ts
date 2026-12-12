@@ -39,3 +39,27 @@ export type { NewGameOptions } from './state/newGame';
 export { collectModifiers, getStat, getStatMax } from './systems/stats';
 export { getGameTime } from './systems/time';
 export type { GameTime } from './systems/time';
+export { addToStacks, countItem, removeFromStacks } from './systems/inventory';
+export type { Command } from './commands/types';
+export { applyEvent } from './engine/events';
+export type { GameEvent } from './engine/events';
+export type {
+  CommandContext,
+  CommandHandler,
+  ConditionHandler,
+  EffectContext,
+  EffectHandler,
+  EvalContext,
+} from './engine/context';
+export type { EnginePlugin } from './engine/plugin';
+export { Engine } from './engine/engine';
+export type { DispatchResult, EngineOptions } from './engine/engine';
+export { builtinConditions } from './rules/conditions';
+export { builtinEffects } from './rules/effects';
+export {
+  createExprResolver,
+  evalScopedExpr,
+  flagToNumber,
+  isGlobalFlag,
+  readFlag,
+} from './rules/exprScope';

@@ -1,0 +1,99 @@
+import type { Condition, FlagValue } from '../content/types';
+import type { ConditionHandler } from '../engine/context';
+import { requirePlayer } from '../engine/events';
+import { nextRandom } from '../rng';
+import { countItem } from '../systems/inventory';
+import { getStat } from '../systems/stats';
+import { getGameTime } from '../systems/time';
+import { evalScopedExpr, readFlag } from './exprScope';
+
+export const builtinConditions: Record<string, ConditionHandler> = {
+  all(params, ctx) {
+    if (!Array.isArray(params.conds)) {
+      throw new Error('条件 all 缺少 conds 数组');
+    }
+    return (params.conds as Condition[]).every((cond) => ctx.check(cond));
+  },
+
+  any(params, ctx) {
+    if (!Array.isArray(params.conds)) {
+      throw new Error('条件 any 缺少 conds 数组');
+    }
+    return (params.conds as Condition[]).some((cond) => ctx.check(cond));
+  },
+
+  not(params, ctx) {
+    if (!params.cond || typeof params.cond !== 'object') {
+      throw new Error('条件 not 缺少 cond');
+    }
+    return !ctx.check(params.cond as Condition);
+  },
+
+  flag(params, ctx) {
+    if (typeof params.flag !== 'string') {
+      throw new Error('条件 flag 缺少 flag 字段');
+    }
+    const val = readFlag(ctx.bundle, ctx.state, ctx.playerId, params.flag);
+    if (params.equals !== undefined) {
+      return val === (params.equals as FlagValue);
+    }
+    return Boolean(val);
+  },
+
+  hasItem(params, ctx) {
+    if (typeof params.item !== 'string') {
+      throw new Error('条件 hasItem 缺少 item 字段');
+    }
+    const required = typeof params.count === 'number' ? params.count : 1;
+    const player = requirePlayer(ctx.state, ctx.playerId);
+    return countItem(player.inventory, params.item) >= required;
+  },
+
+  stat(params, ctx) {
+    if (typeof params.stat !== 'string') {
+      throw new Error('条件 stat 缺少 stat 字段');
+    }
+    const player = requirePlayer(ctx.state, ctx.playerId);
+    const value = getStat(ctx.bundle, player, params.stat);
+    if (typeof params.eq === 'number' && value !== params.eq) {
+      return false;
+    }
+    if (typeof params.gte === 'number' && value < params.gte) {
+      return false;
+    }
+    if (typeof params.lte === 'number' && value > params.lte) {
+      return false;
+    }
+    return true;
+  },
+
+  hour(params, ctx) {
+    if (!Array.isArray(params.hours)) {
+      throw new Error('条件 hour 缺少 hours 数组');
+    }
+    const { hourIndex } = getGameTime(ctx.bundle, ctx.state.world.tick);
+    return (params.hours as number[]).includes(hourIndex);
+  },
+
+  chance(params, ctx) {
+    if (typeof params.p !== 'number') {
+      throw new Error('条件 chance 缺少 p 数值');
+    }
+    return nextRandom(ctx.rng) < params.p;
+  },
+
+  expr(params, ctx) {
+    if (typeof params.expr !== 'string') {
+      throw new Error('条件 expr 缺少 expr 字符串');
+    }
+    return Boolean(evalScopedExpr(params.expr, ctx));
+  },
+
+  inRoom(params, ctx) {
+    if (typeof params.room !== 'string') {
+      throw new Error('条件 inRoom 缺少 room 字段');
+    }
+    const player = requirePlayer(ctx.state, ctx.playerId);
+    return player.room === params.room;
+  },
+};

@@ -1,0 +1,16 @@
+import type { FlagValue, Id } from '../content/types';
+
+export type Command =
+  | { type: 'look'; playerId: Id }
+  | { type: 'move'; playerId: Id; dir: string }
+  | { type: 'examine'; playerId: Id; target: Id }
+  | { type: 'take'; playerId: Id; item: Id; count?: number }
+  | { type: 'drop'; playerId: Id; item: Id; count?: number }
+  | { type: 'equip'; playerId: Id; item: Id }
+  | { type: 'unequip'; playerId: Id; slot: Id }
+  | { type: 'use'; playerId: Id; item: Id }
+  | { type: 'tick'; ticks: number }
+  | { type: 'debug.goto'; playerId: Id; room: Id }
+  | { type: 'debug.give'; playerId: Id; item: Id; count?: number }
+  | { type: 'debug.setFlag'; playerId: Id; flag: Id; value?: FlagValue }
+  | { type: string; playerId?: Id; [k: string]: unknown };
