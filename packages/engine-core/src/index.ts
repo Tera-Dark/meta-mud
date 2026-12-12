@@ -78,3 +78,15 @@ export {
   isGlobalFlag,
   readFlag,
 } from './rules/exprScope';
+export {
+  SAVE_FORMAT,
+  SAVE_FORMAT_VERSION,
+  SaveLoadError,
+  loadSave,
+  serializeSave,
+} from './save/save';
+export type {
+  LoadSaveResult,
+  SaveEnvelope,
+  SaveMeta,
+} from './save/save';
