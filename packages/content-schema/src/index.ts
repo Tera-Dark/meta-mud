@@ -47,3 +47,8 @@ export {
   type RuleSpec,
   type SchemaPlugin,
 } from './schema/rules';
+export {
+  compileWorld,
+  type CompileOptions,
+  type CompileResult,
+} from './compile';
