@@ -1,6 +1,7 @@
 import type { AreaMapView, RoomView } from '@mud/engine-core';
 import { formatModifierTags } from '../utils/formatModifiers';
 import { CompassPad } from './CompassPad';
+import { ItemTitle } from './ItemTitle';
 import { MiniMap } from './MiniMap';
 
 export interface ScenePanelProps {
@@ -63,7 +64,7 @@ export function ScenePanel({
                     <div className="entity-card-head">
                       <button
                         type="button"
-                        className="btn btn-sm"
+                        className="btn btn-sm npc-action-btn"
                         onClick={() => onExamine(npc.id)}
                       >
                         {npc.name}
@@ -87,7 +88,12 @@ export function ScenePanel({
                     <li key={item.item} className="entity-card">
                       <div className="entity-card-head">
                         <div className="entity-card-title">
-                          <span className="entity-card-name">{item.name}</span>
+                          <ItemTitle
+                            name={item.name}
+                            rarity={item.rarity}
+                            rarityName={item.rarityName}
+                            rarityColor={item.rarityColor}
+                          />
                           {item.count > 1 && (
                             <span className="entity-card-count">×{item.count}</span>
                           )}

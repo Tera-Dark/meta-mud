@@ -11,6 +11,7 @@ import {
   type StatModifierView,
   createReadonlyChecker,
   resolveModifierViews,
+  resolveRarityView,
 } from './helpers';
 
 export interface RoomExitView {
@@ -28,6 +29,9 @@ export interface RoomItemView {
   equippable: boolean;
   usable: boolean;
   modifiers: StatModifierView[];
+  rarity: string;
+  rarityName?: string;
+  rarityColor?: string;
 }
 
 export interface RoomNpcView {
@@ -97,6 +101,7 @@ export function getRoomView(
       equippable: Boolean(def.slot && slotIds.has(def.slot)),
       usable: Boolean(def.use && def.use.length > 0),
       modifiers: resolveModifierViews(src.bundle, def.modifiers),
+      ...resolveRarityView(src.bundle, def.rarity),
     };
   });
 

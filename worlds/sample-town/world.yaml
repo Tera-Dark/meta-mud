@@ -57,3 +57,19 @@ terms:
   scene: 场景
   map: 地图
   system: 系统
+rarities:
+  common:
+    name: 凡品
+    color: "#575049"
+  uncommon:
+    name: 良品
+    color: "#2f6f4e"
+  rare:
+    name: 精品
+    color: "#2b5c8f"
+  epic:
+    name: 珍品
+    color: "#73428c"
+  legendary:
+    name: 绝品
+    color: "#b57a1c"

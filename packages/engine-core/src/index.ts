@@ -19,6 +19,7 @@ export type {
   ItemStack,
   ModifierDef,
   NpcDef,
+  RarityDef,
   RoomDef,
   SlotDef,
   StatDef,
@@ -49,7 +50,7 @@ export {
 export type { CompassDir } from './systems/mapLayout';
 export { builtinCommands } from './commands';
 export type { Command } from './commands/types';
-export type { StatModifierView } from './view/helpers';
+export type { RarityView, StatModifierView } from './view/helpers';
 export { getAreaMapView } from './view/mapView';
 export type {
   AreaMapView,

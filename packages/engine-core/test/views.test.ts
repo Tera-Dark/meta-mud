@@ -60,6 +60,7 @@ test('getRoomView：只含可见出口、toName 仅对去过的房间给出、�
         { stat: '臂力', statName: '臂力', add: 2 },
         { stat: '攻击', statName: '攻击', mul: 0.1 },
       ],
+      rarity: 'common',
     },
   ]);
   expect(innView.npcs).toEqual([
@@ -161,6 +162,7 @@ test('getPlayerView：money、time、非 hidden 属性及 max、背包标记与�
       modifiers: [],
       tags: [],
       value: 0,
+      rarity: 'common',
     },
   ]);
   expect(pv1.equipment).toEqual([
@@ -186,6 +188,7 @@ test('getPlayerView：money、time、非 hidden 属性及 max、背包标记与�
     ],
     tags: [],
     value: 0,
+    rarity: 'common',
   });
 
   engine.dispatch({ type: 'equip', playerId: 'p1', item: 'item.sword' });
@@ -202,6 +205,7 @@ test('getPlayerView：money、time、非 hidden 属性及 max、背包标记与�
           { stat: '臂力', statName: '臂力', add: 2 },
           { stat: '攻击', statName: '攻击', mul: 0.1 },
         ],
+        rarity: 'common',
       },
     },
     { slot: 'body', slotName: '衣服' },
@@ -228,6 +232,20 @@ test('getPlayerView：money、time、非 hidden 属性及 max、背包标记与�
       modifiers: [],
       tags: [],
       value: 0,
+      rarity: 'common',
     },
   ]);
+
+  // 世界配置了 rarities 且物品指定 rarity 时，视图附带 rarityName 与 rarityColor
+  bundle.manifest.rarities = {
+    rare: { name: '精品', color: '#2b5c8f' },
+  };
+  bundle.items['item.sword']!.rarity = 'rare';
+  const pvRare = getPlayerView({ bundle, state }, 'p1');
+  expect(pvRare.equipment[0]?.item).toMatchObject({
+    id: 'item.sword',
+    rarity: 'rare',
+    rarityName: '精品',
+    rarityColor: '#2b5c8f',
+  });
 });

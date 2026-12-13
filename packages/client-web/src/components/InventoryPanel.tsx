@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import type { PlayerInventoryView } from '@mud/engine-core';
 import { formatModifierTags } from '../utils/formatModifiers';
+import { ItemTitle } from './ItemTitle';
 
 export interface InventoryPanelProps {
   items: readonly PlayerInventoryView[];
@@ -36,7 +37,14 @@ export function InventoryPanel({
       {inspectedItem && (
         <section className="inspect-banner" aria-label="物品详览">
           <div className="inspect-banner-head">
-            <strong>{inspectedItem.name}</strong>
+            <div className="entity-card-title">
+              <ItemTitle
+                name={inspectedItem.name}
+                rarity={inspectedItem.rarity}
+                rarityName={inspectedItem.rarityName}
+                rarityColor={inspectedItem.rarityColor}
+              />
+            </div>
             <button
               type="button"
               className="btn btn-sm"
@@ -58,7 +66,13 @@ export function InventoryPanel({
             return (
               <li key={item.item} className="inventory-row">
                 <div className="inventory-title">
-                  <span className="inventory-name">{item.name}</span>
+                  <ItemTitle
+                    name={item.name}
+                    rarity={item.rarity}
+                    rarityName={item.rarityName}
+                    rarityColor={item.rarityColor}
+                    className="inventory-name"
+                  />
                   {item.count > 1 && (
                     <span className="inventory-count">×{item.count}</span>
                   )}

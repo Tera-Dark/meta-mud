@@ -462,4 +462,23 @@ rooms: []
     const badRes = compileWorld(badFiles);
     expect(badRes.ok).toBe(false);
   });
+
+  test('支持 manifest.rarities 与物品 rarity 编译传递', () => {
+    const files = validFiles();
+    files['world.yaml'] =
+      files['world.yaml']! +
+      '\nrarities:\n  rare:\n    name: 精品\n    color: "#2b5c8f"\n';
+    files['items/basic.yaml'] = files['items/basic.yaml']!.replace(
+      '    name: 木剑',
+      '    name: 木剑\n    rarity: rare',
+    );
+    const res = compileWorld(files);
+    expect(res.ok).toBe(true);
+    if (!res.ok) return;
+    expect(res.bundle.manifest.rarities?.rare).toEqual({
+      name: '精品',
+      color: '#2b5c8f',
+    });
+    expect(res.bundle.items['item.sword']?.rarity).toBe('rare');
+  });
 });

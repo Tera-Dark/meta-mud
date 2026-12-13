@@ -27,7 +27,7 @@ const GRID_SLOTS: readonly GridSlot[] = [
 ];
 
 /**
- * 经典 MUD 八方向移动罗盘（3×3 宫格）与非罗盘特殊通道。
+ * 经典 MUD 八方向移动罗盘（3×3 双行宫格：上行小字方位，下行地图名）与非罗盘特殊通道。
  */
 export function CompassPad({
   roomName,
@@ -56,10 +56,12 @@ export function CompassPad({
                 key="CENTER"
                 type="button"
                 className="compass-btn compass-center"
+                aria-label={`当前 ${roomName}`}
                 title="环顾当前场景"
                 onClick={onLook}
               >
-                <span className="compass-center-name">{roomName}</span>
+                <span className="compass-dir-sub">当前</span>
+                <span className="compass-room-name">{roomName}</span>
               </button>
             );
           }
@@ -74,7 +76,8 @@ export function CompassPad({
                 disabled
                 aria-label={`${slot}（无路）`}
               >
-                <span className="compass-dir">{slot}</span>
+                <span className="compass-dir-sub">{slot}</span>
+                <span className="compass-room-name compass-room-unknown">—</span>
               </button>
             );
           }
@@ -88,21 +91,31 @@ export function CompassPad({
                   ? 'compass-btn compass-btn-active compass-btn-locked'
                   : 'compass-btn compass-btn-active'
               }
+              aria-label={`${slot} ${exit.toName ?? '未知'}`}
               title={
                 exit.locked
-                  ? `${slot}${exit.toName ? `·${exit.toName}` : ''}（受阻）`
+                  ? `${slot}·${exit.toName ?? '未知地点'}（受阻）`
                   : undefined
               }
               onClick={() => onMove(exit.dir)}
             >
-              <span className="compass-dir">
-                {exit.toName ? `${exit.dir}·${exit.toName}` : exit.dir}
+              <span className="compass-dir-sub">
+                <span>{exit.dir}</span>
+                {exit.locked && (
+                  <span className="compass-lock" aria-hidden="true">
+                    锁
+                  </span>
+                )}
               </span>
-              {exit.locked && (
-                <span className="compass-lock" aria-hidden="true">
-                  锁
-                </span>
-              )}
+              <span
+                className={
+                  exit.toName
+                    ? 'compass-room-name'
+                    : 'compass-room-name compass-room-unknown'
+                }
+              >
+                {exit.toName ?? '未知'}
+              </span>
             </button>
           );
         })}

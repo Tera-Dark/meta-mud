@@ -10,6 +10,33 @@ export interface StatModifierView {
   mul?: number;
 }
 
+export interface RarityView {
+  rarity: string;
+  rarityName?: string;
+  rarityColor?: string;
+}
+
+/**
+ * 解析物品稀有度标识及世界清单里定义的名称与颜色。
+ */
+export function resolveRarityView(
+  bundle: WorldBundle,
+  rarity?: string,
+): RarityView {
+  const key = rarity ?? 'common';
+  const rarities = bundle.manifest.rarities;
+  const def =
+    rarities && Object.hasOwn(rarities, key) ? rarities[key] : undefined;
+  const view: RarityView = { rarity: key };
+  if (def) {
+    view.rarityName = def.name;
+    if (def.color !== undefined) {
+      view.rarityColor = def.color;
+    }
+  }
+  return view;
+}
+
 interface ConditionCheckSource {
   checkCondition?: (c: Condition, playerId: Id, rng?: RngHolder) => boolean;
 }

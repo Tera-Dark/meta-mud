@@ -34,6 +34,11 @@ export interface SlotDef {
   name: string;
 }
 
+export interface RarityDef {
+  name: string;
+  color?: string;
+}
+
 export interface ThemeDef {
   colors?: Partial<
     Record<
@@ -77,6 +82,7 @@ export interface WorldManifest {
   plugins: string[];
   theme?: ThemeDef;
   terms?: Record<string, string>;
+  rarities?: Record<string, RarityDef>;
 }
 
 export interface AreaDef {
@@ -116,6 +122,7 @@ export interface ItemDef {
   consumable: boolean;
   value: number;
   tags: string[];
+  rarity?: string;
 }
 
 export interface NpcDef {

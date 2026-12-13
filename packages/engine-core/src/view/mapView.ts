@@ -122,32 +122,60 @@ export function getAreaMapView(
   const layout = computeAreaLayout(src.bundle, targetAreaId, anchorId);
 
   const includedIds = new Set<Id>();
+  const bfsQueue: Id[] = [];
+  for (const room of targetRooms) {
+    if (Object.hasOwn(player.visitedRooms, room.id) || room.id === currentRoom.id) {
+      includedIds.add(room.id);
+      bfsQueue.push(room.id);
+    }
+  }
+
+  // 从已访问/当前房间出发沿当前可见出口全图扩散：展示完整区域拓扑，同时隐藏尚未解锁的密室
+  while (bfsQueue.length > 0) {
+    const roomId = bfsQueue.shift()!;
+    const room = targetRoomMap.get(roomId);
+    if (!room) {
+      continue;
+    }
+    for (const exit of room.exits) {
+      if (!targetRoomMap.has(exit.to) || includedIds.has(exit.to)) {
+        continue;
+      }
+      if (exit.visibleIf && !check(exit.visibleIf)) {
+        continue;
+      }
+      includedIds.add(exit.to);
+      bfsQueue.push(exit.to);
+    }
+  }
+
   const edges: MapEdgeView[] = [];
   const visibleExitsByRoom = new Map<Id, MapNodeExitView[]>();
 
   for (const room of targetRooms) {
-    const isVisited = Object.hasOwn(player.visitedRooms, room.id);
-    if (!isVisited) {
+    if (!includedIds.has(room.id)) {
       continue;
     }
-    includedIds.add(room.id);
+    const isVisited = Object.hasOwn(player.visitedRooms, room.id);
     const roomExits: MapNodeExitView[] = [];
 
     for (const exit of room.exits) {
       if (exit.visibleIf && !check(exit.visibleIf)) {
         continue;
       }
-      const exitView: MapNodeExitView = {
-        dir: exit.dir,
-        to: exit.to,
-      };
-      if (exit.requires && !check(exit.requires)) {
-        exitView.locked = true;
-      }
-      roomExits.push(exitView);
 
-      if (targetRoomMap.has(exit.to)) {
-        includedIds.add(exit.to);
+      if (isVisited) {
+        const exitView: MapNodeExitView = {
+          dir: exit.dir,
+          to: exit.to,
+        };
+        if (exit.requires && !check(exit.requires)) {
+          exitView.locked = true;
+        }
+        roomExits.push(exitView);
+      }
+
+      if (targetRoomMap.has(exit.to) && includedIds.has(exit.to)) {
         const fromPos = layout[room.id];
         const toPos = layout[exit.to];
         if (fromPos && toPos) {
@@ -159,13 +187,16 @@ export function getAreaMapView(
             fromY: fromPos.y,
             toX: toPos.x,
             toY: toPos.y,
-            discovered: Object.hasOwn(player.visitedRooms, exit.to),
+            discovered:
+              isVisited && Object.hasOwn(player.visitedRooms, exit.to),
           });
         }
       }
     }
 
-    visibleExitsByRoom.set(room.id, roomExits);
+    if (isVisited) {
+      visibleExitsByRoom.set(room.id, roomExits);
+    }
   }
 
   const nodes: MapNodeView[] = [];

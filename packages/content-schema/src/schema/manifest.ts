@@ -22,6 +22,11 @@ export const slotDefSchema = z.object({
   name: z.string().min(1),
 });
 
+export const rarityDefSchema = z.object({
+  name: z.string().min(1),
+  color: z.string().min(1).optional(),
+});
+
 export const themeDefSchema = z.object({
   colors: z
     .object({
@@ -66,6 +71,7 @@ export const manifestSchema = z.object({
   plugins: z.array(z.string().min(1)).default([]),
   theme: themeDefSchema.optional(),
   terms: z.record(z.string().min(1), z.string()).optional(),
+  rarities: z.record(z.string().min(1), rarityDefSchema).optional(),
 });
 
 type AssertAssignable<_Target, _Source extends _Target> = true;

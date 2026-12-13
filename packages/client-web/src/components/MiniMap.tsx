@@ -8,11 +8,11 @@ export interface MiniMapProps {
   onOpenFullMap?(): void;
 }
 
-const COMPACT_CELL = { w: 72, h: 42 };
-const FULL_CELL = { w: 112, h: 64 };
+const COMPACT_CELL = { w: 96, h: 48 };
+const FULL_CELL = { w: 120, h: 66 };
 
 /**
- * 区域缩略地图：底层 SVG 绘制通路连线，上层定位房间印章节点（遵循战争迷雾）。
+ * 全图自适应区域缩略图：按区域全部可见节点边界缩放进容器，无需滚动即可总览全图拓扑。
  */
 export function MiniMap({
   map,
@@ -37,17 +37,17 @@ export function MiniMap({
 
   const cols = maxX - minX + 1;
   const rows = maxY - minY + 1;
-  const padX = Math.round(cell.w / 2) + 8;
-  const padY = Math.round(cell.h / 2) + 8;
-  const width = Math.max(cell.w + 16, (cols - 1) * cell.w + padX * 2);
-  const height = Math.max(cell.h + 16, (rows - 1) * cell.h + padY * 2);
+  const padX = Math.round(cell.w * 0.56);
+  const padY = Math.round(cell.h * 0.62);
+  const width = Math.max(cell.w + 24, (cols - 1) * cell.w + padX * 2);
+  const height = Math.max(cell.h + 24, (rows - 1) * cell.h + padY * 2);
 
-  const toPixel = (x: number, y: number) => ({
+  const toCoord = (x: number, y: number) => ({
     cx: padX + (x - minX) * cell.w,
     cy: padY + (y - minY) * cell.h,
   });
 
-  // 合并双向边为单一连线（若任意方向已探明即标为 discovered）
+  // 合并双向边为单一连线（两端均已探明才显示实线）
   const edgeMap = new Map<
     string,
     { x1: number; y1: number; x2: number; y2: number; discovered: boolean }
@@ -55,8 +55,8 @@ export function MiniMap({
   for (const edge of map.edges) {
     const key =
       edge.from < edge.to ? `${edge.from}--${edge.to}` : `${edge.to}--${edge.from}`;
-    const p1 = toPixel(edge.fromX, edge.fromY);
-    const p2 = toPixel(edge.toX, edge.toY);
+    const p1 = toCoord(edge.fromX, edge.fromY);
+    const p2 = toCoord(edge.toX, edge.toY);
     const prev = edgeMap.get(key);
     edgeMap.set(key, {
       x1: p1.cx,
@@ -72,11 +72,12 @@ export function MiniMap({
       className={
         variant === 'compact' ? 'minimap-wrap minimap-compact' : 'minimap-wrap minimap-full'
       }
+      aria-label={variant === 'compact' ? '场景全图缩略图' : '区域全图'}
     >
       {variant === 'compact' && (
         <div className="minimap-header">
           <span className="minimap-summary">
-            {map.areaName} · 已探索 {map.visitedCount}/{map.totalCount} · {map.explorationPercent}%
+            {map.areaName}全图 · 已探索 {map.visitedCount}/{map.totalCount} · {map.explorationPercent}%
           </span>
           {onOpenFullMap && (
             <button
@@ -92,14 +93,13 @@ export function MiniMap({
 
       <div className="minimap-viewport">
         <div
-          className="minimap-stage"
-          style={{ width: `${width}px`, height: `${height}px` }}
+          className="minimap-canvas"
+          style={{ aspectRatio: `${width} / ${height}` }}
         >
           <svg
             className="minimap-lines"
-            width={width}
-            height={height}
             viewBox={`0 0 ${width} ${height}`}
+            preserveAspectRatio="none"
             aria-hidden="true"
           >
             {[...edgeMap.values()].map((line, index) => (
@@ -118,31 +118,54 @@ export function MiniMap({
             ))}
           </svg>
 
-          {nodes.map((node) => (
-            <MapNodeBadge
-              key={node.id}
-              node={node}
-              pos={toPixel(node.x, node.y)}
-              variant={variant}
-              selected={selectedRoomId === node.id}
-              onSelect={onSelectRoom}
-            />
-          ))}
+          {nodes.map((node) => {
+            const { cx, cy } = toCoord(node.x, node.y);
+            return (
+              <MapNodeBadge
+                key={node.id}
+                node={node}
+                leftPct={(cx / width) * 100}
+                topPct={(cy / height) * 100}
+                variant={variant}
+                selected={selectedRoomId === node.id}
+                onSelect={onSelectRoom}
+              />
+            );
+          })}
         </div>
       </div>
+
+      {variant === 'full' && (
+        <div className="minimap-legend" aria-hidden="true">
+          <span className="legend-item">
+            <i className="legend-dot legend-dot-current" />
+            当前
+          </span>
+          <span className="legend-item">
+            <i className="legend-dot legend-dot-visited" />
+            已探明
+          </span>
+          <span className="legend-item">
+            <i className="legend-dot legend-dot-unknown" />
+            未探明
+          </span>
+        </div>
+      )}
     </div>
   );
 }
 
 function MapNodeBadge({
   node,
-  pos,
+  leftPct,
+  topPct,
   variant,
   selected,
   onSelect,
 }: {
   node: MapNodeView;
-  pos: { cx: number; cy: number };
+  leftPct: number;
+  topPct: number;
   variant: 'compact' | 'full';
   selected: boolean;
   onSelect?(roomId: string): void;
@@ -160,8 +183,8 @@ function MapNodeBadge({
   }
 
   const style = {
-    left: `${pos.cx}px`,
-    top: `${pos.cy}px`,
+    left: `${leftPct}%`,
+    top: `${topPct}%`,
   };
 
   if (variant === 'full' && node.visited && onSelect) {

@@ -4,7 +4,11 @@ import type { GameState } from '../state/types';
 import { groupStacksByItem } from '../systems/inventory';
 import { getStat, getStatMax } from '../systems/stats';
 import { type GameTime, getGameTime } from '../systems/time';
-import { type StatModifierView, resolveModifierViews } from './helpers';
+import {
+  type StatModifierView,
+  resolveModifierViews,
+  resolveRarityView,
+} from './helpers';
 
 export interface PlayerStatView {
   id: Id;
@@ -25,6 +29,9 @@ export interface PlayerInventoryView {
   modifiers: StatModifierView[];
   tags: string[];
   value: number;
+  rarity: string;
+  rarityName?: string;
+  rarityColor?: string;
 }
 
 export interface PlayerEquipmentView {
@@ -35,6 +42,9 @@ export interface PlayerEquipmentView {
     name: string;
     description: string;
     modifiers: StatModifierView[];
+    rarity: string;
+    rarityName?: string;
+    rarityColor?: string;
   };
 }
 
@@ -93,6 +103,7 @@ export function getPlayerView(
       modifiers: resolveModifierViews(src.bundle, def.modifiers),
       tags: [...def.tags],
       value: def.value,
+      ...resolveRarityView(src.bundle, def.rarity),
     };
     if (slotName !== undefined) {
       itemView.slotName = slotName;
@@ -116,6 +127,7 @@ export function getPlayerView(
           name: def.name,
           description: def.description,
           modifiers: resolveModifierViews(src.bundle, def.modifiers),
+          ...resolveRarityView(src.bundle, def.rarity),
         };
       }
       return entry;

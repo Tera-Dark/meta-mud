@@ -380,6 +380,9 @@ export function compileWorld(
       if (normalizedUse !== undefined) {
         itemDef.use = normalizedUse;
       }
+      if (rawItem.rarity !== undefined) {
+        itemDef.rarity = rawItem.rarity;
+      }
 
       registerUnique(
         items,

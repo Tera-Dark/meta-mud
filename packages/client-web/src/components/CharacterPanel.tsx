@@ -1,5 +1,6 @@
 import type { PlayerView } from '@mud/engine-core';
 import { formatModifierTags } from '../utils/formatModifiers';
+import { ItemTitle } from './ItemTitle';
 
 export interface CharacterPanelProps {
   player: PlayerView;
@@ -53,13 +54,17 @@ export function CharacterPanel({
                     <div className="equipment-head">
                       <div className="equipment-info">
                         <span className="equipment-slot-name">{eq.slotName}</span>
-                        <span
-                          className={
-                            eq.item ? 'equipment-item-name' : 'equipment-item-empty'
-                          }
-                        >
-                          {eq.item ? eq.item.name : '空'}
-                        </span>
+                        {eq.item ? (
+                          <ItemTitle
+                            name={eq.item.name}
+                            rarity={eq.item.rarity}
+                            rarityName={eq.item.rarityName}
+                            rarityColor={eq.item.rarityColor}
+                            className="equipment-item-name"
+                          />
+                        ) : (
+                          <span className="equipment-item-empty">空</span>
+                        )}
                       </div>
                       {eq.item && (
                         <button

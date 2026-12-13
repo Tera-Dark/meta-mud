@@ -139,4 +139,50 @@ describe('八方向罗盘与区域缩略地图', () => {
       /未知区域/,
     );
   });
+
+  test('getAreaMapView 展示全图所有非隐藏房间（含跨步未访节点）并隐藏未解锁的隐藏房间', () => {
+    const bundle = miniWorld();
+    // 在客栈北面再接一个两步之外的房间 room.garden，以及地窖深处再接 room.vault
+    bundle.rooms['room.inn']!.exits.push({ dir: '北', to: 'room.garden' });
+    bundle.rooms['room.garden'] = {
+      id: 'room.garden',
+      area: 'town',
+      name: '后院',
+      description: '客栈后院。',
+      exits: [{ dir: '南', to: 'room.inn' }],
+      items: [],
+      npcs: [],
+    };
+    bundle.rooms['room.cellar']!.exits.push({ dir: '深处', to: 'room.vault' });
+    bundle.rooms['room.vault'] = {
+      id: 'room.vault',
+      area: 'town',
+      name: '密室',
+      description: '地窖深处密室。',
+      exits: [{ dir: '出', to: 'room.cellar' }],
+      items: [],
+      npcs: [],
+    };
+
+    const state = createNewGame(bundle, {
+      playerId: 'p1',
+      playerName: '张三',
+      seed: 1,
+    });
+    const m = getAreaMapView({ bundle, state }, 'p1');
+    const byId = new Map(m.nodes.map((n) => [n.id, n]));
+
+    // 从广场出发，两步外的后院也出现在全图总览中（但名称遮罩为未知地点）
+    expect(byId.get('room.garden')).toMatchObject({
+      name: '未知地点',
+      visited: false,
+    });
+    // 隐藏地窖及其深处密室在未解锁前绝不出现在全图
+    expect(byId.has('room.cellar')).toBe(false);
+    expect(byId.has('room.vault')).toBe(false);
+    // 客栈到后院的边在全图上可见（未探明，discovered: false）
+    expect(
+      m.edges.some((e) => e.from === 'room.inn' && e.to === 'room.garden' && !e.discovered),
+    ).toBe(true);
+  });
 });

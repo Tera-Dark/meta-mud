@@ -21,6 +21,7 @@ export const authorItemSchema = z
     consumable: z.boolean().default(false),
     value: z.number().min(0).default(0),
     tags: z.array(z.string().min(1)).default([]),
+    rarity: z.string().min(1).optional(),
   })
   .transform((item) => ({
     ...item,

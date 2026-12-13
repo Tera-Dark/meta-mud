@@ -197,7 +197,7 @@ describe('GameScreen 游戏界面交互', () => {
     expect(screen.getByText('90/90')).toBeInTheDocument();
     expect(screen.getByText('银两 100')).toBeInTheDocument();
 
-    await user.click(screen.getByRole('button', { name: '北' }));
+    await user.click(screen.getByRole('button', { name: '北 未知' }));
 
     expect(screen.getByRole('heading', { name: '客栈' })).toBeInTheDocument();
     expect(screen.getByText('你来到了客栈。')).toBeInTheDocument();
@@ -329,7 +329,7 @@ describe('GameScreen 游戏界面交互', () => {
     expect(screen.getByRole('button', { name: '侠客' })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: '百宝囊' })).toBeInTheDocument();
 
-    await user.click(screen.getByRole('button', { name: '北' }));
+    await user.click(screen.getByRole('button', { name: '北 未知' }));
     await user.click(screen.getByRole('button', { name: '店小二' }));
     expect(
       within(screen.getByLabelText('消息日志')).getByText(/客栈店小二/),
@@ -337,7 +337,7 @@ describe('GameScreen 游戏界面交互', () => {
 
     await user.click(screen.getByRole('button', { name: '拾取 木剑' }));
     await user.click(screen.getByRole('button', { name: '拾取 火折子' }));
-    await user.click(screen.getByRole('button', { name: '南·广场' }));
+    await user.click(screen.getByRole('button', { name: '南 广场' }));
 
     await user.click(screen.getByRole('button', { name: '百宝囊' }));
     expect(screen.getAllByRole('button', { name: '使用' })).toHaveLength(2);
@@ -360,7 +360,7 @@ describe('GameScreen 游戏界面交互', () => {
     expect(screen.getByRole('heading', { name: '地窖' })).toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: '拾取 铜钥匙' }));
     await user.click(screen.getByRole('button', { name: '上·广场' }));
-    await user.click(screen.getByRole('button', { name: '东' }));
+    await user.click(screen.getByRole('button', { name: '东 未知' }));
 
     expect(screen.getByRole('heading', { name: '城门' })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: '拾取 金创药' })).toBeInTheDocument();
@@ -427,7 +427,7 @@ describe('GameScreen 游戏界面交互', () => {
       expect(document.documentElement.style.getPropertyValue('--paper')).toBe('#121820');
       expect(document.documentElement.style.getPropertyValue('--accent')).toBe('#2563eb');
 
-      await user.click(screen.getByRole('button', { name: '北' }));
+      await user.click(screen.getByRole('button', { name: '北 未知' }));
       expect(screen.getByRole('heading', { name: '客栈' })).toBeInTheDocument();
 
       await user.click(screen.getByRole('button', { name: /系统/ }));
@@ -570,18 +570,26 @@ describe('GameScreen 游戏界面交互', () => {
     expect(compass).toBeInTheDocument();
     expect(screen.getByRole('button', { name: '西南（无路）' })).toBeDisabled();
 
-    await user.click(screen.getByRole('button', { name: '广场' }));
+    // 验证双行结构：上行小字方位 + 下行地图名
+    const northBtn = screen.getByRole('button', { name: '北 未知' });
+    expect(northBtn.querySelector('.compass-dir-sub')?.textContent).toBe('北');
+    expect(northBtn.querySelector('.compass-room-name')?.textContent).toBe('未知');
+
+    await user.click(screen.getByRole('button', { name: '当前 广场' }));
     expect(screen.getByText('【广场】')).toBeInTheDocument();
 
-    await user.click(screen.getByRole('button', { name: '东北' }));
+    await user.click(screen.getByRole('button', { name: '东北 未知' }));
     expect(screen.getByRole('heading', { name: '铁匠铺' })).toBeInTheDocument();
     expect(screen.getByText(/袒露半肩古铜臂膀的老铁匠/)).toBeInTheDocument();
 
-    await user.click(screen.getByRole('button', { name: '西南·广场' }));
+    const backSquareBtn = screen.getByRole('button', { name: '西南 广场' });
+    expect(backSquareBtn.querySelector('.compass-dir-sub')?.textContent).toBe('西南');
+    expect(backSquareBtn.querySelector('.compass-room-name')?.textContent).toBe('广场');
+    await user.click(backSquareBtn);
     expect(screen.getByRole('heading', { name: '广场' })).toBeInTheDocument();
   });
 
-  test('独立地图页展示迷雾节点、探索进度与选中房间详情', async () => {
+  test('独立地图页展示全图非隐藏拓扑、迷雾节点、探索进度与选中房间详情', async () => {
     const user = userEvent.setup();
     const bundle = getSampleTownBundle();
     const state = createNewGame(bundle, {
@@ -600,18 +608,20 @@ describe('GameScreen 游戏界面交互', () => {
       />,
     );
 
-    await user.click(screen.getByRole('button', { name: '北' }));
+    // 在客栈时切换地图页，全图仍可见全部 8 个非隐藏房间（2 已探明 + 6 个未知 ？），地窖未解锁不显示
+    await user.click(screen.getByRole('button', { name: '北 未知' }));
     await user.click(screen.getByRole('button', { name: '地图' }));
 
     expect(screen.getByRole('heading', { name: /小镇/ })).toBeInTheDocument();
     expect(screen.getByText(/已探索 2\/9 · 22%/)).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: '地窖' })).not.toBeInTheDocument();
+    expect(within(screen.getByLabelText('区域全图')).getAllByText('？')).toHaveLength(6);
 
     await user.click(screen.getByRole('button', { name: '广场' }));
     expect(screen.getByText(/镇心是一片被岁月磨得发亮的青石广场/)).toBeInTheDocument();
   });
 
-  test('场景、行囊、人物与系统五页签可独立切换且直接展示物品/NPC/装备描述与加成', async () => {
+  test('场景、行囊、人物与系统五页签可独立切换且展示物品/NPC/装备描述与稀有度分级', async () => {
     const user = userEvent.setup();
     const bundle = getSampleTownBundle();
     const state = createNewGame(bundle, {
@@ -634,14 +644,18 @@ describe('GameScreen 游戏界面交互', () => {
       expect(screen.getByRole('button', { name: tabName })).toBeInTheDocument();
     }
 
-    await user.click(screen.getByRole('button', { name: '北' }));
+    await user.click(screen.getByRole('button', { name: '北 未知' }));
     expect(screen.getByText(/肩搭白巾、眉眼精明的客栈店小二/)).toBeInTheDocument();
     expect(screen.getByText(/一柄以硬木削成的练功木剑/)).toBeInTheDocument();
+    expect(screen.getByText('精品')).toBeInTheDocument();
+    expect(screen.getByText('良品')).toBeInTheDocument();
 
     await user.click(screen.getByRole('button', { name: '拾取 木剑' }));
     await user.click(screen.getByRole('button', { name: '行囊' }));
 
     expect(screen.getByText(/一柄以硬木削成的练功木剑/)).toBeInTheDocument();
+    expect(screen.getByText('凡品')).toBeInTheDocument();
+    expect(screen.getByText('精品')).toBeInTheDocument();
     expect(screen.getByText(/臂力 \+2/)).toBeInTheDocument();
     expect(screen.getByText(/攻击 \+10%/)).toBeInTheDocument();
 
@@ -652,6 +666,7 @@ describe('GameScreen 游戏界面交互', () => {
     await user.click(screen.getByRole('button', { name: '装备' }));
     await user.click(screen.getByRole('button', { name: '人物' }));
     expect(screen.getByText(/一柄以硬木削成的练功木剑/)).toBeInTheDocument();
+    expect(screen.getByText('精品')).toBeInTheDocument();
     expect(screen.getByText(/臂力 \+2/)).toBeInTheDocument();
 
     await user.click(screen.getByRole('button', { name: '系统' }));
