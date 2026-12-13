@@ -9,6 +9,7 @@ import { SystemMenu } from '../components/SystemMenu';
 import { type GameTab, TabBar } from '../components/TabBar';
 import { GameSession, type SessionDeps } from '../game/GameSession';
 import { useGame } from '../game/useGame';
+import { applyTheme } from '../theme/applyTheme';
 
 export interface GameScreenProps {
   session: GameSession;
@@ -32,6 +33,10 @@ export function GameScreen({
   }, [session]);
 
   const activeSession = onReplaceSession ? session : (localSession ?? session);
+
+  useEffect(() => {
+    applyTheme(activeSession.bundle.manifest.theme);
+  }, [activeSession.bundle.manifest.theme]);
 
   useEffect(() => {
     activeSession.start();
@@ -81,6 +86,7 @@ export function GameScreen({
     await activeSession.saveNow().catch(() => {});
     activeSession.stop();
     setMenuOpen(false);
+    applyTheme();
     onBackToTitle();
   }
 

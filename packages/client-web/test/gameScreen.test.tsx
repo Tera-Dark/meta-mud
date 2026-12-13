@@ -10,7 +10,8 @@ import {
   type SessionDeps,
 } from '../src/game/GameSession';
 import { GameScreen } from '../src/screens/GameScreen';
-import { loadBuiltinWorlds } from '../src/worlds/builtinWorlds';
+import { DEFAULT_THEME_TOKENS, applyTheme } from '../src/theme/applyTheme';
+import { type BuiltinWorld, loadBuiltinWorlds } from '../src/worlds/builtinWorlds';
 
 function getSampleTownBundle() {
   const world = loadBuiltinWorlds().find(
@@ -384,27 +385,113 @@ describe('GameScreen 游戏界面交互', () => {
 
   test('App 全流程：选择世界 → 新开存档 → 进游戏移动 → 返回标题重置主题 → 再进入可读出存档', async () => {
     await clear();
+    applyTheme();
     const user = userEvent.setup();
-    render(<App />);
+    const baseBundle = getSampleTownBundle();
+    const themedBundle = {
+      ...baseBundle,
+      manifest: {
+        ...baseBundle.manifest,
+        theme: {
+          colors: {
+            paper: '#121820',
+            accent: '#2563eb',
+          },
+        },
+      },
+    };
+    const themedWorld: BuiltinWorld = {
+      folder: 'sample-town',
+      result: {
+        ok: true,
+        bundle: themedBundle,
+        warnings: [],
+      },
+    };
 
-    await user.click(screen.getByRole('button', { name: /试炼小镇/ }));
-    const slots = await screen.findAllByRole('button', { name: /存档位/ });
-    await user.click(slots[0]!);
+    try {
+      render(<App worlds={[themedWorld]} />);
 
-    await user.click(screen.getByRole('button', { name: '进入江湖' }));
-    expect(await screen.findByRole('heading', { name: '广场' })).toBeInTheDocument();
+      await user.click(screen.getByRole('button', { name: /试炼小镇/ }));
+      expect(document.documentElement.style.getPropertyValue('--paper')).toBe('#121820');
+      expect(document.documentElement.style.getPropertyValue('--accent')).toBe('#2563eb');
 
-    await user.click(screen.getByRole('button', { name: '北' }));
-    expect(screen.getByRole('heading', { name: '客栈' })).toBeInTheDocument();
+      const slots = await screen.findAllByRole('button', { name: /存档位/ });
+      await user.click(slots[0]!);
 
-    await user.click(screen.getByRole('button', { name: /系统/ }));
-    await user.click(screen.getByRole('button', { name: '返回标题' }));
+      await user.click(screen.getByRole('button', { name: '进入江湖' }));
+      expect(await screen.findByRole('heading', { name: '广场' })).toBeInTheDocument();
+      expect(document.documentElement.style.getPropertyValue('--paper')).toBe('#121820');
+      expect(document.documentElement.style.getPropertyValue('--accent')).toBe('#2563eb');
 
-    expect(await screen.findByRole('button', { name: /试炼小镇/ })).toBeInTheDocument();
+      await user.click(screen.getByRole('button', { name: '北' }));
+      expect(screen.getByRole('heading', { name: '客栈' })).toBeInTheDocument();
 
-    await user.click(screen.getByRole('button', { name: /试炼小镇/ }));
-    expect(await screen.findByText('无名侠客')).toBeInTheDocument();
-    expect(screen.getByText('客栈')).toBeInTheDocument();
+      await user.click(screen.getByRole('button', { name: /系统/ }));
+      await user.click(screen.getByRole('button', { name: '返回标题' }));
+
+      expect(await screen.findByRole('button', { name: /试炼小镇/ })).toBeInTheDocument();
+      expect(document.documentElement.style.getPropertyValue('--paper')).toBe(
+        DEFAULT_THEME_TOKENS.paper,
+      );
+      expect(document.documentElement.style.getPropertyValue('--accent')).toBe(
+        DEFAULT_THEME_TOKENS.accent,
+      );
+
+      await user.click(screen.getByRole('button', { name: /试炼小镇/ }));
+      expect(await screen.findByText('无名侠客')).toBeInTheDocument();
+      expect(screen.getByText('客栈')).toBeInTheDocument();
+    } finally {
+      applyTheme();
+    }
+  });
+
+  test('直接挂载 GameScreen 时进入自动应用 manifest.theme，返回标题重置默认主题', async () => {
+    applyTheme();
+    const user = userEvent.setup();
+    const baseBundle = getSampleTownBundle();
+    const themedBundle = {
+      ...baseBundle,
+      manifest: {
+        ...baseBundle.manifest,
+        theme: {
+          colors: {
+            paper: '#1b222c',
+            accent: '#c04851',
+          },
+        },
+      },
+    };
+    const state = createNewGame(themedBundle, {
+      playerId: 'player-1',
+      playerName: '周芷若',
+      seed: 14,
+    });
+    const fake = createManualDeps();
+    const session = new GameSession(themedBundle, state, 1, fake.deps);
+    const onBackToTitle = vi.fn();
+
+    try {
+      render(
+        <GameScreen
+          session={session}
+          onBackToTitle={onBackToTitle}
+          deps={fake.deps}
+        />,
+      );
+
+      expect(document.documentElement.style.getPropertyValue('--paper')).toBe('#1b222c');
+      expect(document.documentElement.style.getPropertyValue('--accent')).toBe('#c04851');
+
+      await user.click(screen.getByRole('button', { name: /系统/ }));
+      await user.click(screen.getByRole('button', { name: '返回标题' }));
+
+      expect(onBackToTitle).toHaveBeenCalledTimes(1);
+      expect(document.documentElement.style.getPropertyValue('--paper')).toBe('#f3ecdc');
+      expect(document.documentElement.style.getPropertyValue('--accent')).toBe('#a8322d');
+    } finally {
+      applyTheme();
+    }
   });
 
   test('GameScreen 监听 visibilitychange 并在切后台存档、切回时补算 tick', () => {
