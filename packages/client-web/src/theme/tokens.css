@@ -1,0 +1,11 @@
+:root {
+  --paper: #f3ecdc;
+  --paper-deep: #e6d9bc;
+  --ink: #2b2622;
+  --ink-light: #6b6157;
+  --accent: #a8322d;
+  --gold: #9c7a3c;
+  --line: rgba(43, 38, 34, 0.22);
+  --font-body: "LXGW WenKai", "Noto Serif SC", serif;
+  --font-title: "Noto Serif SC", serif;
+}

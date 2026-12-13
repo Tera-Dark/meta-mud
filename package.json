@@ -4,6 +4,7 @@
   "type": "module",
   "packageManager": "pnpm@11.21.0",
   "scripts": {
+    "dev": "pnpm --filter @mud/client-web dev",
     "test": "vitest run",
     "typecheck": "pnpm -r typecheck",
     "validate": "pnpm --filter @mud/content-schema exec tsx src/cli.ts validate"
