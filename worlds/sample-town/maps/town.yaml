@@ -1,0 +1,50 @@
+area:
+  id: town
+  name: 小镇
+rooms:
+  - id: room.square
+    name: 广场
+    description: 镇心是一片被岁月磨得发亮的青石广场，几株老槐树在微风里沙沙作响。北面客栈挑出的酒旗半卷半舒，东望则能看见斑驳的镇东城门。
+    exits:
+      - dir: 北
+        to: room.inn
+      - dir: 东
+        to: room.gate
+        requires:
+          hasItem: item.key
+        blockedText: 城门铁锁沉重，没有钥匙难以推开。
+      - dir: 下
+        to: room.cellar
+        visibleIf:
+          flag: cellar_found
+  - id: room.inn
+    name: 客栈
+    description: 推开吱呀作响的木门，迎面扑来陈年花雕与炙肉的香气。大堂里几张八仙桌擦得油亮，柜台旁的兵器架与角落墙根都透着江湖过客留下的痕迹。
+    exits:
+      - dir: 南
+        to: room.square
+    items:
+      - item: item.sword
+        count: 1
+      - item: item.torch
+        count: 1
+    npcs:
+      - npc.waiter
+  - id: room.gate
+    name: 城门
+    description: 厚重的包铁木门半掩在青砖拱洞下，门外便是蜿蜒通向远山的官道。石阶旁似乎有先前行商匆忙落下的药瓶，晨风吹过扬起几缕尘烟。
+    exits:
+      - dir: 西
+        to: room.square
+    items:
+      - item: item.pill
+        count: 3
+  - id: room.cellar
+    name: 地窖
+    description: 顺着幽暗潮湿的石阶走下，一股陈年土腥味扑鼻而来。借着微光可见四壁砌着青砖，角落的木箱早已腐朽，唯有一枚铜器在尘埃间泛着冷光。
+    exits:
+      - dir: 上
+        to: room.square
+    items:
+      - item: item.key
+        count: 1

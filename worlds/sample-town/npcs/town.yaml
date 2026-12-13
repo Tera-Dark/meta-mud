@@ -1,0 +1,4 @@
+npcs:
+  - id: npc.waiter
+    name: 店小二
+    description: 肩搭白巾、眉眼精明的客栈店小二，整日里招呼南来北往的江湖客，对镇上的风吹草动最是留心。

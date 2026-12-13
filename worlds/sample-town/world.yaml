@@ -1,0 +1,57 @@
+id: sample-town
+name: 试炼小镇
+version: 1.0.0
+description: 江湖边陲的一座清幽小镇，青石长街与老客栈间，藏着一段等待少侠探寻的旧事。
+engineVersion: "1"
+start:
+  room: room.square
+  stats:
+    银两: 100
+  items:
+    - item: item.pill
+      count: 2
+stats:
+  - id: 臂力
+    name: 臂力
+    kind: base
+    default: 5
+  - id: 根骨
+    name: 根骨
+    kind: base
+    default: 4
+  - id: 身法
+    name: 身法
+    kind: base
+    default: 3
+  - id: 攻击
+    name: 攻击
+    kind: derived
+    formula: 臂力 * 2 + 身法
+  - id: 气血
+    name: 气血
+    kind: resource
+    max: 根骨 * 10 + 50
+  - id: 银两
+    name: 银两
+    kind: base
+    default: 0
+equipmentSlots:
+  - id: weapon
+    name: 兵器
+  - id: body
+    name: 衣服
+currencyStat: 银两
+time:
+  ticksPerHour: 60
+  hourNames: [子, 丑, 寅, 卯, 辰, 巳, 午, 未, 申, 酉, 戌, 亥]
+  startHour: 4
+globalFlags:
+  - town_alarm
+theme:
+  colors:
+    accent: "#a8322d"
+    gold: "#9c7a3c"
+terms:
+  inventory: 行囊
+  character: 人物
+  scene: 场景

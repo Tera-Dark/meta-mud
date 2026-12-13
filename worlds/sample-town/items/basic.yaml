@@ -1,0 +1,36 @@
+items:
+  - id: item.sword
+    name: 木剑
+    description: 一柄以硬木削成的练功木剑，剑身虽无锋刃，挥舞起来却沉稳趁手。
+    slot: weapon
+    modifiers:
+      - stat: 臂力
+        add: 2
+      - stat: 攻击
+        mul: 0.1
+  - id: item.key
+    name: 铜钥匙
+    description: 一把斑驳沉手的古旧铜钥匙，齿痕深重，像是专为某道铁锁所铸。
+  - id: item.pill
+    name: 金创药
+    description: 江湖常见的疗伤药丸，瓷瓶一启便有淡淡草木清香，专治外伤跌打。
+    stackable: true
+    consumable: true
+    use:
+      - addStat:
+          stat: 气血
+          amount: 30
+      - text: 你服下金创药，气血恢复了。
+  - id: item.torch
+    name: 火折子
+    description: 江湖夜行客随身所备的油纸火折子，吹气即燃，最宜探查幽暗所在。
+    stackable: true
+    consumable: false
+    use:
+      - if:
+          cond: { inRoom: room.square }
+          then:
+            - setFlag: cellar_found
+            - text: 火光中，你发现广场角落有一块松动的石板。
+          else:
+            - text: 你点燃火折子四下照了照，什么也没发现。
