@@ -1,5 +1,8 @@
 import { useMemo, useState } from 'react';
 import type { WorldBundle } from '@mud/engine-core';
+import type { GameSession } from './game/GameSession';
+import { GameScreen } from './screens/GameScreen';
+import { SlotSelect } from './screens/SlotSelect';
 import { WorldSelect } from './screens/WorldSelect';
 import { applyTheme } from './theme/applyTheme';
 import { loadBuiltinWorlds, type BuiltinWorld } from './worlds/builtinWorlds';
@@ -7,7 +10,7 @@ import { loadBuiltinWorlds, type BuiltinWorld } from './worlds/builtinWorlds';
 type AppScreen =
   | { kind: 'world-select' }
   | { kind: 'slot-select'; bundle: WorldBundle }
-  | { kind: 'game'; bundle: WorldBundle };
+  | { kind: 'game'; bundle: WorldBundle; session: GameSession };
 
 export interface AppProps {
   worlds?: BuiltinWorld[];
@@ -25,7 +28,24 @@ export function App({ worlds }: AppProps) {
     setScreen({ kind: 'slot-select', bundle });
   }
 
+  function handleStartGame(session: GameSession) {
+    applyTheme(session.bundle.manifest.theme);
+    setScreen({ kind: 'game', bundle: session.bundle, session });
+  }
+
+  function handleReplaceSession(nextSession: GameSession) {
+    setScreen((prev) => {
+      if (prev.kind === 'game' && prev.session !== nextSession) {
+        prev.session.stop();
+      }
+      return { kind: 'game', bundle: nextSession.bundle, session: nextSession };
+    });
+  }
+
   function handleBackToWorlds() {
+    if (screen.kind === 'game') {
+      screen.session.stop();
+    }
     applyTheme(undefined);
     setScreen({ kind: 'world-select' });
   }
@@ -37,48 +57,19 @@ export function App({ worlds }: AppProps) {
       )}
 
       {screen.kind === 'slot-select' && (
-        <main className="screen" aria-label="存档选择">
-          <header className="screen-header">
-            <h1 className="screen-title">{screen.bundle.manifest.name}</h1>
-            <p className="screen-subtitle">存档选择（待接入）</p>
-          </header>
-          <div className="placeholder-actions">
-            <button
-              type="button"
-              className="btn btn-primary"
-              onClick={() => setScreen({ kind: 'game', bundle: screen.bundle })}
-            >
-              进入游戏
-            </button>
-            <button
-              type="button"
-              className="btn"
-              onClick={handleBackToWorlds}
-            >
-              返回
-            </button>
-          </div>
-        </main>
+        <SlotSelect
+          bundle={screen.bundle}
+          onStart={handleStartGame}
+          onBack={handleBackToWorlds}
+        />
       )}
 
       {screen.kind === 'game' && (
-        <main className="screen" aria-label="游戏界面">
-          <header className="screen-header">
-            <h1 className="screen-title">{screen.bundle.manifest.name}</h1>
-            <p className="screen-subtitle">游戏界面（待接入）</p>
-          </header>
-          <div className="placeholder-actions">
-            <button
-              type="button"
-              className="btn"
-              onClick={() =>
-                setScreen({ kind: 'slot-select', bundle: screen.bundle })
-              }
-            >
-              返回
-            </button>
-          </div>
-        </main>
+        <GameScreen
+          session={screen.session}
+          onReplaceSession={handleReplaceSession}
+          onBackToTitle={handleBackToWorlds}
+        />
       )}
     </div>
   );

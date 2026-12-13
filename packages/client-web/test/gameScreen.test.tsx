@@ -1,0 +1,463 @@
+import 'fake-indexeddb/auto';
+import { createNewGame, loadSave, serializeSave } from '@mud/engine-core';
+import { act, render, screen } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { clear } from 'idb-keyval';
+import { App } from '../src/App';
+import {
+  AUTOSAVE_INTERVAL_MS,
+  GameSession,
+  type SessionDeps,
+} from '../src/game/GameSession';
+import { GameScreen } from '../src/screens/GameScreen';
+import { loadBuiltinWorlds } from '../src/worlds/builtinWorlds';
+
+function getSampleTownBundle() {
+  const world = loadBuiltinWorlds().find(
+    (entry) => entry.result.ok && entry.result.bundle.manifest.id === 'sample-town',
+  );
+  if (!world || !world.result.ok) {
+    throw new Error('未找到合法的 sample-town 世界包');
+  }
+  return world.result.bundle;
+}
+
+interface FakeTimerControls {
+  deps: SessionDeps;
+  writeMock: ReturnType<typeof vi.fn<(json: string) => Promise<void>>>;
+  advanceNow(ms: number): void;
+  runAllIntervalsForMs(ms: number): void;
+  runPendingTimeouts(): void;
+}
+
+function createManualDeps(initialNow = 1700000000000): FakeTimerControls {
+  let currentNow = initialNow;
+  let nextId = 1;
+  const intervals = new Map<number, { fn: () => void; ms: number }>();
+  const timeouts = new Map<number, { fn: () => void; ms: number }>();
+  const writeMock = vi.fn(async (_json: string) => {});
+
+  const deps: SessionDeps = {
+    now: () => currentNow,
+    write: writeMock,
+    setInterval: (fn, ms) => {
+      const id = nextId++;
+      intervals.set(id, { fn, ms });
+      return id as unknown as ReturnType<typeof setInterval>;
+    },
+    clearInterval: (id) => {
+      intervals.delete(id as unknown as number);
+    },
+    setTimeout: (fn, ms) => {
+      const id = nextId++;
+      timeouts.set(id, { fn, ms });
+      return id as unknown as ReturnType<typeof setTimeout>;
+    },
+    clearTimeout: (id) => {
+      timeouts.delete(id as unknown as number);
+    },
+  };
+
+  return {
+    deps,
+    writeMock,
+    advanceNow(ms: number) {
+      currentNow += ms;
+    },
+    runAllIntervalsForMs(targetMs: number) {
+      for (const entry of [...intervals.values()]) {
+        if (entry.ms === targetMs) {
+          entry.fn();
+        }
+      }
+    },
+    runPendingTimeouts() {
+      const entries = [...timeouts.entries()];
+      timeouts.clear();
+      for (const [, entry] of entries) {
+        entry.fn();
+      }
+    },
+  };
+}
+
+describe('GameSession 时间循环与本地自动存档', () => {
+  test('假 setInterval 推进 3 次 tick 增加 3；onVisibility(false) 立即存档；超长离线最多补 43200 tick', () => {
+    const bundle = getSampleTownBundle();
+    const state = createNewGame(bundle, {
+      playerId: 'player-1',
+      playerName: '张无忌',
+      seed: 1,
+    });
+    const initialTick = state.world.tick;
+    const fake = createManualDeps();
+    const session = new GameSession(bundle, state, 1, fake.deps);
+
+    session.start();
+    fake.runAllIntervalsForMs(1000);
+    fake.runAllIntervalsForMs(1000);
+    fake.runAllIntervalsForMs(1000);
+    expect(session.engine.state.world.tick).toBe(initialTick + 3);
+
+    session.onVisibility(false);
+    expect(fake.writeMock).toHaveBeenCalledTimes(1);
+    const savedJson = fake.writeMock.mock.calls[0]?.[0];
+    expect(savedJson).toBeDefined();
+    expect(loadSave(savedJson!, bundle).state.world.tick).toBe(initialTick + 3);
+
+    fake.advanceNow(100000 * 1000);
+    session.onVisibility(true);
+    expect(session.engine.state.world.tick).toBe(initialTick + 3 + 43200);
+
+    session.stop();
+  });
+
+  test('非 tick 指令成功后触发 2 秒防抖存档，tick 指令不触发', () => {
+    const bundle = getSampleTownBundle();
+    const state = createNewGame(bundle, {
+      playerId: 'player-1',
+      playerName: '段誉',
+      seed: 2,
+    });
+    const fake = createManualDeps();
+    const session = new GameSession(bundle, state, 1, fake.deps);
+
+    session.dispatch({ type: 'tick', ticks: 5 });
+    fake.runPendingTimeouts();
+    expect(fake.writeMock).not.toHaveBeenCalled();
+
+    const moveRes = session.dispatch({ type: 'move', playerId: 'player-1', dir: '北' });
+    expect(moveRes.ok).toBe(true);
+    expect(fake.writeMock).not.toHaveBeenCalled();
+
+    fake.runPendingTimeouts();
+    expect(fake.writeMock).toHaveBeenCalledTimes(1);
+
+    session.stop();
+  });
+
+  test('30 秒自动存档、防抖重置、失败指令不触发存档且 stop 清理定时器', () => {
+    const bundle = getSampleTownBundle();
+    const state = createNewGame(bundle, {
+      playerId: 'player-1',
+      playerName: '虚竹',
+      seed: 6,
+    });
+    const fake = createManualDeps();
+    const session = new GameSession(bundle, state, 1, fake.deps);
+
+    session.start();
+    fake.runAllIntervalsForMs(AUTOSAVE_INTERVAL_MS);
+    expect(fake.writeMock).toHaveBeenCalledTimes(1);
+
+    const badRes = session.dispatch({ type: 'move', playerId: 'player-1', dir: '南' });
+    expect(badRes.ok).toBe(false);
+    fake.runPendingTimeouts();
+    expect(fake.writeMock).toHaveBeenCalledTimes(1);
+
+    session.dispatch({ type: 'move', playerId: 'player-1', dir: '北' });
+    session.dispatch({ type: 'move', playerId: 'player-1', dir: '南' });
+    fake.runPendingTimeouts();
+    expect(fake.writeMock).toHaveBeenCalledTimes(2);
+
+    session.dispatch({ type: 'move', playerId: 'player-1', dir: '北' });
+    session.stop();
+    fake.runPendingTimeouts();
+    fake.runAllIntervalsForMs(1000);
+    fake.runAllIntervalsForMs(AUTOSAVE_INTERVAL_MS);
+    expect(fake.writeMock).toHaveBeenCalledTimes(2);
+    expect(session.engine.state.world.tick).toBe(state.world.tick);
+  });
+});
+
+describe('GameScreen 游戏界面交互', () => {
+  test('试炼小镇核心流程：移动、查看 NPC、拾取木剑、切到行囊装备、切到人物检查兵器槽', async () => {
+    const user = userEvent.setup();
+    const bundle = getSampleTownBundle();
+    const state = createNewGame(bundle, {
+      playerId: 'player-1',
+      playerName: '令狐冲',
+      seed: 1,
+    });
+    const fake = createManualDeps();
+    const session = new GameSession(bundle, state, 1, fake.deps);
+    session.engine.dispatch({ type: 'look', playerId: 'player-1' });
+
+    render(
+      <GameScreen
+        session={session}
+        onBackToTitle={vi.fn()}
+        deps={fake.deps}
+      />,
+    );
+
+    expect(screen.getByRole('heading', { name: '广场' })).toBeInTheDocument();
+    expect(screen.getByText('令狐冲')).toBeInTheDocument();
+    expect(screen.getByText('90/90')).toBeInTheDocument();
+    expect(screen.getByText('银两 100')).toBeInTheDocument();
+
+    await user.click(screen.getByRole('button', { name: '北' }));
+
+    expect(screen.getByRole('heading', { name: '客栈' })).toBeInTheDocument();
+    expect(screen.getByText('你来到了客栈。')).toBeInTheDocument();
+
+    await user.click(screen.getByRole('button', { name: '木剑' }));
+    expect(screen.getByText('你拾起了木剑。')).toBeInTheDocument();
+
+    await user.click(screen.getByRole('button', { name: '行囊' }));
+    expect(screen.getByText('木剑')).toBeInTheDocument();
+
+    const equipButtons = screen.getAllByRole('button', { name: '装备' });
+    expect(equipButtons.length).toBeGreaterThanOrEqual(1);
+    await user.click(equipButtons[0]!);
+
+    await user.click(screen.getByRole('button', { name: '人物' }));
+    expect(screen.getByText('兵器')).toBeInTheDocument();
+    expect(screen.getByText('木剑')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: '卸下' })).toBeInTheDocument();
+  });
+
+  test('SystemMenu 支持导入存档提示、失败报错与返回标题', async () => {
+    const user = userEvent.setup();
+    const bundle = getSampleTownBundle();
+    const state = createNewGame(bundle, {
+      playerId: 'player-1',
+      playerName: '杨过',
+      seed: 3,
+    });
+    const fake = createManualDeps();
+    const session = new GameSession(bundle, state, 1, fake.deps);
+    const onBackToTitle = vi.fn();
+
+    render(
+      <GameScreen
+        session={session}
+        onBackToTitle={onBackToTitle}
+        deps={fake.deps}
+      />,
+    );
+
+    await user.click(screen.getByRole('button', { name: /系统/ }));
+    expect(screen.getByRole('button', { name: '导出存档' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: '返回标题' })).toBeInTheDocument();
+
+    const badFile = new File(['不是JSON'], 'bad.json', { type: 'application/json' });
+    const fileInput = screen.getByLabelText('导入存档');
+    await user.upload(fileInput, badFile);
+    expect(await screen.findByText('不是有效的存档文件')).toBeInTheDocument();
+
+    const importedState = createNewGame(bundle, {
+      playerId: 'player-1',
+      playerName: '小龙女',
+      seed: 4,
+    });
+    const goodFile = new File(
+      [serializeSave(importedState, { savedAt: 1700000005000 })],
+      'good.json',
+      { type: 'application/json' },
+    );
+    await user.upload(screen.getByLabelText('导入存档'), goodFile);
+
+    await waitForLoadedName('小龙女');
+
+    await user.click(screen.getByRole('button', { name: /系统/ }));
+    await user.click(screen.getByRole('button', { name: '返回标题' }));
+    expect(onBackToTitle).toHaveBeenCalledTimes(1);
+  });
+
+  test('假 setInterval 推进时界面时辰随之更新且不触发渲染循环', () => {
+    const bundle = getSampleTownBundle();
+    const state = createNewGame(bundle, {
+      playerId: 'player-1',
+      playerName: '乔峰',
+      seed: 5,
+    });
+    const fake = createManualDeps();
+    const session = new GameSession(bundle, state, 1, fake.deps);
+
+    render(
+      <GameScreen
+        session={session}
+        onBackToTitle={vi.fn()}
+        deps={fake.deps}
+      />,
+    );
+
+    expect(screen.getByText(/辰时/)).toBeInTheDocument();
+
+    act(() => {
+      for (let i = 0; i < 60; i += 1) {
+        fake.runAllIntervalsForMs(1000);
+      }
+    });
+
+    expect(screen.getByText(/巳时/)).toBeInTheDocument();
+  });
+
+  test('试炼小镇完整游玩路线：取火折子、探地窖拿钥匙开城门，并支持条件按钮、卸下、术语覆盖与带警告导入', async () => {
+    const user = userEvent.setup();
+    const baseBundle = getSampleTownBundle();
+    const customBundle = {
+      ...baseBundle,
+      manifest: {
+        ...baseBundle.manifest,
+        terms: {
+          scene: '天地',
+          character: '侠客',
+          inventory: '百宝囊',
+        },
+      },
+    };
+    const state = createNewGame(customBundle, {
+      playerId: 'player-1',
+      playerName: '郭靖',
+      seed: 10,
+    });
+    const fake = createManualDeps();
+    const session = new GameSession(customBundle, state, 1, fake.deps);
+
+    render(
+      <GameScreen
+        session={session}
+        onBackToTitle={vi.fn()}
+        deps={fake.deps}
+      />,
+    );
+
+    expect(screen.getByRole('button', { name: '天地' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: '侠客' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: '百宝囊' })).toBeInTheDocument();
+
+    await user.click(screen.getByRole('button', { name: '北' }));
+    await user.click(screen.getByRole('button', { name: '店小二' }));
+    expect(screen.getByText(/客栈店小二/)).toBeInTheDocument();
+
+    await user.click(screen.getByRole('button', { name: '木剑' }));
+    await user.click(screen.getByRole('button', { name: '火折子' }));
+    await user.click(screen.getByRole('button', { name: '南·广场' }));
+
+    await user.click(screen.getByRole('button', { name: '百宝囊' }));
+    expect(screen.getAllByRole('button', { name: '使用' })).toHaveLength(2);
+    expect(screen.getAllByRole('button', { name: '装备' })).toHaveLength(1);
+
+    await user.click(screen.getByRole('button', { name: '装备' }));
+    await user.click(screen.getByRole('button', { name: '侠客' }));
+    await user.click(screen.getByRole('button', { name: '卸下' }));
+    expect(screen.getAllByText('空')).toHaveLength(2);
+    expect(screen.queryByRole('button', { name: '卸下' })).not.toBeInTheDocument();
+
+    await user.click(screen.getByRole('button', { name: '百宝囊' }));
+    const useButtons = screen.getAllByRole('button', { name: '使用' });
+    await user.click(useButtons[1]!);
+
+    await user.click(screen.getByRole('button', { name: '天地' }));
+    expect(screen.getByText('火光中，你发现广场角落有一块松动的石板。')).toBeInTheDocument();
+
+    await user.click(screen.getByRole('button', { name: '下' }));
+    expect(screen.getByRole('heading', { name: '地窖' })).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: '铜钥匙' }));
+    await user.click(screen.getByRole('button', { name: '上·广场' }));
+    await user.click(screen.getByRole('button', { name: '东' }));
+
+    expect(screen.getByRole('heading', { name: '城门' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: '金创药×3' })).toBeInTheDocument();
+
+    const oldState = createNewGame(customBundle, {
+      playerId: 'player-1',
+      playerName: '老顽童',
+      seed: 11,
+    });
+    oldState.worldVersion = '0.5.0';
+    const warnFile = new File(
+      [serializeSave(oldState, { savedAt: 1700000009000 })],
+      'warn.json',
+      { type: 'application/json' },
+    );
+
+    await user.click(screen.getByRole('button', { name: /系统/ }));
+    await user.upload(screen.getByLabelText('导入存档'), warnFile);
+    expect(await screen.findByText(/存档来自世界版本 0\.5\.0/)).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: '确认导入' }));
+
+    await waitForLoadedName('老顽童');
+  });
+
+  test('App 全流程：选择世界 → 新开存档 → 进游戏移动 → 返回标题重置主题 → 再进入可读出存档', async () => {
+    await clear();
+    const user = userEvent.setup();
+    render(<App />);
+
+    await user.click(screen.getByRole('button', { name: /试炼小镇/ }));
+    const slots = await screen.findAllByRole('button', { name: /存档位/ });
+    await user.click(slots[0]!);
+
+    await user.click(screen.getByRole('button', { name: '进入江湖' }));
+    expect(await screen.findByRole('heading', { name: '广场' })).toBeInTheDocument();
+
+    await user.click(screen.getByRole('button', { name: '北' }));
+    expect(screen.getByRole('heading', { name: '客栈' })).toBeInTheDocument();
+
+    await user.click(screen.getByRole('button', { name: /系统/ }));
+    await user.click(screen.getByRole('button', { name: '返回标题' }));
+
+    expect(await screen.findByRole('button', { name: /试炼小镇/ })).toBeInTheDocument();
+
+    await user.click(screen.getByRole('button', { name: /试炼小镇/ }));
+    expect(await screen.findByText('无名侠客')).toBeInTheDocument();
+    expect(screen.getByText('客栈')).toBeInTheDocument();
+  });
+
+  test('GameScreen 监听 visibilitychange 并在切后台存档、切回时补算 tick', () => {
+    const bundle = getSampleTownBundle();
+    const state = createNewGame(bundle, {
+      playerId: 'player-1',
+      playerName: '张敏',
+      seed: 13,
+    });
+    const fake = createManualDeps();
+    const session = new GameSession(bundle, state, 1, fake.deps);
+    const initialTick = session.engine.state.world.tick;
+
+    const { unmount } = render(
+      <GameScreen
+        session={session}
+        onBackToTitle={vi.fn()}
+        deps={fake.deps}
+      />,
+    );
+
+    const descriptor = Object.getOwnPropertyDescriptor(document, 'visibilityState');
+    try {
+      Object.defineProperty(document, 'visibilityState', {
+        configurable: true,
+        get: () => 'hidden',
+      });
+      act(() => {
+        document.dispatchEvent(new Event('visibilitychange'));
+      });
+      expect(fake.writeMock).toHaveBeenCalledTimes(1);
+
+      fake.advanceNow(120 * 1000);
+      Object.defineProperty(document, 'visibilityState', {
+        configurable: true,
+        get: () => 'visible',
+      });
+      act(() => {
+        document.dispatchEvent(new Event('visibilitychange'));
+      });
+      expect(session.engine.state.world.tick).toBe(initialTick + 120);
+      expect(screen.getByText(/午时/)).toBeInTheDocument();
+    } finally {
+      if (descriptor) {
+        Object.defineProperty(document, 'visibilityState', descriptor);
+      } else {
+        delete (document as { visibilityState?: DocumentVisibilityState }).visibilityState;
+      }
+      unmount();
+    }
+  });
+});
+
+async function waitForLoadedName(name: string) {
+  expect(await screen.findByText(name)).toBeInTheDocument();
+}

@@ -1,0 +1,73 @@
+import type { PlayerView } from '@mud/engine-core';
+
+export interface CharacterPanelProps {
+  player: PlayerView;
+  title?: string;
+  onUnequip(slot: string): void;
+}
+
+function formatStatValue(value: number): string {
+  if (Number.isInteger(value)) {
+    return String(value);
+  }
+  return String(Number(value.toFixed(2)));
+}
+
+export function CharacterPanel({
+  player,
+  title = '人物',
+  onUnequip,
+}: CharacterPanelProps) {
+  return (
+    <section className="panel-scroll" aria-label={title}>
+      <div className="panel-section">
+        <h2 className="panel-heading">属性</h2>
+        <dl className="stat-list">
+          {player.stats.map((stat) => (
+            <div key={stat.id} className="stat-row">
+              <dt className="stat-name">{stat.name}</dt>
+              <dd className="stat-val">
+                {stat.kind === 'resource'
+                  ? `${Math.floor(Math.max(0, stat.value))} / ${Math.floor(Math.max(0, stat.max ?? 0))}`
+                  : formatStatValue(stat.value)}
+              </dd>
+            </div>
+          ))}
+        </dl>
+      </div>
+
+      <div className="panel-section">
+        <h2 className="panel-heading">装备</h2>
+        {player.equipment.length === 0 ? (
+          <p className="empty-notice">此世界暂无装备栏位</p>
+        ) : (
+          <ul className="equipment-list">
+            {player.equipment.map((eq) => (
+              <li key={eq.slot} className="equipment-row">
+                <div className="equipment-info">
+                  <span className="equipment-slot-name">{eq.slotName}</span>
+                  <span
+                    className={
+                      eq.item ? 'equipment-item-name' : 'equipment-item-empty'
+                    }
+                  >
+                    {eq.item ? eq.item.name : '空'}
+                  </span>
+                </div>
+                {eq.item && (
+                  <button
+                    type="button"
+                    className="btn btn-sm"
+                    onClick={() => onUnequip(eq.slot)}
+                  >
+                    卸下
+                  </button>
+                )}
+              </li>
+            ))}
+          </ul>
+        )}
+      </div>
+    </section>
+  );
+}
