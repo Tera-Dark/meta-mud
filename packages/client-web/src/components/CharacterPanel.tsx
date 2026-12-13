@@ -1,4 +1,5 @@
 import type { PlayerView } from '@mud/engine-core';
+import { formatModifierTags } from '../utils/formatModifiers';
 
 export interface CharacterPanelProps {
   player: PlayerView;
@@ -42,29 +43,52 @@ export function CharacterPanel({
           <p className="empty-notice">此世界暂无装备栏位</p>
         ) : (
           <ul className="equipment-list">
-            {player.equipment.map((eq) => (
-              <li key={eq.slot} className="equipment-row">
-                <div className="equipment-info">
-                  <span className="equipment-slot-name">{eq.slotName}</span>
-                  <span
-                    className={
-                      eq.item ? 'equipment-item-name' : 'equipment-item-empty'
-                    }
-                  >
-                    {eq.item ? eq.item.name : '空'}
-                  </span>
-                </div>
-                {eq.item && (
-                  <button
-                    type="button"
-                    className="btn btn-sm"
-                    onClick={() => onUnequip(eq.slot)}
-                  >
-                    卸下
-                  </button>
-                )}
-              </li>
-            ))}
+            {player.equipment.map((eq) => {
+              const modTags = eq.item
+                ? formatModifierTags(eq.item.modifiers)
+                : [];
+              return (
+                <li key={eq.slot} className="equipment-row">
+                  <div className="equipment-main">
+                    <div className="equipment-head">
+                      <div className="equipment-info">
+                        <span className="equipment-slot-name">{eq.slotName}</span>
+                        <span
+                          className={
+                            eq.item ? 'equipment-item-name' : 'equipment-item-empty'
+                          }
+                        >
+                          {eq.item ? eq.item.name : '空'}
+                        </span>
+                      </div>
+                      {eq.item && (
+                        <button
+                          type="button"
+                          className="btn btn-sm"
+                          onClick={() => onUnequip(eq.slot)}
+                        >
+                          卸下
+                        </button>
+                      )}
+                    </div>
+                    {eq.item && (
+                      <>
+                        <p className="entity-card-desc">{eq.item.description}</p>
+                        {modTags.length > 0 && (
+                          <div className="modifier-tag-row">
+                            {modTags.map((tag) => (
+                              <span key={tag} className="modifier-tag">
+                                {tag}
+                              </span>
+                            ))}
+                          </div>
+                        )}
+                      </>
+                    )}
+                  </div>
+                </li>
+              );
+            })}
           </ul>
         )}
       </div>

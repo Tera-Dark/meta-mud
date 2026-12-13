@@ -5,16 +5,27 @@ export interface MessageLogProps {
   entries: readonly LogEntry[];
 }
 
+const entryKeyMap = new WeakMap<LogEntry, number>();
+let nextEntryId = 1;
+
+function getEntryKey(entry: LogEntry): number {
+  let key = entryKeyMap.get(entry);
+  if (key === undefined) {
+    key = nextEntryId++;
+    entryKeyMap.set(entry, key);
+  }
+  return key;
+}
+
 export function MessageLog({ entries }: MessageLogProps) {
   const containerRef = useRef<HTMLDivElement | null>(null);
-  const lastEntry = entries[entries.length - 1];
 
   useEffect(() => {
     const el = containerRef.current;
     if (el) {
       el.scrollTop = el.scrollHeight;
     }
-  }, [entries.length, lastEntry?.text, lastEntry?.tick]);
+  }, [entries]);
 
   return (
     <section
@@ -26,8 +37,8 @@ export function MessageLog({ entries }: MessageLogProps) {
       {entries.length === 0 ? (
         <p className="log-empty">风止林静，尚无动静。</p>
       ) : (
-        entries.map((entry, index) => (
-          <p key={index} className={`log-entry log-${entry.style}`}>
+        entries.map((entry) => (
+          <p key={getEntryKey(entry)} className={`log-entry log-${entry.style}`}>
             {entry.text}
           </p>
         ))

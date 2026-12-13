@@ -22,6 +22,12 @@ export const authorRoomSchema = z.object({
   name: z.string().min(1),
   description: z.string(),
   area: z.string().min(1).optional(),
+  pos: z
+    .object({
+      x: z.number().int(),
+      y: z.number().int(),
+    })
+    .optional(),
   exits: z.array(authorExitSchema).default([]),
   items: z.array(itemStackSchema).default([]),
   npcs: z.array(z.string().min(1)).default([]),

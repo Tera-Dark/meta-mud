@@ -4,16 +4,14 @@ export interface StatusBarProps {
   player: PlayerView;
   room: RoomView;
   currencyLabel?: string;
-  menuOpen: boolean;
-  onToggleMenu(): void;
+  onOpenMap(): void;
 }
 
 export function StatusBar({
   player,
   room,
   currencyLabel,
-  menuOpen,
-  onToggleMenu,
+  onOpenMap,
 }: StatusBarProps) {
   const resources = player.stats.filter((stat) => stat.kind === 'resource');
 
@@ -26,7 +24,8 @@ export function StatusBar({
             {resources.map((stat) => {
               const current = Math.floor(Math.max(0, stat.value));
               const max = Math.floor(Math.max(0, stat.max ?? 0));
-              const ratio = max > 0 ? Math.min(100, Math.max(0, (current / max) * 100)) : 0;
+              const ratio =
+                max > 0 ? Math.min(100, Math.max(0, (current / max) * 100)) : 0;
 
               return (
                 <div key={stat.id} className="resource-item">
@@ -52,20 +51,17 @@ export function StatusBar({
             })}
           </div>
         </div>
-        <button
-          type="button"
-          className="btn btn-sm status-menu-btn"
-          aria-expanded={menuOpen}
-          onClick={onToggleMenu}
-        >
-          系统
-        </button>
       </div>
 
       <div className="status-row status-row-meta">
-        <span>
+        <button
+          type="button"
+          className="status-location-btn"
+          title="查看区域地图"
+          onClick={onOpenMap}
+        >
           {room.areaName}·{room.name}
-        </span>
+        </button>
         <span>
           第{player.time.day}日 {player.time.hourName}时
         </span>

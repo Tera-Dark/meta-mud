@@ -2,11 +2,11 @@ import { type ChangeEvent, useState } from 'react';
 import { type GameState, loadSave } from '@mud/engine-core';
 import type { GameSession } from '../game/GameSession';
 
-export interface SystemMenuProps {
+export interface SystemPageProps {
   session: GameSession;
+  title?: string;
   onImportState(state: GameState): Promise<void> | void;
   onBackToTitle(): Promise<void> | void;
-  onClose(): void;
 }
 
 function readFileAsText(file: File): Promise<string> {
@@ -25,23 +25,41 @@ function readFileAsText(file: File): Promise<string> {
   });
 }
 
-export function SystemMenu({
+export function SystemPage({
   session,
+  title = '系统',
   onImportState,
   onBackToTitle,
-  onClose,
-}: SystemMenuProps) {
+}: SystemPageProps) {
   const [error, setError] = useState<string | null>(null);
+  const [notice, setNotice] = useState<string | null>(null);
   const [pendingImport, setPendingImport] = useState<{
     state: GameState;
     warnings: string[];
   } | null>(null);
   const [busy, setBusy] = useState(false);
 
+  const { manifest } = session.bundle;
+
+  async function handleSaveNow() {
+    setError(null);
+    setNotice(null);
+    setBusy(true);
+    try {
+      await session.saveNow();
+      setNotice(`已保存至存档位 ${session.slot}。`);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : '保存存档失败');
+    } finally {
+      setBusy(false);
+    }
+  }
+
   function handleExport() {
     setError(null);
+    setNotice(null);
     const json = session.exportSave();
-    const filename = `${session.bundle.manifest.name}-存档${session.slot}.json`;
+    const filename = `${manifest.name}-存档${session.slot}.json`;
 
     if (typeof URL.createObjectURL !== 'function') {
       return;
@@ -56,6 +74,7 @@ export function SystemMenu({
     link.click();
     link.remove();
     URL.revokeObjectURL(url);
+    setNotice(`已导出 ${filename}。`);
   }
 
   async function handleFileChange(event: ChangeEvent<HTMLInputElement>) {
@@ -67,7 +86,9 @@ export function SystemMenu({
     }
 
     setError(null);
+    setNotice(null);
     setPendingImport(null);
+    setBusy(true);
 
     try {
       const text = await readFileAsText(file);
@@ -76,9 +97,8 @@ export function SystemMenu({
         setPendingImport({ state: loaded.state, warnings: loaded.warnings });
         return;
       }
-      setBusy(true);
       await onImportState(loaded.state);
-      onClose();
+      setNotice('存档已成功导入。');
     } catch (err) {
       setError(err instanceof Error ? err.message : '导入存档失败');
     } finally {
@@ -91,10 +111,11 @@ export function SystemMenu({
       return;
     }
     setBusy(true);
+    setError(null);
     try {
       await onImportState(pendingImport.state);
       setPendingImport(null);
-      onClose();
+      setNotice('存档已成功导入。');
     } catch (err) {
       setError(err instanceof Error ? err.message : '导入存档失败');
     } finally {
@@ -112,21 +133,33 @@ export function SystemMenu({
   }
 
   return (
-    <div className="menu-overlay" role="dialog" aria-modal="true" aria-label="系统菜单">
-      <div className="menu-panel">
-        <div className="menu-header">
-          <h2 className="panel-heading">系统菜单</h2>
+    <section className="panel-scroll" aria-label={title}>
+      <div className="panel-section">
+        <h2 className="panel-heading">世界卷宗</h2>
+        <div className="system-card">
+          <div className="system-world-head">
+            <strong className="system-world-name">{manifest.name}</strong>
+            <span className="system-world-ver">v{manifest.version}</span>
+          </div>
+          {manifest.description && (
+            <p className="entity-card-desc">{manifest.description}</p>
+          )}
+          <p className="system-slot-meta">当前使用：存档位 {session.slot}</p>
+        </div>
+      </div>
+
+      <div className="panel-section">
+        <h2 className="panel-heading">存档与设置</h2>
+        <div className="menu-actions">
           <button
             type="button"
-            className="btn btn-sm"
+            className="btn btn-primary"
             disabled={busy}
-            onClick={onClose}
+            onClick={handleSaveNow}
           >
-            继续游戏
+            立即存档
           </button>
-        </div>
 
-        <div className="menu-actions">
           <button
             type="button"
             className="btn"
@@ -156,6 +189,12 @@ export function SystemMenu({
             返回标题
           </button>
         </div>
+
+        {notice && (
+          <p className="system-notice" role="status">
+            {notice}
+          </p>
+        )}
 
         {error && (
           <p className="menu-error" role="alert">
@@ -192,6 +231,6 @@ export function SystemMenu({
           </div>
         )}
       </div>
-    </div>
+    </section>
   );
 }

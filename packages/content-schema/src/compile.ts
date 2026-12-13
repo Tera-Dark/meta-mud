@@ -317,6 +317,9 @@ export function compileWorld(
         items: rawRoom.items,
         npcs: rawRoom.npcs,
       };
+      if (rawRoom.pos !== undefined) {
+        roomDef.pos = rawRoom.pos;
+      }
       registerUnique(
         rooms,
         seenRooms,

@@ -40,8 +40,24 @@ export { collectModifiers, getStat, getStatMax } from './systems/stats';
 export { getGameTime } from './systems/time';
 export type { GameTime } from './systems/time';
 export { addToStacks, countItem, removeFromStacks } from './systems/inventory';
+export {
+  COMPASS_DIRS,
+  DIR_OFFSETS,
+  computeAreaLayout,
+  isCompassDir,
+} from './systems/mapLayout';
+export type { CompassDir } from './systems/mapLayout';
 export { builtinCommands } from './commands';
 export type { Command } from './commands/types';
+export type { StatModifierView } from './view/helpers';
+export { getAreaMapView } from './view/mapView';
+export type {
+  AreaMapView,
+  AreaSummaryView,
+  MapEdgeView,
+  MapNodeExitView,
+  MapNodeView,
+} from './view/mapView';
 export { getRoomView } from './view/roomView';
 export type {
   RoomExitView,

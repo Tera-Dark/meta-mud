@@ -1,44 +1,51 @@
-import type { Condition, Id, WorldBundle } from '../content/types';
+import type { Id, WorldBundle } from '../content/types';
 import {
   getRoomStacks,
   requireItemDef,
   requirePlayer,
   requireRoom,
 } from '../engine/events';
-import type { RngHolder } from '../rng';
-import { builtinConditions, createConditionChecker } from '../rules/conditions';
 import type { GameState } from '../state/types';
 import { groupStacksByItem } from '../systems/inventory';
+import {
+  type StatModifierView,
+  createReadonlyChecker,
+  resolveModifierViews,
+} from './helpers';
 
 export interface RoomExitView {
   dir: string;
   to: Id;
   toName?: string;
+  locked?: boolean;
 }
 
 export interface RoomItemView {
   item: Id;
   name: string;
   count: number;
+  description: string;
+  equippable: boolean;
+  usable: boolean;
+  modifiers: StatModifierView[];
 }
 
 export interface RoomNpcView {
   id: Id;
   name: string;
+  description: string;
 }
 
 export interface RoomView {
   id: Id;
   name: string;
+  areaId: Id;
   areaName: string;
+  areaDescription?: string;
   description: string;
   exits: RoomExitView[];
   items: RoomItemView[];
   npcs: RoomNpcView[];
-}
-
-interface ConditionCheckSource {
-  checkCondition?: (c: Condition, playerId: Id, rng?: RngHolder) => boolean;
 }
 
 /**
@@ -57,19 +64,8 @@ export function getRoomView(
     throw new Error(`未知区域：${room.area}`);
   }
 
-  // 使用临时 RNG 副本，确保 visibleIf 含 chance 时也不推进真实 state.rng
-  const throwawayRng: RngHolder = { rng: src.state.rng };
-  const checkSource = src as ConditionCheckSource;
-  const check =
-    typeof checkSource.checkCondition === 'function'
-      ? (c: Condition) =>
-          checkSource.checkCondition!(c, playerId, throwawayRng)
-      : createConditionChecker(builtinConditions, {
-          bundle: src.bundle,
-          state: src.state,
-          playerId,
-          rng: throwawayRng,
-        });
+  const check = createReadonlyChecker(src, playerId);
+  const slotIds = new Set(src.bundle.manifest.equipmentSlots.map((s) => s.id));
 
   const exits: RoomExitView[] = [];
   for (const exit of room.exits) {
@@ -84,6 +80,9 @@ export function getRoomView(
     if (Object.hasOwn(player.visitedRooms, exit.to)) {
       exitView.toName = destRoom.name;
     }
+    if (exit.requires && !check(exit.requires)) {
+      exitView.locked = true;
+    }
     exits.push(exitView);
   }
 
@@ -94,6 +93,10 @@ export function getRoomView(
       item: def.id,
       name: def.name,
       count: stack.count,
+      description: def.description,
+      equippable: Boolean(def.slot && slotIds.has(def.slot)),
+      usable: Boolean(def.use && def.use.length > 0),
+      modifiers: resolveModifierViews(src.bundle, def.modifiers),
     };
   });
 
@@ -107,16 +110,22 @@ export function getRoomView(
     return {
       id: npc.id,
       name: npc.name,
+      description: npc.description,
     };
   });
 
-  return {
+  const view: RoomView = {
     id: room.id,
     name: room.name,
+    areaId: area.id,
     areaName: area.name,
     description: room.description,
     exits,
     items,
     npcs,
   };
+  if (area.description !== undefined) {
+    view.areaDescription = area.description;
+  }
+  return view;
 }

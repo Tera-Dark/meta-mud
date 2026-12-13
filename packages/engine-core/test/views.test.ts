@@ -28,11 +28,12 @@ test('getRoomView：只含可见出口、toName 仅对去过的房间给出、�
   const v1 = getRoomView({ bundle, state }, 'p1');
   expect(v1.id).toBe('room.square');
   expect(v1.name).toBe('广场');
+  expect(v1.areaId).toBe('town');
   expect(v1.areaName).toBe('小镇');
   expect(v1.description).toBe('小镇中央的青石广场。');
   expect(v1.exits).toEqual([
     { dir: '北', to: 'room.inn' },
-    { dir: '东', to: 'room.gate' },
+    { dir: '东', to: 'room.gate', locked: true },
   ]);
   expect(v1.exits[0]!.toName).toBeUndefined();
   expect(v1.items).toEqual([]);
@@ -47,8 +48,23 @@ test('getRoomView：只含可见出口、toName 仅对去过的房间给出、�
   // 去客栈后再回来
   engine.dispatch({ type: 'move', playerId: 'p1', dir: '北' });
   const innView = getRoomView(engine, 'p1');
-  expect(innView.items).toEqual([{ item: 'item.sword', name: '木剑', count: 1 }]);
-  expect(innView.npcs).toEqual([{ id: 'npc.waiter', name: '店小二' }]);
+  expect(innView.items).toEqual([
+    {
+      item: 'item.sword',
+      name: '木剑',
+      count: 1,
+      description: '一柄普通的木剑。',
+      equippable: true,
+      usable: false,
+      modifiers: [
+        { stat: '臂力', statName: '臂力', add: 2 },
+        { stat: '攻击', statName: '攻击', mul: 0.1 },
+      ],
+    },
+  ]);
+  expect(innView.npcs).toEqual([
+    { id: 'npc.waiter', name: '店小二', description: '勤快麻利的客栈店小二。' },
+  ]);
   expect(innView.exits).toEqual([
     { dir: '南', to: 'room.square', toName: '广场' },
   ]);
@@ -57,7 +73,7 @@ test('getRoomView：只含可见出口、toName 仅对去过的房间给出、�
   const v2 = getRoomView(engine, 'p1');
   expect(v2.exits).toEqual([
     { dir: '北', to: 'room.inn', toName: '客栈' },
-    { dir: '东', to: 'room.gate' },
+    { dir: '东', to: 'room.gate', locked: true },
     { dir: '下', to: 'room.cellar' },
   ]);
   expect(v2.exits[0]!.toName).toBe('客栈');
@@ -139,8 +155,12 @@ test('getPlayerView：money、time、非 hidden 属性及 max、背包标记与�
       item: 'item.pill',
       name: '金创药',
       count: 2,
+      description: '常见的疗伤药丸。',
       equippable: false,
       usable: true,
+      modifiers: [],
+      tags: [],
+      value: 0,
     },
   ]);
   expect(pv1.equipment).toEqual([
@@ -156,8 +176,16 @@ test('getPlayerView：money、time、非 hidden 属性及 max、背包标记与�
     item: 'item.sword',
     name: '木剑',
     count: 1,
+    description: '一柄普通的木剑。',
     equippable: true,
     usable: false,
+    slotName: '兵器',
+    modifiers: [
+      { stat: '臂力', statName: '臂力', add: 2 },
+      { stat: '攻击', statName: '攻击', mul: 0.1 },
+    ],
+    tags: [],
+    value: 0,
   });
 
   engine.dispatch({ type: 'equip', playerId: 'p1', item: 'item.sword' });
@@ -166,7 +194,15 @@ test('getPlayerView：money、time、非 hidden 属性及 max、背包标记与�
     {
       slot: 'weapon',
       slotName: '兵器',
-      item: { id: 'item.sword', name: '木剑' },
+      item: {
+        id: 'item.sword',
+        name: '木剑',
+        description: '一柄普通的木剑。',
+        modifiers: [
+          { stat: '臂力', statName: '臂力', add: 2 },
+          { stat: '攻击', statName: '攻击', mul: 0.1 },
+        ],
+      },
     },
     { slot: 'body', slotName: '衣服' },
   ]);
@@ -186,8 +222,12 @@ test('getPlayerView：money、time、非 hidden 属性及 max、背包标记与�
       item: 'item.key',
       name: '铜钥匙',
       count: 2,
+      description: '一把铜制钥匙。',
       equippable: false,
       usable: false,
+      modifiers: [],
+      tags: [],
+      value: 0,
     },
   ]);
 });

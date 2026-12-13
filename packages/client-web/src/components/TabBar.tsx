@@ -1,35 +1,34 @@
-export type GameTab = 'scene' | 'character' | 'inventory';
+import type {
+  ResolvedSystemPage,
+  SystemPageId,
+} from '../systems/systemPages';
+
+export type GameTab = SystemPageId;
 
 export interface TabBarProps {
-  activeTab: GameTab;
-  onChange(tab: GameTab): void;
-  labels: {
-    scene: string;
-    character: string;
-    inventory: string;
-  };
+  activeTab: SystemPageId;
+  onChange(tab: SystemPageId): void;
+  pages: readonly ResolvedSystemPage[];
 }
 
-export function TabBar({ activeTab, onChange, labels }: TabBarProps) {
-  const tabs: { id: GameTab; label: string }[] = [
-    { id: 'scene', label: labels.scene },
-    { id: 'character', label: labels.character },
-    { id: 'inventory', label: labels.inventory },
-  ];
-
+export function TabBar({ activeTab, onChange, pages }: TabBarProps) {
   return (
-    <nav className="tab-bar" aria-label="功能页签">
-      {tabs.map((tab) => {
-        const active = activeTab === tab.id;
+    <nav
+      className="tab-bar"
+      aria-label="功能页签"
+      style={{ gridTemplateColumns: `repeat(${pages.length}, 1fr)` }}
+    >
+      {pages.map((page) => {
+        const active = activeTab === page.id;
         return (
           <button
-            key={tab.id}
+            key={page.id}
             type="button"
             className={active ? 'tab-btn tab-btn-active' : 'tab-btn'}
             aria-pressed={active}
-            onClick={() => onChange(tab.id)}
+            onClick={() => onChange(page.id)}
           >
-            {tab.label}
+            {page.label}
           </button>
         );
       })}

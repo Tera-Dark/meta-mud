@@ -1,7 +1,7 @@
 items:
   - id: item.sword
     name: 木剑
-    description: 一柄以硬木削成的练功木剑，剑身虽无锋刃，挥舞起来却沉稳趁手。
+    description: 一柄以硬木削成的练功木剑，剑身虽无锋刃，挥舞起来却沉稳趁手，最合初涉江湖者舒展臂力。
     slot: weapon
     modifiers:
       - stat: 臂力
@@ -10,10 +10,10 @@ items:
         mul: 0.1
   - id: item.key
     name: 铜钥匙
-    description: 一把斑驳沉手的古旧铜钥匙，齿痕深重，像是专为某道铁锁所铸。
+    description: 一把斑驳沉手的古旧铜钥匙，齿痕深重，像是专为镇东那道包铁城门锁芯所铸。
   - id: item.pill
     name: 金创药
-    description: 江湖常见的疗伤药丸，瓷瓶一启便有淡淡草木清香，专治外伤跌打。
+    description: 江湖常见的疗伤药丸，瓷瓶一启便有淡淡草木清香，专治外伤跌打，服下可迅速恢复气血。
     stackable: true
     consumable: true
     use:
@@ -23,7 +23,7 @@ items:
       - text: 你服下金创药，气血恢复了。
   - id: item.torch
     name: 火折子
-    description: 江湖夜行客随身所备的油纸火折子，吹气即燃，最宜探查幽暗所在。
+    description: 江湖夜行客随身所备的油纸火折子，吹气即燃，最宜在幽暗角落或老街地砖间探查细微机关。
     stackable: true
     consumable: false
     use:
@@ -34,3 +34,25 @@ items:
             - text: 火光中，你发现广场角落有一块松动的石板。
           else:
             - text: 你点燃火折子四下照了照，什么也没发现。
+  - id: item.cloth
+    name: 粗布长衫
+    description: 药铺里备下的青灰粗布长衫，针脚细密耐穿，穿在身上轻便保暖，能助人护住气脉根骨。
+    slot: body
+    modifiers:
+      - stat: 根骨
+        add: 1
+  - id: item.jade
+    name: 旧玉佩
+    description: 一枚半掌大的青白旧玉佩，正面琢着半朵模糊云纹，背面似刻着微不可辨的残缺字迹，或许藏着旧人往事。
+    tags:
+      - 信物
+  - id: item.tea
+    name: 清茶
+    description: 刚沏好的粗瓷山泉清茶，茶汤微碧，热气袅袅，饮下一口能令人神清气爽、略复元气。
+    stackable: true
+    consumable: true
+    use:
+      - addStat:
+          stat: 气血
+          amount: 15
+      - text: 你端起清茶慢饮一口，顿觉气息平顺了些。

@@ -1,14 +1,18 @@
 import { useEffect, useState } from 'react';
 import type { GameState } from '@mud/engine-core';
-import { CharacterPanel } from '../components/CharacterPanel';
-import { InventoryPanel } from '../components/InventoryPanel';
-import { MessageLog } from '../components/MessageLog';
-import { ScenePanel } from '../components/ScenePanel';
 import { StatusBar } from '../components/StatusBar';
-import { SystemMenu } from '../components/SystemMenu';
-import { type GameTab, TabBar } from '../components/TabBar';
+import { TabBar } from '../components/TabBar';
 import { GameSession, type SessionDeps } from '../game/GameSession';
 import { useGame } from '../game/useGame';
+import { CharacterPage } from '../pages/CharacterPage';
+import { InventoryPage } from '../pages/InventoryPage';
+import { MapPage } from '../pages/MapPage';
+import { ScenePage } from '../pages/ScenePage';
+import { SystemPage } from '../pages/SystemPage';
+import {
+  type SystemPageId,
+  resolveSystemPages,
+} from '../systems/systemPages';
 import { applyTheme } from '../theme/applyTheme';
 
 export interface GameScreenProps {
@@ -24,15 +28,17 @@ export function GameScreen({
   onBackToTitle,
   deps,
 }: GameScreenProps) {
-  const [localSession, setLocalSession] = useState<GameSession | null>(null);
-  const [activeTab, setActiveTab] = useState<GameTab>('scene');
-  const [menuOpen, setMenuOpen] = useState(false);
+  const [localSessionState, setLocalSessionState] = useState<{
+    base: GameSession;
+    current: GameSession;
+  } | null>(null);
+  const [activeTab, setActiveTab] = useState<SystemPageId>('scene');
 
-  useEffect(() => {
-    setLocalSession(null);
-  }, [session]);
-
-  const activeSession = onReplaceSession ? session : (localSession ?? session);
+  const activeSession = onReplaceSession
+    ? session
+    : localSessionState && localSessionState.base === session
+      ? localSessionState.current
+      : session;
 
   useEffect(() => {
     applyTheme(activeSession.bundle.manifest.theme);
@@ -50,15 +56,13 @@ export function GameScreen({
     };
   }, [activeSession]);
 
-  const { room, player, log } = useGame(activeSession);
+  const { room, player, map, log } = useGame(activeSession);
   const { manifest } = activeSession.bundle;
   const terms = manifest.terms;
 
-  const tabLabels = {
-    scene: terms?.scene ?? '场景',
-    character: terms?.character ?? '人物',
-    inventory: terms?.inventory ?? '行囊',
-  };
+  const pages = resolveSystemPages(terms);
+  const labelOf = (id: SystemPageId) =>
+    pages.find((p) => p.id === id)?.label ?? id;
 
   const currencyLabel = manifest.currencyStat
     ? (manifest.stats.find((s) => s.id === manifest.currencyStat)?.name ??
@@ -77,7 +81,7 @@ export function GameScreen({
       onReplaceSession(nextSession);
     } else {
       activeSession.stop();
-      setLocalSession(nextSession);
+      setLocalSessionState({ base: session, current: nextSession });
     }
     setActiveTab('scene');
   }
@@ -85,7 +89,6 @@ export function GameScreen({
   async function handleExitToTitle() {
     await activeSession.saveNow().catch(() => {});
     activeSession.stop();
-    setMenuOpen(false);
     applyTheme();
     onBackToTitle();
   }
@@ -96,46 +99,59 @@ export function GameScreen({
         player={player}
         room={room}
         currencyLabel={currencyLabel}
-        menuOpen={menuOpen}
-        onToggleMenu={() => setMenuOpen((prev) => !prev)}
+        onOpenMap={() => setActiveTab('map')}
       />
 
       <div className="game-main">
         {activeTab === 'scene' && (
-          <div className="scene-view">
-            <ScenePanel
-              room={room}
-              terms={terms}
-              onMove={(dir) =>
-                activeSession.dispatch({
-                  type: 'move',
-                  playerId: activeSession.playerId,
-                  dir,
-                })
-              }
-              onExamine={(target) =>
-                activeSession.dispatch({
-                  type: 'examine',
-                  playerId: activeSession.playerId,
-                  target,
-                })
-              }
-              onTake={(item) =>
-                activeSession.dispatch({
-                  type: 'take',
-                  playerId: activeSession.playerId,
-                  item,
-                })
-              }
-            />
-            <MessageLog entries={log} />
-          </div>
+          <ScenePage
+            room={room}
+            map={map}
+            log={log}
+            terms={terms}
+            onMove={(dir) =>
+              activeSession.dispatch({
+                type: 'move',
+                playerId: activeSession.playerId,
+                dir,
+              })
+            }
+            onLook={() =>
+              activeSession.dispatch({
+                type: 'look',
+                playerId: activeSession.playerId,
+              })
+            }
+            onExamine={(target) =>
+              activeSession.dispatch({
+                type: 'examine',
+                playerId: activeSession.playerId,
+                target,
+              })
+            }
+            onTake={(item) =>
+              activeSession.dispatch({
+                type: 'take',
+                playerId: activeSession.playerId,
+                item,
+              })
+            }
+            onOpenFullMap={() => setActiveTab('map')}
+          />
+        )}
+
+        {activeTab === 'map' && (
+          <MapPage
+            session={activeSession}
+            currentMap={map}
+            title={labelOf('map')}
+          />
         )}
 
         {activeTab === 'character' && (
-          <CharacterPanel
+          <CharacterPage
             player={player}
-            title={tabLabels.character}
+            title={labelOf('character')}
             onUnequip={(slot) =>
               activeSession.dispatch({
                 type: 'unequip',
@@ -147,9 +163,9 @@ export function GameScreen({
         )}
 
         {activeTab === 'inventory' && (
-          <InventoryPanel
+          <InventoryPage
             items={player.inventory}
-            title={tabLabels.inventory}
+            title={labelOf('inventory')}
             onEquip={(item) =>
               activeSession.dispatch({
                 type: 'equip',
@@ -181,22 +197,18 @@ export function GameScreen({
             }
           />
         )}
+
+        {activeTab === 'system' && (
+          <SystemPage
+            session={activeSession}
+            title={labelOf('system')}
+            onImportState={handleImportState}
+            onBackToTitle={handleExitToTitle}
+          />
+        )}
       </div>
 
-      <TabBar
-        activeTab={activeTab}
-        onChange={setActiveTab}
-        labels={tabLabels}
-      />
-
-      {menuOpen && (
-        <SystemMenu
-          session={activeSession}
-          onImportState={handleImportState}
-          onBackToTitle={handleExitToTitle}
-          onClose={() => setMenuOpen(false)}
-        />
-      )}
+      <TabBar activeTab={activeTab} onChange={setActiveTab} pages={pages} />
     </main>
   );
 }

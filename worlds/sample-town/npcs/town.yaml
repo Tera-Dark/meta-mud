@@ -2,3 +2,12 @@ npcs:
   - id: npc.waiter
     name: 店小二
     description: 肩搭白巾、眉眼精明的客栈店小二，整日里招呼南来北往的江湖客，对镇上的风吹草动最是留心。
+  - id: npc.doctor
+    name: 坐堂郎中
+    description: 须发斑白的回春药铺老郎中，正低头分拣晒干的三七与白芷，说话慢条斯理却极有见识。
+  - id: npc.storyteller
+    name: 说书先生
+    description: 手持醒木与折扇的青衫说书人，常在长街树荫下开讲各路门派轶事，引得路人驻足聆听。
+  - id: npc.blacksmith
+    name: 老铁匠
+    description: 袒露半肩古铜臂膀的老铁匠，虎口布满厚茧，眼神沉静地盯着炉火，随手一锤便能震出火星四溅。

@@ -4,6 +4,7 @@ import type { GameState } from '../state/types';
 import { groupStacksByItem } from '../systems/inventory';
 import { getStat, getStatMax } from '../systems/stats';
 import { type GameTime, getGameTime } from '../systems/time';
+import { type StatModifierView, resolveModifierViews } from './helpers';
 
 export interface PlayerStatView {
   id: Id;
@@ -17,14 +18,24 @@ export interface PlayerInventoryView {
   item: Id;
   name: string;
   count: number;
+  description: string;
   equippable: boolean;
   usable: boolean;
+  slotName?: string;
+  modifiers: StatModifierView[];
+  tags: string[];
+  value: number;
 }
 
 export interface PlayerEquipmentView {
   slot: Id;
   slotName: string;
-  item?: { id: Id; name: string };
+  item?: {
+    id: Id;
+    name: string;
+    description: string;
+    modifiers: StatModifierView[];
+  };
 }
 
 export interface PlayerView {
@@ -64,18 +75,29 @@ export function getPlayerView(
     stats.push(entry);
   }
 
-  const slotIds = new Set(manifest.equipmentSlots.map((s) => s.id));
+  const slotNames = new Map(
+    manifest.equipmentSlots.map((s) => [s.id, s.name]),
+  );
   const inventory: PlayerInventoryView[] = groupStacksByItem(
     player.inventory,
   ).map((stack) => {
     const def = requireItemDef(src.bundle, stack.item);
-    return {
+    const slotName = def.slot ? slotNames.get(def.slot) : undefined;
+    const itemView: PlayerInventoryView = {
       item: def.id,
       name: def.name,
       count: stack.count,
-      equippable: Boolean(def.slot && slotIds.has(def.slot)),
+      description: def.description,
+      equippable: Boolean(slotName),
       usable: Boolean(def.use && def.use.length > 0),
+      modifiers: resolveModifierViews(src.bundle, def.modifiers),
+      tags: [...def.tags],
+      value: def.value,
     };
+    if (slotName !== undefined) {
+      itemView.slotName = slotName;
+    }
+    return itemView;
   });
 
   const equipment: PlayerEquipmentView[] = manifest.equipmentSlots.map(
@@ -89,7 +111,12 @@ export function getPlayerView(
         : null;
       if (equippedId) {
         const def = requireItemDef(src.bundle, equippedId);
-        entry.item = { id: def.id, name: def.name };
+        entry.item = {
+          id: def.id,
+          name: def.name,
+          description: def.description,
+          modifiers: resolveModifierViews(src.bundle, def.modifiers),
+        };
       }
       return entry;
     },

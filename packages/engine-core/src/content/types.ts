@@ -98,6 +98,7 @@ export interface RoomDef {
   area: Id;
   name: string;
   description: string;
+  pos?: { x: number; y: number };
   exits: ExitDef[];
   items: ItemStack[];
   npcs: Id[];

@@ -1,8 +1,10 @@
 import { useCallback, useRef, useSyncExternalStore } from 'react';
 import {
+  type AreaMapView,
   type LogEntry,
   type PlayerView,
   type RoomView,
+  getAreaMapView,
   getPlayerView,
   getRoomView,
 } from '@mud/engine-core';
@@ -11,6 +13,7 @@ import type { GameSession } from './GameSession';
 export interface GameSnapshot {
   room: RoomView;
   player: PlayerView;
+  map: AreaMapView;
   log: LogEntry[];
 }
 
@@ -19,6 +22,7 @@ function buildGameSnapshot(session: GameSession): GameSnapshot {
   return {
     room: getRoomView(session.engine, session.playerId),
     player: getPlayerView(session.engine, session.playerId),
+    map: getAreaMapView(session.engine, session.playerId),
     log: playerState ? playerState.log.slice() : [],
   };
 }

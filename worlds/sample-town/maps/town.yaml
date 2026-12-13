@@ -1,10 +1,12 @@
 area:
   id: town
   name: 小镇
+  description: 倚山临水的一处清幽江湖边镇。镇中青石长街纵横交错，老客栈、回春药铺与打铁铺烟火相望，市井平淡之下亦藏着旧年江湖遗事。
 rooms:
   - id: room.square
     name: 广场
-    description: 镇心是一片被岁月磨得发亮的青石广场，几株老槐树在微风里沙沙作响。北面客栈挑出的酒旗半卷半舒，东望则能看见斑驳的镇东城门。
+    pos: { x: 0, y: 0 }
+    description: 镇心是一片被岁月磨得发亮的青石广场，几株老槐树在微风里沙沙作响。北面客栈挑出的酒旗半卷半舒，东望则能看见斑驳的镇东城门，四方街巷由此向八方延展。
     exits:
       - dir: 北
         to: room.inn
@@ -13,16 +15,31 @@ rooms:
         requires:
           hasItem: item.key
         blockedText: 城门铁锁沉重，没有钥匙难以推开。
+      - dir: 西
+        to: room.pharmacy
+      - dir: 南
+        to: room.street
+      - dir: 东北
+        to: room.smithy
+      - dir: 西北
+        to: room.well
+      - dir: 东南
+        to: room.teahouse
       - dir: 下
         to: room.cellar
         visibleIf:
           flag: cellar_found
   - id: room.inn
     name: 客栈
+    pos: { x: 0, y: -1 }
     description: 推开吱呀作响的木门，迎面扑来陈年花雕与炙肉的香气。大堂里几张八仙桌擦得油亮，柜台旁的兵器架与角落墙根都透着江湖过客留下的痕迹。
     exits:
       - dir: 南
         to: room.square
+      - dir: 东
+        to: room.smithy
+      - dir: 西
+        to: room.well
     items:
       - item: item.sword
         count: 1
@@ -32,6 +49,7 @@ rooms:
       - npc.waiter
   - id: room.gate
     name: 城门
+    pos: { x: 1, y: 0 }
     description: 厚重的包铁木门半掩在青砖拱洞下，门外便是蜿蜒通向远山的官道。石阶旁似乎有先前行商匆忙落下的药瓶，晨风吹过扬起几缕尘烟。
     exits:
       - dir: 西
@@ -39,8 +57,71 @@ rooms:
     items:
       - item: item.pill
         count: 3
+  - id: room.pharmacy
+    name: 回春药铺
+    pos: { x: -1, y: 0 }
+    description: 尚未迈进门槛便闻到一室药草沉香，百子柜整整齐齐靠墙而立。桌案上晾着一叠浆洗干净的粗布行装，似是留给过路受伤侠客换洗之用。
+    exits:
+      - dir: 东
+        to: room.square
+      - dir: 北
+        to: room.well
+    items:
+      - item: item.cloth
+        count: 1
+    npcs:
+      - npc.doctor
+  - id: room.street
+    name: 青石长街
+    pos: { x: 0, y: 1 }
+    description: 街面两旁幌子低垂，茶饭摊与货郎担错落相接。老茶棚边总聚着些闲谈的镇民，听说书人拍响惊堂木讲述昔年武林旧闻。
+    exits:
+      - dir: 北
+        to: room.square
+      - dir: 东
+        to: room.teahouse
+    npcs:
+      - npc.storyteller
+  - id: room.smithy
+    name: 铁匠铺
+    pos: { x: 1, y: -1 }
+    description: 炉火昼夜不熄，红彤彤的铁水映亮半间屋舍。墙角倚着几坯粗铁剑胎，风箱鼓荡与铁锤叮当声隔着两条街巷都能听见。
+    exits:
+      - dir: 西南
+        to: room.square
+      - dir: 西
+        to: room.inn
+    npcs:
+      - npc.blacksmith
+  - id: room.well
+    name: 古井院落
+    pos: { x: -1, y: -1 }
+    description: 一方青苔斑驳的小院隐在客栈后侧，院心一口六角古井井沿已被井绳磨出深槽。井台边石缝里半埋着一块温润旧玉，也不知是哪位路人当年遗落。
+    exits:
+      - dir: 东南
+        to: room.square
+      - dir: 东
+        to: room.inn
+      - dir: 南
+        to: room.pharmacy
+    items:
+      - item: item.jade
+        count: 1
+  - id: room.teahouse
+    name: 松风茶寮
+    pos: { x: 1, y: 1 }
+    description: 几根竹柱搭成的露天茶寮背靠半坡老松，竹桌上摆着粗瓷茶壶。歇脚的行人多在此处凭栏听风，解乏润喉最是惬意。
+    exits:
+      - dir: 西北
+        to: room.square
+      - dir: 西
+        to: room.street
+    items:
+      - item: item.tea
+        count: 1
   - id: room.cellar
     name: 地窖
+    pos: { x: 0, y: 2 }
     description: 顺着幽暗潮湿的石阶走下，一股陈年土腥味扑鼻而来。借着微光可见四壁砌着青砖，角落的木箱早已腐朽，唯有一枚铜器在尘埃间泛着冷光。
     exits:
       - dir: 上

@@ -442,4 +442,24 @@ rooms: []
       true,
     );
   });
+
+  test('房间支持整数 pos 坐标并在非整数坐标时报错', () => {
+    const files = validFiles();
+    files['maps/town.yaml'] = files['maps/town.yaml']!.replace(
+      '    name: 广场',
+      '    name: 广场\n    pos:\n      x: 0\n      y: 0',
+    );
+    const okRes = compileWorld(files);
+    expect(okRes.ok).toBe(true);
+    if (!okRes.ok) return;
+    expect(okRes.bundle.rooms['room.square']?.pos).toEqual({ x: 0, y: 0 });
+
+    const badFiles = validFiles();
+    badFiles['maps/town.yaml'] = badFiles['maps/town.yaml']!.replace(
+      '    name: 广场',
+      '    name: 广场\n    pos:\n      x: 1.5\n      y: 0',
+    );
+    const badRes = compileWorld(badFiles);
+    expect(badRes.ok).toBe(false);
+  });
 });
