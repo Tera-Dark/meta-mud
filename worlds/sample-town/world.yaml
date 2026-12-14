@@ -116,7 +116,7 @@ onboarding:
   steps:
     - id: step_search
       title: 搜寻四周
-      hint: 点击右侧快捷栏或日志上方「搜寻」，探查广场上留下的细微线索。
+      hint: 点击左侧精选栏「搜寻」，探查广场上留下的细微线索。
       highlight: search
       doneIf:
         flag: square_searched
@@ -146,6 +146,6 @@ onboarding:
               status: completed
     - id: step_open_map
       title: 纵览全图
-      hint: 点击右侧边栏或快捷栏的「全图」按钮，随时查看全镇拓扑与探索进度。
+      hint: 点击左侧精选栏「全图」按钮，随时查看全镇拓扑与探索进度。
       highlight: map
   completionText: 初入江湖指引已完成！接下来不妨去长街听书、铁匠铺取绳，顺着任务与线索继续揭开松风旧令之谜。
