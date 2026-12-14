@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import type { CombatExchangeStep, CombatView } from '@mud/engine-core';
 import { StickFighterSvg, type StickPose } from './StickFighterSvg';
 
@@ -105,16 +105,26 @@ export function CombatArena({
   onClose,
 }: CombatArenaProps) {
   const [autoFight, setAutoFight] = useState(false);
+  const onAttackRef = useRef(onAttack);
+  useEffect(() => {
+    onAttackRef.current = onAttack;
+  }, [onAttack]);
 
   const isOngoing = combat.outcome === 'ongoing';
 
   useEffect(() => {
     if (!autoFight || !isOngoing) return;
-    const timer = window.setInterval(() => {
-      onAttack();
-    }, 1050);
-    return () => window.clearInterval(timer);
-  }, [autoFight, isOngoing, onAttack]);
+    const firstTimer = window.setTimeout(() => {
+      onAttackRef.current();
+    }, 250);
+    const interval = window.setInterval(() => {
+      onAttackRef.current();
+    }, 900);
+    return () => {
+      window.clearTimeout(firstTimer);
+      window.clearInterval(interval);
+    };
+  }, [autoFight, isOngoing]);
 
   const playerPose = resolveFighterPose('player', combat);
   const enemyPose = resolveFighterPose('enemy', combat);

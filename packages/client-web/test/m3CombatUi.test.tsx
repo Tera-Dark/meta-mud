@@ -1,7 +1,9 @@
 import 'fake-indexeddb/auto';
-import { createNewGame } from '@mud/engine-core';
-import { render, screen, within } from '@testing-library/react';
+import { createNewGame, type CombatView } from '@mud/engine-core';
+import { act, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import { vi } from 'vitest';
+import { CombatArena } from '../src/components/CombatArena';
 import { GameSession, type SessionDeps } from '../src/game/GameSession';
 import { GameScreen } from '../src/screens/GameScreen';
 import { loadBuiltinWorlds } from '../src/worlds/builtinWorlds';
@@ -128,5 +130,87 @@ describe('M3 武学页面与《放置江湖》水墨黑色小人回合战斗界�
       'data-weapon',
       'staff',
     );
+  });
+
+  test('开启自动交手时即使父组件频繁重渲染传入新回调也能按时连续出招', () => {
+    vi.useFakeTimers();
+    try {
+      const baseCombat: CombatView = {
+        active: true,
+        mode: 'spar',
+        turn: 0,
+        outcome: 'ongoing',
+        playerDefending: false,
+        player: {
+          name: '测试侠客',
+          hp: 90,
+          maxHp: 90,
+          energy: 100,
+          maxEnergy: 100,
+          hpLabel: '气血',
+          energyLabel: '内力',
+          weaponType: 'sword',
+          weaponName: '木剑',
+          skillName: '松风剑法',
+        },
+        enemy: {
+          name: '店小二',
+          hp: 65,
+          maxHp: 65,
+          energy: 40,
+          maxEnergy: 40,
+          hpLabel: '气血',
+          energyLabel: '内力',
+          weaponType: 'unarmed',
+          weaponName: '空手',
+          skillName: '跑堂拳脚',
+        },
+        activeMoves: [],
+        usableItems: [],
+        lastExchange: [],
+        log: [{ turn: 0, text: '你与店小二抱拳切磋！', style: 'important' }],
+      };
+
+      const onAttack = vi.fn();
+      const noop = () => {};
+      const { rerender } = render(
+        <CombatArena
+          combat={baseCombat}
+          onAttack={() => onAttack()}
+          onUseMove={noop}
+          onDefend={noop}
+          onUseItem={noop}
+          onFlee={noop}
+          onClose={noop}
+        />,
+      );
+
+      act(() => {
+        screen.getByRole('button', { name: '自动交手' }).click();
+      });
+
+      // 模拟父组件每 300ms 重渲染并生成新的 onAttack 引用，定时器不应被重置饥饿
+      for (let step = 0; step < 5; step++) {
+        act(() => {
+          vi.advanceTimersByTime(300);
+        });
+        rerender(
+          <CombatArena
+            combat={{ ...baseCombat, turn: step }}
+            onAttack={() => onAttack()}
+            onUseMove={noop}
+            onDefend={noop}
+            onUseItem={noop}
+            onFlee={noop}
+            onClose={noop}
+          />,
+        );
+      }
+
+      // 到 1500ms：应至少触发了首次 250ms 与 900ms 两次自动出招
+      expect(onAttack.mock.calls.length).toBeGreaterThanOrEqual(2);
+    } finally {
+      vi.useRealTimers();
+    }
   });
 });
