@@ -560,6 +560,7 @@ export function GameScreen({
                   playerId: activeSession.playerId,
                 })
               }
+              onOpenMap={() => openMapModal(true)}
               onExamine={(target) =>
                 activeSession.dispatch({
                   type: 'examine',

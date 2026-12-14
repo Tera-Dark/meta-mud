@@ -1,0 +1,64 @@
+npcs:
+  - id: npc.guide
+    name: 指引官
+    title: 枢纽引路人
+    role: 向导教习
+    description: 身着简洁利落短衫的枢纽向导，熟悉三界百艺，最善以切磋指点后来之人，亦负责传授枢纽古碑的由来。
+    greetings:
+      - when:
+          questStatus:
+            quest: quest.template_intro
+            status: completed
+        text: 既已踏入秘境，代表你已掌握元MUD模板全套流转，尽可自由创想天地！
+      - text: 欢迎来到规范示范界！点击我开启弹窗即可交谈、端详、赠礼或切磋蓄力招式。
+    dialogue: dlg.guide
+    actions:
+      - id: explain_ui
+        label: 指点操作要领
+        effects:
+          - text: 指引官微笑道：“上方看场景、中间锚地图、下面读见闻；人物与物件点开弹窗细究，绝不拥挤。”
+    gifts:
+      - item: item.ration
+        delta: 10
+        response: 指引官接过恢复灵剂点头致谢：“好东西！彼此信赖又增进了几分。”
+    defaultGiftDelta: 5
+    combat:
+      hp: 85
+      energy: 60
+      attack: 12
+      defense: 4
+      dodge: 3
+      weaponType: sword
+      weaponName: 制式短剑
+      skillName: 基础剑诀
+      sparAllowed: true
+      moves:
+        - id: guide_slash
+          name: 试招平斩
+          power: 1.0
+          anim: slash
+          text: "{attacker}横剑轻轻平抹，试探你的守势。"
+        - id: guide_charge
+          name: 蓄势重击
+          power: 1.75
+          chargeTurns: 1
+          interruptThreshold: 14
+          anim: heavy
+          text: "{attacker}沉肩蓄势，重击轰向你的破绽！"
+
+  - id: npc.merchant
+    name: 坊市掌柜
+    title: 百货行商
+    role: 商铺掌柜
+    description: 站在贸易坊市摊前笑眯眯打理货箱的掌柜，货架上摆着进入东侧秘境所需的「通行铜钥」与各类补给。
+    greetings:
+      - text: 客官请便！若缺通行铜钥或轻便护甲，只管挑捡。
+    shop:
+      sellRate: 0.5
+      items:
+        - item: item.pass_key
+          price: 30
+        - item: item.vest
+          price: 35
+        - item: item.ration
+          price: 12

@@ -1,0 +1,70 @@
+area:
+  id: core
+  name: 枢纽区
+  description: 规范模板示范的三连通标准区域：包含中心枢纽、贸易坊市与需破解机关或钥匙方可深入的秘境。
+
+rooms:
+  - id: room.hub
+    name: 中心广场
+    pos: { x: 0, y: 0 }
+    description: 一方开阔整洁的石砌广场，北接人声微喧的贸易坊市，东通一扇刻着暗纹的秘境石门。广场中央立着一面测试古碑。
+    searchEffects:
+      - setFlag: hub_searched
+      - text:
+          text: 你仔细查看广场四周，发现石碑底座刻着提示：「门匙藏于坊市，口令写于碑额“启明”二字。」
+          style: important
+    props:
+      - id: prop.stele
+        name: 测试古碑
+        description: 一块供世界创作者测试「口令解谜」与「机关动作」的标准石碑，碑面隐约留有两字凹槽。
+        actions:
+          - id: read_stele
+            label: 轻抚碑文
+            effects:
+              - text: 碑额写着：“问君何以启明，答以「启明」即可。”
+        puzzle:
+          kind: code
+          prompt: 输入碑上所示两字口令
+          answers: [启明]
+          solvedFlag: stele_solved
+          wrongEffects:
+            - text: 古碑沉寂如常，再想想那两个字。
+          solvedEffects:
+            - addClue: clue.template_key
+            - text:
+                text: 古碑微光流转，一条关于秘境暗门与门匙的线索浮现！
+                style: important
+    exits:
+      - dir: 北
+        to: room.market
+      - dir: 东
+        to: room.sanctum
+        requires:
+          hasItem: item.pass_key
+        blockedText: 秘境石门紧闭，需先在坊市向掌柜购得「通行铜钥」方可开启。
+    items:
+      - item: item.manual
+        count: 1
+    npcs:
+      - npc.guide
+
+  - id: room.market
+    name: 贸易坊市
+    pos: { x: 0, y: -1 }
+    description: 沿街支着几座整洁摊棚，往来旅人在此补给药剂、装备护具或向指引官请教切磋。
+    exits:
+      - dir: 南
+        to: room.hub
+    items:
+      - item: item.vest
+        count: 1
+    npcs:
+      - npc.merchant
+
+  - id: room.sanctum
+    name: 静谧秘境
+    pos: { x: 1, y: 0 }
+    description: 穿过重重石门，眼前是一处宁静而灵气充沛的试炼别院，空气中回荡着风声。
+    exits:
+      - dir: 西
+        to: room.hub

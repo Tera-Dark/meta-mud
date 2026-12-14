@@ -1,0 +1,64 @@
+skills:
+  - id: skill.basic_unarmed
+    name: 基础拳脚
+    slot: unarmed
+    weaponTypes: [unarmed]
+    description: 未持兵器时的通用徒手模板招式。
+    maxLevel: 50
+    costPerPractice: 6
+    xpPerPractice: 18
+    modifiers:
+      - stat: 攻击
+        addPerTier: 2
+        tierLevels: 10
+    moves:
+      - id: move.unarmed_jab
+        name: 直冲拳
+        minLevel: 1
+        type: attack
+        power: 1.0
+        anim: palm
+        text: "{attacker}向前迈步，简练一记「{move}」击向{defender}！"
+      - id: move.unarmed_charge
+        name: 蓄势重拳
+        minLevel: 1
+        type: active
+        power: 2.1
+        cost: 20
+        cooldown: 3
+        chargeTurns: 1
+        interruptThreshold: 14
+        anim: heavy
+        text: "{attacker}蓄满腰马之力，重拳如风贯向{defender}！"
+
+  - id: skill.basic_sword
+    name: 基础剑诀
+    slot: weapon
+    weaponTypes: [sword]
+    description: 装备剑类武器时触发的通用兵器武学模板（含蓄力破招示范）。
+    maxLevel: 50
+    costPerPractice: 8
+    xpPerPractice: 20
+    modifiers:
+      - stat: 攻击
+        addPerTier: 3
+        tierLevels: 10
+    moves:
+      - id: move.sword_slash
+        name: 清风斜撩
+        minLevel: 1
+        type: attack
+        power: 1.15
+        anim: slash
+        text: "{attacker}手腕轻抖，一式「{move}」斜掠{defender}！"
+      - id: move.sword_burst
+        name: 破云斩
+        minLevel: 1
+        type: active
+        power: 2.25
+        cost: 22
+        cooldown: 3
+        chargeTurns: 1
+        interruptThreshold: 16
+        anim: thrust
+        text: "{attacker}剑气凝聚圆满，化作长虹直破{defender}！"

@@ -1,0 +1,9 @@
+clues:
+  - id: clue.template_intro
+    title: 枢纽试炼指引
+    category: 流程指引
+    content: 北面贸易坊市掌柜处售有进入东面秘境石门的「通行铜钥」，仅需 30 信用点即可购得。
+  - id: clue.template_key
+    title: 启明秘印
+    category: 机关笔记
+    content: 已破解中心广场古碑的“启明”暗记，东侧「静谧秘境」门后别有洞天。

@@ -34,6 +34,9 @@ export function loadBuiltinWorlds(): BuiltinWorld[] {
     }
 
     const folder = match[1]!;
+    if (folder.startsWith('_')) {
+      continue;
+    }
     const relPath = match[2]!;
     let files = grouped.get(folder);
     if (!files) {

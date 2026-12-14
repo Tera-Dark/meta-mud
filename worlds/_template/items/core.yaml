@@ -1,0 +1,60 @@
+items:
+  - id: item.blade
+    name: 制式短剑
+    rarity: common
+    description: 均衡趁手的模板示范兵器，适合验证武器模板与属性来源拆解。
+    slot: weapon
+    weaponType: sword
+    stackable: false
+    value: 20
+    modifiers:
+      - stat: 攻击
+        add: 3
+
+  - id: item.vest
+    name: 轻便护甲
+    rarity: fine
+    description: 以韧皮与细铁片缝制的轻量护甲，可提升防御。
+    slot: armor
+    stackable: false
+    value: 35
+    modifiers:
+      - stat: 防御
+        add: 2
+
+  - id: item.ration
+    name: 恢复灵剂
+    rarity: fine
+    description: 携带示范 read-bar 读条时间（850ms）的便携补给品，服用后立即回复 30 点气血。
+    stackable: true
+    consumable: true
+    value: 12
+    castMs: 850
+    use:
+      - addStat:
+          stat: 气血
+          amount: 30
+      - text:
+          text: 你仰头服下恢复灵剂，气血顿时回稳。
+          style: important
+
+  - id: item.manual
+    name: 剑诀手札
+    rarity: rare
+    description: 记载基础剑法心得的示范秘籍，带 1200ms 研读读条。
+    stackable: false
+    consumable: false
+    value: 60
+    castMs: 1200
+    use:
+      - learnSkill: skill.basic_sword
+      - text:
+          text: 你翻阅手札一遍，对基础剑诀的要领领悟更深。
+          style: important
+
+  - id: item.pass_key
+    name: 通行铜钥
+    rarity: rare
+    description: 开启中心广场东侧秘境石门的规范钥匙信物。
+    stackable: false
+    value: 0

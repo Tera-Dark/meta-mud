@@ -65,7 +65,7 @@ export function StatusBar({
           <span className="activity-text">{activityText}</span>
         </div>
 
-        {channel && (
+        {channel ? (
           <div className="activity-channel-box">
             <div
               className="activity-channel-track"
@@ -93,63 +93,69 @@ export function StatusBar({
               </button>
             )}
           </div>
+        ) : (
+          <div className="status-meta-chips">
+            <span>
+              第{player.time.day}日 {player.time.hourName}时
+            </span>
+            {player.money !== undefined && (
+              <span>
+                {currencyLabel ?? '银两'} {Math.floor(player.money)}
+              </span>
+            )}
+          </div>
         )}
       </div>
 
       <div className="status-row status-row-top">
         <div className="status-identity">
           <span className="status-player-name">{player.name}</span>
-          <div className="status-resources">
-            {resources.map((stat) => {
-              const current = Math.floor(Math.max(0, stat.value));
-              const max = Math.floor(Math.max(0, stat.max ?? 0));
-              const ratio =
-                max > 0 ? Math.min(100, Math.max(0, (current / max) * 100)) : 0;
-
-              return (
-                <div key={stat.id} className="resource-item">
-                  <span className="resource-label">{stat.name}</span>
-                  <div
-                    className="resource-bar"
-                    role="progressbar"
-                    aria-label={stat.name}
-                    aria-valuenow={current}
-                    aria-valuemin={0}
-                    aria-valuemax={max}
-                  >
-                    <div
-                      className="resource-bar-fill"
-                      style={{ width: `${ratio}%` }}
-                    />
-                  </div>
-                  <span className="resource-value">
-                    {current}/{max}
-                  </span>
-                </div>
-              );
-            })}
-          </div>
+          <button
+            type="button"
+            className="status-location-btn"
+            title="查看区域地图"
+            onClick={onOpenMap}
+          >
+            {room.areaName}·{room.name}
+          </button>
         </div>
       </div>
 
-      <div className="status-row status-row-meta">
-        <button
-          type="button"
-          className="status-location-btn"
-          title="查看区域地图"
-          onClick={onOpenMap}
-        >
-          {room.areaName}·{room.name}
-        </button>
-        <span>
-          第{player.time.day}日 {player.time.hourName}时
-        </span>
-        {player.money !== undefined && (
-          <span>
-            {currencyLabel ?? '银两'} {Math.floor(player.money)}
-          </span>
-        )}
-      </div>
+      {resources.length > 0 && (
+        <div className="status-resources">
+          {resources.map((stat, idx) => {
+            const current = Math.floor(Math.max(0, stat.value));
+            const max = Math.floor(Math.max(0, stat.max ?? 0));
+            const ratio =
+              max > 0 ? Math.min(100, Math.max(0, (current / max) * 100)) : 0;
+
+            return (
+              <div
+                key={stat.id}
+                className={`resource-item resource-item-${idx % 3}`}
+              >
+                <span className="resource-label">{stat.name}</span>
+                <div
+                  className="resource-bar"
+                  role="progressbar"
+                  aria-label={stat.name}
+                  aria-valuenow={current}
+                  aria-valuemin={0}
+                  aria-valuemax={max}
+                >
+                  <div
+                    className="resource-bar-fill"
+                    style={{ width: `${ratio}%` }}
+                  />
+                </div>
+                <span className="resource-value">
+                  {current}/{max}
+                </span>
+              </div>
+            );
+          })}
+        </div>
+      )}
     </header>
   );
 }

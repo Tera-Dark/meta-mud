@@ -1,0 +1,225 @@
+# 元MUD 世界包根配置模板
+# 复制本目录到 worlds/<你的世界名> 后，按注释调整世界观、主题色、术语与数值。
+
+id: template-world
+name: 规范示范界
+version: 1.0.0
+description: 面向元MUD世界创作者的通用规范脚手架：包含分层通用人物数值、三段式场景拓扑、动作读条、蓄力破招与弹窗交互完整示范。
+engineVersion: "1"
+# 地图显名策略：all=默认解锁所有可达场景地名；fog=需踏足后解锁地名
+mapReveal: all
+
+# 主题配色（仅覆写基色即可自动联动 L0-L5 材质层级与细滚动条）
+theme:
+  colors:
+    paper: "#f3ecdc"
+    paperDeep: "#e6d9bc"
+    ink: "#2b2622"
+    inkLight: "#6b6157"
+    accent: "#a8322d"
+    gold: "#9c7a3c"
+    line: "rgba(43,38,34,.22)"
+
+# 世界观术语映射（替换后自动体现在界面标签与文案中）
+terms:
+  hp: 气血
+  character: 人物
+  money: 信用点
+
+# 时间系统（1 小时 = ticksPerHour 次行动脉冲）
+time:
+  ticksPerHour: 6
+  hourNames: [子, 丑, 寅, 卯, 辰, 巳, 午, 未, 申, 酉, 戌, 亥]
+  startHour: 4
+
+# 初始出生配置
+start:
+  room: room.hub
+  items:
+    - item: item.ration
+      count: 2
+    - item: item.blade
+      count: 1
+  skills:
+    - skill: skill.basic_unarmed
+      level: 1
+      equip: true
+    - skill: skill.basic_sword
+      level: 1
+      equip: true
+
+# 通用人物数值分层模板（primary / vital / combat / progression / economy）
+stats:
+  - id: 力量
+    name: 力量
+    kind: base
+    default: 10
+    min: 1
+    group: primary
+    groupLabel: 基础禀赋
+    description: 影响近战攻击与破防爆发力。
+    order: 1
+  - id: 体质
+    name: 体质
+    kind: base
+    default: 10
+    min: 1
+    group: primary
+    groupLabel: 基础禀赋
+    description: 决定防御强度与抗击打能力。
+    order: 2
+  - id: 敏捷
+    name: 敏捷
+    kind: base
+    default: 10
+    min: 1
+    group: primary
+    groupLabel: 基础禀赋
+    description: 决定闪避身法与先手优势。
+    order: 3
+  - id: 悟性
+    name: 悟性
+    kind: base
+    default: 10
+    min: 1
+    group: primary
+    groupLabel: 基础禀赋
+    description: 影响修习效率与机关参悟。
+    order: 4
+  - id: 气运
+    name: 气运
+    kind: base
+    default: 8
+    min: 1
+    group: primary
+    groupLabel: 基础禀赋
+    description: 影响会心率与奇遇收获。
+    order: 5
+
+  - id: 气血
+    name: 气血
+    kind: resource
+    max: "80 + 体质 * 4"
+    default: 100
+    min: 0
+    group: vital
+    groupLabel: 生存状态
+    description: 当前生命值，归零则在实战中败北。
+    order: 10
+  - id: 能量
+    name: 能量
+    kind: resource
+    max: "60 + 悟性 * 4"
+    default: 100
+    min: 0
+    group: vital
+    groupLabel: 生存状态
+    description: 施展主动技能或绝招消耗的核心资源。
+    order: 11
+  - id: 精力
+    name: 精力
+    kind: resource
+    max: "100 + 体质"
+    default: 110
+    min: 0
+    group: vital
+    groupLabel: 生存状态
+    description: 日常行旅与修习消耗的精神体力。
+    order: 12
+
+  - id: 攻击
+    name: 攻击
+    kind: derived
+    formula: "力量 * 1.4 + 敏捷 * 0.4"
+    group: combat
+    groupLabel: 战斗能力
+    description: 基础进攻输出，叠加武器与技能增益。
+    order: 20
+  - id: 防御
+    name: 防御
+    kind: derived
+    formula: "体质 * 0.9 + 力量 * 0.2"
+    format: decimal
+    group: combat
+    groupLabel: 战斗能力
+    description: 抵消敌方招式伤害的护体强度。
+    order: 21
+  - id: 闪避
+    name: 闪避
+    kind: derived
+    formula: "敏捷 * 0.8 + 气运 * 0.2"
+    format: decimal
+    group: combat
+    groupLabel: 战斗能力
+    description: 闪避敌方进攻的身法差值基准。
+    order: 22
+  - id: 暴击
+    name: 暴击
+    kind: derived
+    formula: "6 + 气运 * 0.8 + 敏捷 * 0.2"
+    format: percent
+    maxValue: 65
+    group: combat
+    groupLabel: 战斗能力
+    description: 触发会心一击（1.45 倍伤害）的概率。
+    order: 23
+
+  - id: 实战
+    name: 实战
+    kind: base
+    default: 0
+    min: 0
+    group: progression
+    groupLabel: 成长历练
+    description: 历练积累的实战经验值。
+    order: 30
+  - id: 信用点
+    name: 信用点
+    kind: base
+    default: 100
+    min: 0
+    group: economy
+    groupLabel: 随身财货
+    description: 世界通用交易货币。
+    order: 40
+
+equipmentSlots:
+  - id: weapon
+    name: 兵器
+  - id: armor
+    name: 护甲
+
+combat:
+  hpStat: 气血
+  energyStat: 能量
+  attackStat: 攻击
+  dodgeStat: 闪避
+  defenseStat: 防御
+  critStat: 暴击
+  weaponSlot: weapon
+  defaultWeaponType: unarmed
+
+skillSlots:
+  - id: unarmed
+    name: 徒手技
+    kind: unarmed
+  - id: weapon
+    name: 兵器技
+    kind: weapon
+
+onboarding:
+  enabled: true
+  completionText: 已掌握规范模板的核心流转，可以开始创作你自己的元MUD世界了！
+  steps:
+    - id: step_look
+      title: 观察环境
+      hint: 在顶部场景详情卡浏览介绍，点击左侧「搜寻」或「环顾」感知周遭细节。
+      highlight: search
+      doneIf:
+        flag: hub_searched
+    - id: step_npc
+      title: 人物弹窗交互
+      hint: 点击场景中的「指引官」芯片打开详情弹窗，尝试「交谈」或「端详」。
+      highlight: entities
+      doneIf:
+        hasClue: clue.template_intro

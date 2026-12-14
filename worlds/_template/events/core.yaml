@@ -1,0 +1,11 @@
+events:
+  - id: evt.sanctum_enter
+    trigger:
+      type: enterRoom
+      room: room.sanctum
+    once: true
+    effects:
+      - setFlag: sanctum_visited
+      - text:
+          text: 你推开石门步入静谧秘境，灵气拂面而来——规范闭环校验圆满达成！
+          style: important

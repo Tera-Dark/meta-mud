@@ -12,6 +12,29 @@ export const DEFAULT_THEME_TOKENS = {
   fontTitle: '"Noto Serif SC", serif',
 } as const;
 
+export interface ThemeTokenSpecItem {
+  cssVar: string;
+  yamlPath: string;
+  defaultValue: string;
+  description: string;
+}
+
+/**
+ * 供元MUD世界包 `world.yaml -> theme` 覆写的标准设计令牌说明。
+ * L0–L5 表面层级与水墨滚动条变量均由这些基础令牌通过 `color-mix()` 自动派生。
+ */
+export const THEME_TOKEN_SPEC: readonly ThemeTokenSpecItem[] = [
+  { cssVar: '--paper', yamlPath: 'theme.colors.paper', defaultValue: DEFAULT_THEME_TOKENS.paper, description: '主宣纸/基础画布底色' },
+  { cssVar: '--paper-deep', yamlPath: 'theme.colors.paperDeep', defaultValue: DEFAULT_THEME_TOKENS.paperDeep, description: '凹陷槽位与次级压边底色' },
+  { cssVar: '--ink', yamlPath: 'theme.colors.ink', defaultValue: DEFAULT_THEME_TOKENS.ink, description: '正文主墨色' },
+  { cssVar: '--ink-light', yamlPath: 'theme.colors.inkLight', defaultValue: DEFAULT_THEME_TOKENS.inkLight, description: '次要注释、方位与时间墨色' },
+  { cssVar: '--accent', yamlPath: 'theme.colors.accent', defaultValue: DEFAULT_THEME_TOKENS.accent, description: '印章/主动作强调色（默认朱砂红）' },
+  { cssVar: '--gold', yamlPath: 'theme.colors.gold', defaultValue: DEFAULT_THEME_TOKENS.gold, description: '警戒/精力/稀有度点缀色（默认古铜金）' },
+  { cssVar: '--line', yamlPath: 'theme.colors.line', defaultValue: DEFAULT_THEME_TOKENS.line, description: '半透明细线描边色' },
+  { cssVar: '--font-body', yamlPath: 'theme.fonts.body', defaultValue: DEFAULT_THEME_TOKENS.fontBody, description: '叙事正文与属性字体栈' },
+  { cssVar: '--font-title', yamlPath: 'theme.fonts.title', defaultValue: DEFAULT_THEME_TOKENS.fontTitle, description: '标题与印章衬线字体栈' },
+];
+
 /**
  * 将世界包主题配置应用到根节点 CSS 变量；未配置项恢复默认武侠主题。
  */

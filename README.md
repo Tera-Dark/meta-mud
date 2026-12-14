@@ -21,6 +21,7 @@ pnpm typecheck
 
 # 校验指定世界包（注意路径相对于 packages/content-schema）
 pnpm validate ../../worlds/sample-town
+pnpm validate ../../worlds/_template
 
 # 打包构建网页客户端
 pnpm --filter @mud/client-web build
@@ -35,6 +36,7 @@ pnpm --filter @mud/client-web build
 │   ├── content-schema/   # 世界包 YAML 解析、zod 中文校验器、引用与公式交叉检查、CLI 工具
 │   └── client-web/       # React 19 + Vite 网页客户端（世界选择、3 槽位 IndexedDB 存档、时间循环与游戏界面）
 ├── worlds/
+│   ├── _template/        # 元MUD 标准世界观规范模板（复制并修改 world.yaml 即可快速搭建新世界）
 │   └── sample-town/      # 内置示范世界包「试炼小镇」（广场、客栈、地窖、城门与机关探索流程）
 ├── docs/
 │   └── superpowers/      # 设计文档与阶段实施计划
@@ -46,5 +48,6 @@ pnpm --filter @mud/client-web build
 
 ## 相关文档
 
+- UI/UX 与世界包开发规范：[docs/META_MUD_UI_SPEC.md](docs/META_MUD_UI_SPEC.md)
 - 设计文档：[docs/superpowers/specs/2026-12-12-meta-mud-engine-design.md](docs/superpowers/specs/2026-12-12-meta-mud-engine-design.md)
 - M1 实施计划：[docs/superpowers/plans/2026-12-13-m1-engine-foundation.md](docs/superpowers/plans/2026-12-13-m1-engine-foundation.md)

@@ -661,17 +661,25 @@ describe('GameScreen 游戏界面交互', () => {
 
     await user.click(screen.getByRole('button', { name: '北 客栈' }));
     await user.click(screen.getByRole('button', { name: /店小二/ }));
-    expect(screen.getByText(/肩搭白巾、眉眼精明的客栈店小二/)).toBeInTheDocument();
+    const waiterDlg = screen.getByRole('dialog', { name: '店小二详情' });
+    expect(
+      within(waiterDlg).getByText(/肩搭白巾、眉眼精明的客栈店小二/),
+    ).toBeInTheDocument();
+    await user.click(within(waiterDlg).getByRole('button', { name: '关闭' }));
 
     await user.click(screen.getByRole('button', { name: /^木剑/ }));
-    expect(screen.getByText(/一柄以硬木削成的练功木剑/)).toBeInTheDocument();
-    expect(screen.getAllByText('精品').length).toBeGreaterThanOrEqual(1);
+    const swordDlg = screen.getByRole('dialog', { name: '木剑详情' });
+    expect(
+      within(swordDlg).getByText(/一柄以硬木削成的练功木剑/),
+    ).toBeInTheDocument();
+    expect(within(swordDlg).getAllByText('精品').length).toBeGreaterThanOrEqual(1);
 
     await user.click(
-      within(screen.getByRole('region', { name: '木剑详情' })).getByRole('button', {
+      within(swordDlg).getByRole('button', {
         name: '拾取 木剑',
       }),
     );
+    expect(screen.queryByRole('dialog', { name: '木剑详情' })).not.toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: '行囊' }));
 
     expect(screen.getByText(/一柄以硬木削成的练功木剑/)).toBeInTheDocument();

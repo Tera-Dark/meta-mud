@@ -17,6 +17,9 @@ function getEntryKey(entry: LogEntry): number {
   return key;
 }
 
+/**
+ * M6 三段式下段：独立滚动卡片包裹江湖见闻日志流。
+ */
 export function MessageLog({ entries }: MessageLogProps) {
   const containerRef = useRef<HTMLDivElement | null>(null);
 
@@ -28,21 +31,30 @@ export function MessageLog({ entries }: MessageLogProps) {
   }, [entries]);
 
   return (
-    <section
-      ref={containerRef}
-      className="message-log"
-      aria-label="消息日志"
-      aria-live="polite"
-    >
-      {entries.length === 0 ? (
-        <p className="log-empty">风止林静，尚无动静。</p>
-      ) : (
-        entries.map((entry) => (
-          <p key={getEntryKey(entry)} className={`log-entry log-${entry.style}`}>
-            {entry.text}
-          </p>
-        ))
-      )}
-    </section>
+    <div className="scene-tier-log">
+      <div className="scene-tier-log-head">
+        <span className="scene-tier-kicker">江湖见闻</span>
+        <span className="scene-log-count">{entries.length} 条</span>
+      </div>
+      <section
+        ref={containerRef}
+        className="message-log"
+        aria-label="消息日志"
+        aria-live="polite"
+      >
+        {entries.length === 0 ? (
+          <p className="log-empty">风止林静，尚无动静。</p>
+        ) : (
+          entries.map((entry) => (
+            <p
+              key={getEntryKey(entry)}
+              className={`log-entry log-${entry.style}`}
+            >
+              {entry.text}
+            </p>
+          ))
+        )}
+      </section>
+    </div>
   );
 }

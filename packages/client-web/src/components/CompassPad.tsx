@@ -11,6 +11,7 @@ export interface CompassPadProps {
   highlighted?: boolean;
   onMove(dir: string): void;
   onLook(): void;
+  onOpenMap?(): void;
 }
 
 type GridSlot = CompassDir | 'CENTER';
@@ -40,7 +41,7 @@ const GRID_CENTERS: readonly { x: number; y: number }[] = [
 ];
 
 /**
- * 《放置江湖》风格局部连线移动地图：仅显示有效通路，无路方位留白。
+ * M6 三段式中段：固定锚定的八方小地图缩影，支持快速全图跳转。
  */
 export function CompassPad({
   roomName,
@@ -48,6 +49,7 @@ export function CompassPad({
   highlighted = false,
   onMove,
   onLook,
+  onOpenMap,
 }: CompassPadProps) {
   const compassMap = new Map<CompassDir, RoomExitView>();
   const specialExits: RoomExitView[] = [];
@@ -61,7 +63,21 @@ export function CompassPad({
   }
 
   return (
-    <div className="compass-block">
+    <section className="scene-tier-map" aria-label="小地图缩影">
+      <div className="scene-tier-map-head">
+        <span className="scene-tier-kicker">八方微图</span>
+        {onOpenMap && (
+          <button
+            type="button"
+            className="scene-tier-map-btn"
+            aria-label="打开全图"
+            onClick={onOpenMap}
+          >
+            全图 ↗
+          </button>
+        )}
+      </div>
+
       <div
         className={
           highlighted ? 'scene-map-stage onboarding-pulse' : 'scene-map-stage'
@@ -202,13 +218,12 @@ export function CompassPad({
                 className="btn btn-sm scene-map-special-btn"
                 onClick={() => onMove(exit.dir)}
               >
-                {exit.toName ? `${exit.dir}·${exit.toName}` : exit.dir}
-                {exit.locked ? '（锁）' : ''}
+                {exit.dir}·{exit.toName ?? '未知'}
               </button>
             ))}
           </div>
         </div>
       )}
-    </div>
+    </section>
   );
 }

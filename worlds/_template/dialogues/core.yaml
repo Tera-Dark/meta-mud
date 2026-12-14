@@ -1,0 +1,22 @@
+dialogues:
+  - id: dlg.guide
+    start: root
+    nodes:
+      - id: root
+        speaker: 指引官
+        text: 少侠初到枢纽广场，可曾试过上中下三段分明的视图、人物弹窗与全图寻路？
+        choices:
+          - id: accept_intro
+            text: 请赐教本界试炼步骤
+            effects:
+              - startQuest: quest.template_intro
+              - addClue: clue.template_intro
+            next: guide_steps
+          - id: just_chat
+            text: 暂且随处转转
+      - id: guide_steps
+        speaker: 指引官
+        text: 步骤很简洁：先在广场端详或破解古碑口令「启明」，再去北面贸易坊市购得「通行铜钥」，最后从东面迈入静谧秘境即可。
+        choices:
+          - id: ok_done
+            text: 明白，我这便动身

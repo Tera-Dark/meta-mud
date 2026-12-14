@@ -1,0 +1,27 @@
+quests:
+  - id: quest.template_intro
+    title: 初探规范界
+    description: 跟随指引官的提示完成“破解古碑 → 坊市购钥 → 步入秘境”标准闭环，校验模板机制。
+    stages:
+      - id: step_all
+        title: 破碑启门
+        description: 解开中心广场测试古碑口令，购入通行铜钥并进入静谧秘境。
+        objectives:
+          - id: obj_stele
+            text: 破解中心广场「测试古碑」
+            doneIf:
+              flag: stele_solved
+          - id: obj_sanctum
+            text: 踏入东侧「静谧秘境」
+            doneIf:
+              flag: sanctum_visited
+    onComplete:
+      - addStat:
+          stat: 实战
+          amount: 20
+      - addStat:
+          stat: 信用点
+          amount: 50
+      - text:
+          text: 【初探规范界】完成！获得实战 20 点与信用点 50。
+          style: important
