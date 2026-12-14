@@ -174,4 +174,48 @@ describe('SlotSelect 存档位选择界面', () => {
     });
     expect(onStart.mock.calls[0]?.[0]?.slot).toBe(3);
   });
+
+  test('已有正常存档槽位支持点击「重开」覆盖创建新角色', async () => {
+    const user = userEvent.setup();
+    const bundle = getSampleTownBundle();
+    const state = createNewGame(bundle, {
+      playerId: 'player-1',
+      playerName: '旧侠客',
+      seed: 5,
+    });
+    await writeSlot(
+      bundle.manifest.id,
+      1,
+      serializeSave(state, { savedAt: 1700000000000 }),
+    );
+
+    const onStart = vi.fn<(session: GameSession) => void>();
+
+    render(
+      <SlotSelect
+        bundle={bundle}
+        onStart={onStart}
+        onBack={vi.fn()}
+        deps={createFakeDeps()}
+      />,
+    );
+
+    const restartBtn = await screen.findByRole('button', { name: '重开槽位 1' });
+    await user.click(restartBtn);
+    expect(screen.getByText(/将覆盖存档位 1 的现有进度/)).toBeInTheDocument();
+
+    const nameInput = screen.getByLabelText(/角色名称/);
+    await user.clear(nameInput);
+    await user.type(nameInput, '新少侠');
+    await user.click(screen.getByRole('button', { name: /进入江湖/ }));
+
+    await waitFor(() => {
+      expect(onStart).toHaveBeenCalledTimes(1);
+    });
+    const nextSession = onStart.mock.calls[0]?.[0];
+    expect(nextSession?.slot).toBe(1);
+    expect(nextSession?.engine.state.players[nextSession.playerId]?.name).toBe(
+      '新少侠',
+    );
+  });
 });

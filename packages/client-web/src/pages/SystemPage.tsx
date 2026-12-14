@@ -5,10 +5,9 @@ import type { GameSession } from '../game/GameSession';
 export interface SystemPageProps {
   session: GameSession;
   title?: string;
-  showCommandBar?: boolean;
-  onToggleCommandBar?(enabled: boolean): void;
   debugEnabled?: boolean;
   onToggleDebug?(enabled: boolean): void;
+  onOpenScripts?(): void;
   onImportState(state: GameState): Promise<void> | void;
   onBackToTitle(): Promise<void> | void;
 }
@@ -32,10 +31,9 @@ function readFileAsText(file: File): Promise<string> {
 export function SystemPage({
   session,
   title = '系统',
-  showCommandBar = true,
-  onToggleCommandBar,
   debugEnabled = session.debug,
   onToggleDebug,
+  onOpenScripts,
   onImportState,
   onBackToTitle,
 }: SystemPageProps) {
@@ -156,19 +154,20 @@ export function SystemPage({
         </div>
       </div>
 
-      {(onToggleCommandBar || onToggleDebug) && (
+      {(onOpenScripts || onToggleDebug) && (
         <div className="panel-section">
-          <h2 className="panel-heading">界面与调试</h2>
+          <h2 className="panel-heading">快捷与高级功能</h2>
           <div className="system-toggle-list">
-            {onToggleCommandBar && (
-              <label className="system-toggle-item">
-                <input
-                  type="checkbox"
-                  checked={showCommandBar}
-                  onChange={(e) => onToggleCommandBar(e.target.checked)}
-                />
-                <span>显示经典 MUD 文字命令行</span>
-              </label>
+            {onOpenScripts && (
+              <div>
+                <button
+                  type="button"
+                  className="btn btn-sm"
+                  onClick={onOpenScripts}
+                >
+                  打开指令与脚本预设
+                </button>
+              </div>
             )}
             {onToggleDebug && (
               <label className="system-toggle-item">

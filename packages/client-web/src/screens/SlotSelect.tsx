@@ -49,7 +49,10 @@ export function SlotSelect({
 }: SlotSelectProps) {
   const [slots, setSlots] = useState<SlotInfo[] | null>(null);
   const [loadError, setLoadError] = useState<string | null>(null);
-  const [newGameSlot, setNewGameSlot] = useState<number | null>(null);
+  const [newGameSlot, setNewGameSlot] = useState<{
+    slot: number;
+    overwrite: boolean;
+  } | null>(null);
   const [playerName, setPlayerName] = useState(DEFAULT_PLAYER_NAME);
   const [pendingLoad, setPendingLoad] = useState<{
     slot: number;
@@ -96,10 +99,10 @@ export function SlotSelect({
     };
   }, [bundle]);
 
-  function openNewGameForm(slot: number) {
+  function openNewGameForm(slot: number, overwrite = false) {
     setLoadError(null);
     setPendingLoad(null);
-    setNewGameSlot(slot);
+    setNewGameSlot({ slot, overwrite });
     setPlayerName(DEFAULT_PLAYER_NAME);
   }
 
@@ -119,7 +122,7 @@ export function SlotSelect({
         playerName: finalName,
         seed,
       });
-      const session = new GameSession(bundle, state, newGameSlot, deps);
+      const session = new GameSession(bundle, state, newGameSlot.slot, deps);
       session.engine.dispatch({ type: 'look', playerId: session.playerId });
       await session.saveNow();
       onStart(session);
@@ -223,7 +226,7 @@ export function SlotSelect({
                       type="button"
                       className="btn btn-sm btn-danger"
                       disabled={busy}
-                      onClick={() => openNewGameForm(info.slot)}
+                      onClick={() => openNewGameForm(info.slot, true)}
                     >
                       覆盖新开
                     </button>
@@ -235,7 +238,7 @@ export function SlotSelect({
             if (info.status === 'ok') {
               const savedTimeText = formatSavedAt(info.savedAt);
               return (
-                <article key={info.slot} className="slot-card">
+                <article key={info.slot} className="slot-card slot-card-ok">
                   <button
                     type="button"
                     className="btn slot-enter-btn"
@@ -250,6 +253,15 @@ export function SlotSelect({
                       <span>{info.roomName ?? '未知地点'}</span>
                       {savedTimeText && <span>{savedTimeText}</span>}
                     </div>
+                  </button>
+                  <button
+                    type="button"
+                    className="btn btn-sm slot-restart-btn"
+                    aria-label={`重开槽位 ${info.slot}`}
+                    disabled={busy}
+                    onClick={() => openNewGameForm(info.slot, true)}
+                  >
+                    重开
                   </button>
                 </article>
               );
@@ -274,7 +286,12 @@ export function SlotSelect({
 
       {newGameSlot !== null && (
         <form className="slot-form" onSubmit={handleStartNewGame}>
-          <h2 className="panel-heading">存档位 {newGameSlot} · 初入江湖</h2>
+          <h2 className="panel-heading">存档位 {newGameSlot.slot} · 初入江湖</h2>
+          {newGameSlot.overwrite && (
+            <p className="menu-error">
+              注意：进入后将覆盖存档位 {newGameSlot.slot} 的现有进度。
+            </p>
+          )}
           <label className="slot-form-label" htmlFor="slot-player-name">
             角色名称
           </label>

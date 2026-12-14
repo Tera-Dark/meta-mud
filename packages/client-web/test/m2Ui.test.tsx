@@ -27,8 +27,12 @@ function createNoopDeps(): SessionDeps {
   };
 }
 
-describe('M2 独立系统页与叙事解谜交互 UI', () => {
-  test('支持 7 个系统页签、NPC 对话接任务、线索记录、搜寻、石碑口令、古井用绳、地窖顺序机关、命令行与调试开关', async () => {
+describe('M2 纯按钮化交互、右侧侧边栏、脚本预设与系统页签', () => {
+  beforeEach(() => {
+    window.localStorage.clear();
+  });
+
+  test('支持 6 底栏、右侧栏搜寻/全图/环顾/脚本、置顶芯片按钮化交互、对话浮层与任务/线索完整闭环', async () => {
     const user = userEvent.setup();
     const bundle = getSampleTownBundle();
     const state = createNewGame(bundle, {
@@ -47,17 +51,22 @@ describe('M2 独立系统页与叙事解谜交互 UI', () => {
     );
 
     const nav = screen.getByRole('navigation', { name: '功能页签' });
-    const tabLabels = ['场景', '地图', '人物', '行囊', '任务', '线索', '系统'];
-    for (const label of tabLabels) {
+    for (const label of ['场景', '人物', '行囊', '任务', '线索', '系统']) {
       expect(within(nav).getByRole('button', { name: new RegExp(label) })).toBeInTheDocument();
     }
+    expect(within(nav).queryByRole('button', { name: '地图' })).not.toBeInTheDocument();
 
-    // 1. 广场搜寻与石碑口令解谜
-    await user.click(screen.getByRole('button', { name: '搜寻四周' }));
+    const rail = screen.getByRole('complementary', { name: '快捷功能栏' });
+    for (const railLabel of ['全图', '搜寻', '环顾', '脚本']) {
+      expect(within(rail).getByRole('button', { name: new RegExp(railLabel) })).toBeInTheDocument();
+    }
+
+    // 1. 广场点击右侧栏「搜寻四周」，并展开「青石古碑」芯片输入口令
+    await user.click(within(rail).getByRole('button', { name: '搜寻四周' }));
     expect(screen.getByText(/听松之处，风声作答/)).toBeInTheDocument();
 
-    const codeInput = screen.getByLabelText('青石古碑口令输入');
-    await user.type(codeInput, '松风');
+    await user.click(screen.getByRole('button', { name: /青石古碑/ }));
+    await user.type(screen.getByLabelText('青石古碑口令输入'), '松风');
     await user.click(screen.getByRole('button', { name: '试答' }));
     expect(screen.getByText(/浅凹槽中缓缓浮现出“松风”二字真印/)).toBeInTheDocument();
 
@@ -65,63 +74,78 @@ describe('M2 独立系统页与叙事解谜交互 UI', () => {
     await user.click(within(nav).getByRole('button', { name: /线索/ }));
     expect(screen.getByText('石碑“松风”密语')).toBeInTheDocument();
 
-    // 切回场景，移动至客栈与店小二交谈并接取任务
+    // 切回场景，北行去客栈，点击「店小二」芯片 -> 「交谈」弹出对话浮层
     await user.click(within(nav).getByRole('button', { name: /场景/ }));
     await user.click(screen.getByRole('button', { name: /^北\s/ }));
+    await user.click(screen.getByRole('button', { name: /店小二/ }));
     await user.click(screen.getByRole('button', { name: '交谈' }));
-    const dlgRegion = screen.getByRole('region', { name: '人物对话' });
-    await user.click(within(dlgRegion).getByRole('button', { name: /听说这镇上藏着一桩旧年秘闻/ }));
-    await user.click(within(dlgRegion).getByRole('button', { name: '结束交谈' }));
+
+    const dlgDialog = screen.getByRole('dialog', { name: '人物对话弹窗' });
+    await user.click(within(dlgDialog).getByRole('button', { name: /听说这镇上藏着一桩旧年秘闻/ }));
+    await user.click(within(dlgDialog).getByRole('button', { name: '结束交谈' }));
+    expect(screen.queryByRole('dialog', { name: '人物对话弹窗' })).not.toBeInTheDocument();
 
     // 切到任务页核验进行中任务
     await user.click(within(nav).getByRole('button', { name: /任务/ }));
     expect(screen.getByText('旧镇秘闻')).toBeInTheDocument();
     expect(screen.getByText(/进行中（1）/)).toBeInTheDocument();
 
-    // 切回场景，在客栈拿火折子并回到广场
+    // 切回场景，一键拾取火折子并回到广场
     await user.click(within(nav).getByRole('button', { name: /场景/ }));
     await user.click(screen.getByRole('button', { name: '拾取 火折子' }));
     await user.click(screen.getByRole('button', { name: /^南\s/ }));
 
-    // 命令行输入：先测无效指令，再测有效指令「用 火折子」打开地窖
-    const cmdInput = screen.getByLabelText('文字命令行');
+    // 开启调试模式，通过右侧「脚本」抽屉分别测试单条指令与内置脚本预设
+    await user.click(within(nav).getByRole('button', { name: /系统/ }));
+    await user.click(screen.getByLabelText(/开启调试模式/));
+    expect(session.debug).toBe(true);
+
+    await user.click(within(nav).getByRole('button', { name: /场景/ }));
+    await user.click(within(rail).getByRole('button', { name: '脚本' }));
+
+    const scriptDialog = screen.getByRole('dialog', { name: '指令与脚本预设' });
+    // 测试单条指令标签页：先测非法命令，再点用火折子开启地窖
+    await user.click(within(scriptDialog).getByRole('tab', { name: '单条指令' }));
+    const cmdInput = within(scriptDialog).getByLabelText('文字命令行');
     await user.type(cmdInput, '乱输的命令');
-    await user.click(screen.getByRole('button', { name: '执行' }));
-    expect(screen.getByRole('status')).toHaveTextContent(/未能理解指令/);
+    await user.click(within(scriptDialog).getByRole('button', { name: '执行' }));
+    expect(within(scriptDialog).getByRole('status')).toHaveTextContent(/未能理解指令/);
 
     await user.clear(cmdInput);
     await user.type(cmdInput, '用 火折子');
-    await user.click(screen.getByRole('button', { name: '执行' }));
-    expect(screen.getByText(/广场角落有一块松动的石板/)).toBeInTheDocument();
+    await user.click(within(scriptDialog).getByRole('button', { name: '执行' }));
 
-    // 到系统页开启调试模式并切换命令行显隐测试
-    await user.click(within(nav).getByRole('button', { name: /系统/ }));
-    const debugCheckbox = screen.getByLabelText(/开启调试模式/);
-    await user.click(debugCheckbox);
-    expect(session.debug).toBe(true);
+    // 切回「脚本预设」标签页，新建一条多行脚本并运行完成剩下流程
+    await user.click(within(scriptDialog).getByRole('tab', { name: '脚本预设' }));
+    await user.click(within(scriptDialog).getByRole('button', { name: '新建脚本' }));
+    await user.type(within(scriptDialog).getByLabelText('脚本名称'), '取井绳探井');
+    await user.type(
+      within(scriptDialog).getByLabelText('指令序列'),
+      'goto room.smithy\n拿 麻绳井绳\ngoto room.well',
+    );
+    await user.click(within(scriptDialog).getByRole('button', { name: '保存脚本' }));
+    expect(within(scriptDialog).getByRole('status')).toHaveTextContent(/已保存脚本「取井绳探井」/);
 
-    // 切回场景直接执行 goto room.smithy、取井绳、去古井用绳
-    await user.click(within(nav).getByRole('button', { name: /场景/ }));
-    const cmdInput2 = screen.getByLabelText('文字命令行');
-    await user.type(cmdInput2, 'goto room.smithy');
-    await user.click(screen.getByRole('button', { name: '执行' }));
-    await user.click(screen.getByRole('button', { name: '拾取 麻绳井绳' }));
+    const customCard = within(scriptDialog).getByText('取井绳探井').closest('li')!;
+    await user.click(within(customCard).getByRole('button', { name: '运行' }));
+    expect(within(scriptDialog).getByRole('status')).toHaveTextContent(/执行完毕（共 3 条）/);
+    await user.click(within(scriptDialog).getByRole('button', { name: '关闭' }));
 
-    await user.type(screen.getByLabelText('文字命令行'), 'goto room.well');
-    await user.click(screen.getByRole('button', { name: '执行' }));
-    const wellSelect = screen.getByLabelText('对六角古井使用物品');
-    await user.selectOptions(wellSelect, 'item.rope');
-    await user.click(screen.getByRole('button', { name: '对其使用' }));
+    // 当前在古井院落：展开「六角古井」芯片，直接点击纯按钮「用 麻绳井绳」（无下拉框）
+    expect(screen.getByRole('heading', { name: '古井院落' })).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: /六角古井/ }));
+    await user.click(screen.getByRole('button', { name: '用 麻绳井绳' }));
     expect(screen.getByText(/青龙 → 白虎 → 朱雀/)).toBeInTheDocument();
 
-    // 进入地窖并依序解开四象暗格完成任务
-    await user.type(screen.getByLabelText('文字命令行'), 'goto room.cellar');
-    await user.click(screen.getByRole('button', { name: '执行' }));
+    // 东南回广场，点特殊入口「下」，点击「四象暗格」芯片依序解谜完成任务
+    await user.click(screen.getByRole('button', { name: /^东南\s/ }));
+    await user.click(screen.getByRole('button', { name: '下' }));
+    await user.click(screen.getByRole('button', { name: /四象暗格/ }));
     await user.click(screen.getByRole('button', { name: '青龙' }));
     await user.click(screen.getByRole('button', { name: '白虎' }));
     await user.click(screen.getByRole('button', { name: '朱雀' }));
 
     await user.click(within(nav).getByRole('button', { name: /任务/ }));
     expect(screen.getByText(/已完成（1）/)).toBeInTheDocument();
-  }, 15000);
+  }, 20000);
 });

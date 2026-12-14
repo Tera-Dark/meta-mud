@@ -1,6 +1,5 @@
 export type SystemPageId =
   | 'scene'
-  | 'map'
   | 'character'
   | 'inventory'
   | 'quests'
@@ -14,11 +13,10 @@ export interface SystemPageDef {
 }
 
 /**
- * 独立系统页面注册表：后续新增战斗、武学、任务、门派等系统页只需在此追加定义。
+ * 独立系统页面注册表（底栏 6 个核心页签；区域全图由侧边栏「全图」随时弹出）。
  */
 export const SYSTEM_PAGES: readonly SystemPageDef[] = [
   { id: 'scene', defaultLabel: '场景', termKey: 'scene' },
-  { id: 'map', defaultLabel: '地图', termKey: 'map' },
   { id: 'character', defaultLabel: '人物', termKey: 'character' },
   { id: 'inventory', defaultLabel: '行囊', termKey: 'inventory' },
   { id: 'quests', defaultLabel: '任务', termKey: 'quests' },

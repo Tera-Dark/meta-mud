@@ -336,6 +336,25 @@ h3 {
   gap: 10px;
 }
 
+.slot-card-ok {
+  display: flex;
+  align-items: stretch;
+}
+
+.slot-card-ok .slot-enter-btn {
+  flex: 1;
+  min-width: 0;
+}
+
+.slot-restart-btn {
+  flex-shrink: 0;
+  border: none;
+  border-left: 1px dashed var(--line);
+  border-radius: 0;
+  padding: 0 12px;
+  color: var(--ink-light);
+}
+
 .slot-enter-btn {
   width: 100%;
   border: none;
@@ -573,11 +592,83 @@ h3 {
   text-decoration-color: var(--accent);
 }
 
-.game-main {
+.game-stage {
   flex: 1;
   min-height: 0;
   display: flex;
+  flex-direction: row;
+  overflow: hidden;
+}
+
+.game-main {
+  flex: 1;
+  min-width: 0;
+  min-height: 0;
+  display: flex;
   flex-direction: column;
+}
+
+.side-rail {
+  flex-shrink: 0;
+  width: 44px;
+  border-left: 1px solid var(--line);
+  background-color: rgba(230, 217, 188, 0.36);
+  padding: 10px 4px;
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 8px;
+}
+
+.side-rail-btn {
+  position: relative;
+  min-height: 52px;
+  padding: 6px 2px;
+  border: 1px solid var(--line);
+  border-radius: 2px;
+  background-color: color-mix(in srgb, var(--paper) 82%, var(--paper-deep));
+  color: var(--ink);
+  font-family: var(--font-title);
+  font-size: 13px;
+  font-weight: 700;
+  line-height: 1.25;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  transition: background-color 140ms ease, border-color 140ms ease, color 140ms ease;
+}
+
+.side-rail-btn:hover {
+  background-color: var(--paper-deep);
+  border-color: var(--ink-light);
+}
+
+.side-rail-btn-active {
+  background-color: var(--accent);
+  border-color: var(--accent);
+  color: var(--paper);
+}
+
+.side-rail-btn-active:hover {
+  background-color: color-mix(in srgb, var(--accent) 88%, black);
+  border-color: var(--accent);
+}
+
+.side-rail-text {
+  writing-mode: vertical-rl;
+  letter-spacing: 0.14em;
+}
+
+.side-rail-dot {
+  position: absolute;
+  top: 4px;
+  right: 4px;
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background-color: var(--accent);
 }
 
 .scene-view {
@@ -589,9 +680,9 @@ h3 {
 
 .scene-panel {
   flex-shrink: 0;
-  max-height: 64%;
+  max-height: 68%;
   overflow-y: auto;
-  padding: 14px 16px 12px;
+  padding: 12px 14px 12px;
   border-bottom: 1px solid var(--line);
   display: flex;
   flex-direction: column;
@@ -652,10 +743,47 @@ h3 {
   gap: 8px;
 }
 
+.scene-map-stage {
+  position: relative;
+  padding: 6px 4px;
+  border: 1px solid color-mix(in srgb, var(--line) 75%, transparent);
+  border-radius: 2px;
+  background-color: color-mix(in srgb, var(--paper) 65%, var(--paper-deep));
+}
+
+.scene-map-svg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}
+
+.scene-map-line {
+  stroke-width: 1.8;
+}
+
+.scene-map-line-open {
+  stroke: color-mix(in srgb, var(--ink) 52%, transparent);
+}
+
+.scene-map-line-dashed {
+  stroke: color-mix(in srgb, var(--ink-light) 55%, transparent);
+  stroke-dasharray: 4 3;
+}
+
 .compass-grid {
+  position: relative;
+  z-index: 1;
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 6px;
+  row-gap: 16px;
+  column-gap: 12px;
+}
+
+.scene-map-spacer {
+  min-height: 46px;
+  pointer-events: none;
 }
 
 .compass-btn {
@@ -663,7 +791,7 @@ h3 {
   padding: 5px 6px;
   border: 1px solid var(--line);
   border-radius: 2px;
-  background: transparent;
+  background-color: var(--paper);
   color: var(--ink);
   font-family: inherit;
   display: inline-flex;
@@ -673,20 +801,22 @@ h3 {
   gap: 2px;
   cursor: pointer;
   text-align: center;
+  box-shadow: 0 1px 2px rgba(43, 38, 34, 0.08);
   transition: background-color 140ms ease, border-color 140ms ease;
 }
 
 .compass-btn-active {
-  background-color: color-mix(in srgb, var(--paper-deep) 45%, transparent);
+  background-color: color-mix(in srgb, var(--paper) 82%, var(--paper-deep));
 }
 
 .compass-btn-active:hover {
   background-color: var(--paper-deep);
-  border-color: var(--ink-light);
+  border-color: var(--ink);
 }
 
 .compass-btn-locked {
   border-style: dashed;
+  border-color: color-mix(in srgb, var(--accent) 55%, var(--line));
 }
 
 .compass-dir-sub {
@@ -757,6 +887,12 @@ h3 {
   align-items: center;
   flex-wrap: wrap;
   gap: 8px;
+}
+
+.scene-map-special-btn {
+  border-style: dashed;
+  border-color: color-mix(in srgb, var(--accent) 60%, var(--line));
+  color: var(--accent);
 }
 
 .minimap-wrap {
@@ -1373,14 +1509,14 @@ button.minimap-node-current {
   background: transparent;
   color: var(--ink-light);
   font-family: var(--font-title);
-  font-size: 13px;
+  font-size: 14px;
   font-weight: 700;
-  letter-spacing: 0.04em;
+  letter-spacing: 0.05em;
   white-space: nowrap;
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  gap: 2px;
+  gap: 3px;
   cursor: pointer;
   transition: background-color 140ms ease, color 140ms ease;
 }
@@ -1723,4 +1859,310 @@ button.minimap-node-current {
   font-size: 14px;
   color: var(--ink);
   cursor: pointer;
+}
+
+/* 置顶场景内容芯片与操作抽屉卡片 */
+.scene-entities-bar {
+  padding: 8px 10px;
+  border: 1px solid var(--line);
+  border-radius: 2px;
+  background-color: rgba(230, 217, 188, 0.28);
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.entity-chip-row {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+}
+
+.entity-chip-row .scene-row-label {
+  flex-shrink: 0;
+  padding-top: 4px;
+  font-size: 12px;
+}
+
+.entity-chip-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  flex: 1;
+  min-width: 0;
+}
+
+.entity-chip {
+  padding: 4px 9px;
+  border: 1px solid var(--line);
+  border-radius: 2px;
+  background-color: var(--paper);
+  color: var(--ink);
+  font-family: inherit;
+  font-size: 13px;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  cursor: pointer;
+  transition: background-color 120ms ease, border-color 120ms ease;
+}
+
+.entity-chip:hover {
+  background-color: var(--paper-deep);
+  border-color: var(--ink-light);
+}
+
+.entity-chip-active {
+  border-color: var(--accent);
+  background-color: color-mix(in srgb, var(--accent) 10%, var(--paper));
+}
+
+.entity-chip-group {
+  display: inline-flex;
+  align-items: stretch;
+  border: 1px solid var(--line);
+  border-radius: 2px;
+  background-color: var(--paper);
+  overflow: hidden;
+}
+
+.entity-chip-group-active {
+  border-color: var(--accent);
+}
+
+.entity-chip-main {
+  border: none;
+  background: transparent;
+  padding: 4px 8px;
+  font-family: inherit;
+  font-size: 13px;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  cursor: pointer;
+}
+
+.entity-chip-main:hover {
+  background-color: rgba(230, 217, 188, 0.45);
+}
+
+.chip-quick-take {
+  border: none;
+  border-left: 1px solid var(--line);
+  background-color: rgba(230, 217, 188, 0.42);
+  color: var(--accent);
+  padding: 4px 8px;
+  font-family: inherit;
+  font-size: 12px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.chip-quick-take:hover {
+  background-color: var(--accent);
+  color: var(--paper);
+}
+
+.chip-tag {
+  font-size: 10px;
+  padding: 0 4px;
+  border-radius: 2px;
+  border: 1px solid var(--gold);
+  color: var(--gold);
+}
+
+.chip-tag-done {
+  border-color: #2f6f4e;
+  color: #2f6f4e;
+}
+
+.chip-tag-pending {
+  border-color: var(--accent);
+  color: var(--accent);
+}
+
+.entity-drawer-card {
+  padding: 10px 12px;
+  border: 1px solid var(--gold);
+  border-left: 3px solid var(--accent);
+  border-radius: 2px;
+  background-color: var(--paper);
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.entity-drawer-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.btn-xs {
+  padding: 2px 7px;
+  font-size: 11px;
+  min-height: 24px;
+}
+
+.prop-use-buttons {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+
+/* 统一浮层弹窗（全图 / 对话 / 指令与脚本预设） */
+.modal-overlay {
+  position: absolute;
+  inset: 0;
+  background-color: rgba(34, 31, 28, 0.56);
+  z-index: 30;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 14px;
+}
+
+.modal-sheet {
+  width: 100%;
+  max-height: 90%;
+  background-color: var(--paper);
+  border: 1px solid var(--line);
+  border-radius: 2px;
+  box-shadow: 0 14px 34px rgba(0, 0, 0, 0.36);
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+
+.modal-header {
+  flex-shrink: 0;
+  padding: 10px 14px;
+  border-bottom: 1px solid var(--line);
+  background-color: rgba(230, 217, 188, 0.35);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.modal-title {
+  font-family: var(--font-title);
+  font-size: 17px;
+  color: var(--ink);
+}
+
+.modal-body {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  padding: 12px 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.modal-body-flush {
+  padding: 0;
+}
+
+.dialogue-modal {
+  max-width: 440px;
+}
+
+.dialogue-modal .dialogue-box {
+  margin: 0;
+  border: none;
+  background-color: transparent;
+}
+
+.drawer-subtabs {
+  flex-shrink: 0;
+  padding: 8px 14px;
+  border-bottom: 1px solid var(--line);
+  display: flex;
+  gap: 8px;
+}
+
+.script-presets-pane,
+.script-single-pane {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.script-toolbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.script-editor-form {
+  padding: 10px;
+  border: 1px solid var(--line);
+  border-radius: 2px;
+  background-color: rgba(230, 217, 188, 0.25);
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.script-field {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.script-textarea {
+  width: 100%;
+  padding: 8px 10px;
+  border: 1px solid var(--line);
+  border-radius: 2px;
+  background-color: var(--paper);
+  color: var(--ink);
+  font-family: inherit;
+  font-size: 13px;
+  line-height: 1.5;
+  resize: vertical;
+}
+
+.script-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.script-card {
+  padding: 10px;
+  border: 1px solid var(--line);
+  border-radius: 2px;
+  background-color: rgba(230, 217, 188, 0.24);
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.script-card-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.script-preview {
+  margin: 0;
+  padding: 6px 8px;
+  border-radius: 2px;
+  background-color: rgba(255, 255, 255, 0.45);
+  border: 1px dashed var(--line);
+  font-family: inherit;
+  font-size: 12px;
+  line-height: 1.45;
+  color: var(--ink-light);
+  white-space: pre-wrap;
 }
