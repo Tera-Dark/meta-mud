@@ -1,4 +1,5 @@
 import type { FlagValue, ItemStack, WorldBundle } from '../content/types';
+import { resolveBirthSelection } from '../systems/lifecycle';
 import { getStatMax } from '../systems/stats';
 import type { GameState, PlayerState, WorldState } from './types';
 
@@ -6,6 +7,12 @@ export interface NewGameOptions {
   playerId: string;
   playerName: string;
   seed: number;
+  identity?: string;
+  originId?: string;
+  talentIds?: string[];
+  rolledStats?: Record<string, number>;
+  reincarnationCount?: number;
+  deathCount?: number;
 }
 
 function cloneItemStacks(items: readonly ItemStack[]): ItemStack[] {
@@ -85,7 +92,28 @@ export function createNewGame(
   opts: NewGameOptions,
 ): GameState {
   const { manifest, rooms } = bundle;
-  const startRoom = manifest.start.room;
+
+  const hasBirthChoices =
+    Boolean(manifest.lifecycle?.birth) ||
+    Boolean(opts.originId) ||
+    Boolean(opts.talentIds && opts.talentIds.length > 0) ||
+    Boolean(opts.rolledStats && Object.keys(opts.rolledStats).length > 0) ||
+    Boolean(opts.identity);
+
+  const birth = hasBirthChoices
+    ? resolveBirthSelection(bundle, {
+        ...(opts.identity !== undefined ? { identity: opts.identity } : {}),
+        ...(opts.originId !== undefined ? { originId: opts.originId } : {}),
+        ...(opts.talentIds !== undefined ? { talentIds: opts.talentIds } : {}),
+        ...(opts.rolledStats !== undefined ? { rolledStats: opts.rolledStats } : {}),
+        ...(opts.reincarnationCount !== undefined
+          ? { reincarnationCount: opts.reincarnationCount }
+          : {}),
+        ...(opts.deathCount !== undefined ? { deathCount: opts.deathCount } : {}),
+      })
+    : undefined;
+
+  const startRoom = birth?.startRoom ?? manifest.start.room;
 
   const equipment: Record<string, string | null> = {};
   for (const slot of manifest.equipmentSlots) {
@@ -113,21 +141,46 @@ export function createNewGame(
     }
   }
 
+  const initialItems = [
+    ...cloneItemStacks(manifest.start.items ?? []),
+    ...cloneItemStacks(birth?.extraItems ?? []),
+  ];
+
   const stats: Record<string, number> = {};
+  const initialLogs: PlayerState['log'] = [];
+  if (birth?.profile.originName || (birth?.profile.talentNames.length ?? 0) > 0) {
+    const parts: string[] = [];
+    if (birth?.profile.identity) parts.push(birth.profile.identity);
+    if (birth?.profile.originName) parts.push(`出身「${birth.profile.originName}」`);
+    if (birth && birth.profile.talentNames.length > 0) {
+      parts.push(`携带命格：${birth.profile.talentNames.join('、')}`);
+    }
+    initialLogs.push({
+      tick: 0,
+      text: `第 ${birth?.profile.reincarnationCount ?? 1} 世「${opts.playerName}」降世（${parts.join('，')}）。`,
+      style: 'important',
+    });
+  }
+  if (manifest.onboarding?.introText) {
+    initialLogs.push({
+      tick: 0,
+      text: manifest.onboarding.introText,
+      style: 'important',
+    });
+  }
+
   const player: PlayerState = {
     id: opts.playerId,
     name: opts.playerName,
     room: startRoom,
     stats,
-    inventory: cloneItemStacks(manifest.start.items ?? []),
+    inventory: initialItems,
     equipment,
-    flags: {},
+    flags: { ...(birth?.extraFlags ?? {}) },
     visitedRooms: {
       [startRoom]: true,
     },
-    log: manifest.onboarding?.introText
-      ? [{ tick: 0, text: manifest.onboarding.introText, style: 'important' }]
-      : [],
+    log: initialLogs,
     clues: {},
     quests: {},
     triggeredEvents: {},
@@ -137,9 +190,15 @@ export function createNewGame(
     skills,
     equippedSkills,
     combat: null,
+    ...(birth ? { profile: birth.profile } : {}),
+    afterlife: null,
   };
 
-  fillMissingPlayerStats(bundle, player, manifest.start.stats);
+  fillMissingPlayerStats(
+    bundle,
+    player,
+    birth ? birth.statOverrides : manifest.start.stats,
+  );
 
   const roomItems: WorldState['roomItems'] = {};
   for (const [roomId, room] of Object.entries(rooms)) {

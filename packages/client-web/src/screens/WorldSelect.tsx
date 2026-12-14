@@ -3,29 +3,56 @@ import type { WorldBundle } from '@mud/engine-core';
 import { WorldErrors } from '../components/WorldErrors';
 import type { BuiltinWorld } from '../worlds/builtinWorlds';
 
+export interface CustomWorldEntry {
+  projectId: string;
+  bundle: WorldBundle;
+}
+
 export interface WorldSelectProps {
   worlds: BuiltinWorld[];
+  customWorlds?: CustomWorldEntry[];
   onPick(bundle: WorldBundle): void;
+  onOpenStudio?(projectId?: string): void;
 }
 
 type CarouselSlide =
-  | { kind: 'world'; key: string; bundle: WorldBundle }
+  | {
+      kind: 'world';
+      key: string;
+      bundle: WorldBundle;
+      isCustom?: boolean;
+      projectId?: string;
+    }
   | { kind: 'workshop'; key: string };
 
-export function WorldSelect({ worlds, onPick }: WorldSelectProps) {
+export function WorldSelect({
+  worlds,
+  customWorlds = [],
+  onPick,
+  onOpenStudio,
+}: WorldSelectProps) {
   const brokenWorlds = worlds.filter((w) => !w.result.ok);
   const validWorlds = worlds.filter((w) => w.result.ok);
 
-  const slides: CarouselSlide[] = validWorlds.map((w) => {
-    if (!w.result.ok) {
-      throw new Error('不可达分支');
-    }
-    return {
-      kind: 'world',
-      key: w.folder,
-      bundle: w.result.bundle,
-    };
-  });
+  const slides: CarouselSlide[] = [
+    ...customWorlds.map((cw) => ({
+      kind: 'world' as const,
+      key: `custom:${cw.projectId}`,
+      bundle: cw.bundle,
+      isCustom: true,
+      projectId: cw.projectId,
+    })),
+    ...validWorlds.map((w) => {
+      if (!w.result.ok) {
+        throw new Error('不可达分支');
+      }
+      return {
+        kind: 'world' as const,
+        key: w.folder,
+        bundle: w.result.bundle,
+      };
+    }),
+  ];
 
   if (slides.length > 0) {
     slides.push({ kind: 'workshop', key: '__workshop__' });
@@ -89,13 +116,26 @@ export function WorldSelect({ worlds, onPick }: WorldSelectProps) {
       onKeyDown={handleKeyDown}
     >
       <header className="screen-header">
-        <div className="screen-header-accent">
-          <span className="seal-mark">元MUD</span>
-          <h1 className="screen-title">择界而入</h1>
+        <div className="screen-header-top">
+          <div>
+            <div className="screen-header-accent">
+              <span className="seal-mark">元MUD</span>
+              <h1 className="screen-title">择界而入</h1>
+            </div>
+            <p className="screen-subtitle">
+              左右划动或点击切换文字天地，择一方江湖启程。
+            </p>
+          </div>
+          {onOpenStudio && (
+            <button
+              type="button"
+              className="btn btn-sm btn-primary"
+              onClick={() => onOpenStudio()}
+            >
+              创世工坊
+            </button>
+          )}
         </div>
-        <p className="screen-subtitle">
-          左右划动或点击切换文字天地，择一方江湖启程。
-        </p>
       </header>
 
       {brokenWorlds.length > 0 && (
@@ -178,7 +218,9 @@ export function WorldSelect({ worlds, onPick }: WorldSelectProps) {
                         '#a8322d',
                     }}
                   >
-                    <span className="world-banner-badge">内置剧本</span>
+                    <span className="world-banner-badge">
+                      {activeSlide.isCustom ? '本地自建' : '内置剧本'}
+                    </span>
                     <span className="world-banner-ver">
                       v{activeSlide.bundle.manifest.version}
                     </span>
@@ -210,16 +252,29 @@ export function WorldSelect({ worlds, onPick }: WorldSelectProps) {
                       </span>
                     </div>
 
-                    <button
-                      type="button"
-                      className="btn btn-primary world-enter-btn"
-                      onClick={() => onPick(activeSlide.bundle)}
-                    >
-                      <span>踏入「{activeSlide.bundle.manifest.name}」</span>
-                      <span className="world-enter-badge" aria-hidden="true">
-                        入界
-                      </span>
-                    </button>
+                    <div className="world-card-actions-stack">
+                      <button
+                        type="button"
+                        className="btn btn-primary world-enter-btn"
+                        onClick={() => onPick(activeSlide.bundle)}
+                      >
+                        <span>踏入「{activeSlide.bundle.manifest.name}」</span>
+                        <span className="world-enter-badge" aria-hidden="true">
+                          入界
+                        </span>
+                      </button>
+                      {activeSlide.isCustom &&
+                        activeSlide.projectId &&
+                        onOpenStudio && (
+                          <button
+                            type="button"
+                            className="btn btn-sm"
+                            onClick={() => onOpenStudio(activeSlide.projectId)}
+                          >
+                            在工坊继续编辑
+                          </button>
+                        )}
+                    </div>
                   </div>
                 </article>
               )}
@@ -245,6 +300,19 @@ export function WorldSelect({ worlds, onPick }: WorldSelectProps) {
                       <span className="world-stat-chip">武学与门派可定制</span>
                       <span className="world-stat-chip">人物日程与机关谜题</span>
                     </div>
+
+                    {onOpenStudio && (
+                      <button
+                        type="button"
+                        className="btn btn-primary world-enter-btn"
+                        onClick={() => onOpenStudio()}
+                      >
+                        <span>进入网页创世工坊</span>
+                        <span className="world-enter-badge" aria-hidden="true">
+                          创作
+                        </span>
+                      </button>
+                    )}
 
                     <button
                       type="button"

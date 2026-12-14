@@ -88,6 +88,26 @@ export interface CombatState {
   log: CombatLogEntry[];
 }
 
+export interface PlayerOriginProfile {
+  identity?: string;
+  originId?: Id;
+  originName?: string;
+  talentIds: Id[];
+  talentNames: string[];
+  rolledStats: Record<Id, number>;
+  reincarnationCount: number;
+  deathCount: number;
+}
+
+export interface AfterlifeState {
+  active: boolean;
+  cause: string;
+  killerName?: string;
+  diedAtRoomId: Id;
+  diedAtRoomName: string;
+  diedAtTick: number;
+}
+
 export interface PlayerState {
   id: Id;
   name: string;
@@ -108,6 +128,8 @@ export interface PlayerState {
   skills: Record<Id, PlayerSkillRecord>;
   equippedSkills: Record<Id, Id | null>;
   combat: CombatState | null;
+  profile?: PlayerOriginProfile;
+  afterlife?: AfterlifeState | null;
 }
 
 export interface WorldState {

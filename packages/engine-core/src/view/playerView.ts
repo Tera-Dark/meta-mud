@@ -6,7 +6,14 @@ import type {
   WorldBundle,
 } from '../content/types';
 import { requireItemDef, requirePlayer } from '../engine/events';
-import type { GameState } from '../state/types';
+import type {
+  ActiveDialogueState,
+  AfterlifeState,
+  PlayerOriginProfile,
+} from '../state/types';
+import {
+  type GameState,
+} from '../state/types';
 import { groupStacksByItem } from '../systems/inventory';
 import {
   type StatModifierSource,
@@ -75,6 +82,8 @@ export interface PlayerView {
   stats: PlayerStatView[];
   inventory: PlayerInventoryView[];
   equipment: PlayerEquipmentView[];
+  profile?: PlayerOriginProfile;
+  afterlife?: AfterlifeState | null;
 }
 
 /**
@@ -185,6 +194,8 @@ export function getPlayerView(
     stats,
     inventory,
     equipment,
+    ...(player.profile ? { profile: structuredClone(player.profile) } : {}),
+    ...(player.afterlife !== undefined ? { afterlife: player.afterlife ? structuredClone(player.afterlife) : null } : {}),
   };
 
   if (

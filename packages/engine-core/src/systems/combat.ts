@@ -8,6 +8,7 @@ import type {
   CombatState,
 } from '../state/types';
 import { countItem } from './inventory';
+import { enterAfterlife } from './lifecycle';
 import { getRoomVisibleNpcs } from './npcs';
 import { grantSkillXp, resolveActiveCombatSkill } from './skills';
 import { getStat, getStatMax } from './stats';
@@ -788,28 +789,39 @@ export function executeCombatTurn(
       ctx.run(npcCombat.onDefeat);
     }
   } else if (combat.outcome === 'defeat') {
+    const hasAfterlife = Boolean(ctx.bundle.manifest.lifecycle?.afterlife);
     const loseMsg =
       combat.mode === 'spar'
         ? `你呼吸一滞，拱手认负。${combat.enemyName}收势笑道：“点到为止，少侠日后可再精进。”`
-        : `你力竭落败，伤重之余被好心人送回起点疗养。`;
+        : hasAfterlife
+          ? `你在与${combat.enemyName}的生死搏杀中力竭陨落，魂魄渐离躯壳，飘向往生境……`
+          : `你力竭落败，伤重之余被好心人送回起点疗养。`;
     appendCombatLog(combat, nextTurn, loseMsg, 'error');
     ctx.emit({ type: 'log', playerId: ctx.playerId, text: loseMsg, style: 'error' });
 
     if (combat.mode === 'real') {
-      ctx.emit({
-        type: 'statSet',
-        playerId: ctx.playerId,
-        stat: res.hpStat,
-        value: Math.max(1, Math.round(res.maxHp * 0.3)),
-      });
-      const startRoom = ctx.bundle.manifest.start.room;
-      if (player.room !== startRoom) {
+      if (hasAfterlife) {
+        enterAfterlife(
+          ctx,
+          `与「${combat.enemyName}」较量中力竭陨落`,
+          combat.enemyName,
+        );
+      } else {
         ctx.emit({
-          type: 'playerMoved',
+          type: 'statSet',
           playerId: ctx.playerId,
-          from: player.room,
-          to: startRoom,
+          stat: res.hpStat,
+          value: Math.max(1, Math.round(res.maxHp * 0.3)),
         });
+        const startRoom = ctx.bundle.manifest.start.room;
+        if (player.room !== startRoom) {
+          ctx.emit({
+            type: 'playerMoved',
+            playerId: ctx.playerId,
+            from: player.room,
+            to: startRoom,
+          });
+        }
       }
     }
     if (npcCombat.onVictory && npcCombat.onVictory.length > 0) {

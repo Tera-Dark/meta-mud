@@ -1,10 +1,14 @@
-import { type FormEvent, useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import {
   type GameState,
   type WorldBundle,
   createNewGame,
   loadSave,
 } from '@mud/engine-core';
+import {
+  OriginCreationForm,
+  type OriginCreationResult,
+} from '../components/OriginCreationForm';
 import { GameSession, type SessionDeps } from '../game/GameSession';
 import { clearOnboardingProgress } from '../persistence/onboardingStore';
 import {
@@ -54,7 +58,9 @@ export function SlotSelect({
     slot: number;
     overwrite: boolean;
   } | null>(null);
-  const [playerName, setPlayerName] = useState(DEFAULT_PLAYER_NAME);
+  const [formSeed, setFormSeed] = useState<number>(() =>
+    (deps?.now ? deps.now() : Date.now()) >>> 0,
+  );
   const [pendingLoad, setPendingLoad] = useState<{
     slot: number;
     state: GameState;
@@ -103,12 +109,11 @@ export function SlotSelect({
   function openNewGameForm(slot: number, overwrite = false) {
     setLoadError(null);
     setPendingLoad(null);
+    setFormSeed((deps?.now ? deps.now() : Date.now()) >>> 0);
     setNewGameSlot({ slot, overwrite });
-    setPlayerName(DEFAULT_PLAYER_NAME);
   }
 
-  async function handleStartNewGame(event: FormEvent) {
-    event.preventDefault();
+  async function handleStartNewGame(result: OriginCreationResult) {
     if (newGameSlot === null || busy) {
       return;
     }
@@ -116,12 +121,16 @@ export function SlotSelect({
     setBusy(true);
     setLoadError(null);
     try {
-      const finalName = playerName.trim() || DEFAULT_PLAYER_NAME;
+      const finalName = result.playerName.trim() || DEFAULT_PLAYER_NAME;
       const seed = (deps?.now ? deps.now() : Date.now()) >>> 0;
       const state = createNewGame(bundle, {
         playerId: 'player-1',
         playerName: finalName,
         seed,
+        ...(result.identity !== undefined ? { identity: result.identity } : {}),
+        ...(result.originId !== undefined ? { originId: result.originId } : {}),
+        talentIds: result.talentIds,
+        rolledStats: result.rolledStats,
       });
       const session = new GameSession(bundle, state, newGameSlot.slot, deps);
       session.engine.dispatch({ type: 'look', playerId: session.playerId });
@@ -287,43 +296,21 @@ export function SlotSelect({
       )}
 
       {newGameSlot !== null && (
-        <form className="slot-form" onSubmit={handleStartNewGame}>
-          <h2 className="panel-heading">存档位 {newGameSlot.slot} · 初入江湖</h2>
-          {newGameSlot.overwrite && (
-            <p className="menu-error">
-              注意：进入后将覆盖存档位 {newGameSlot.slot} 的现有进度。
-            </p>
-          )}
-          <label className="slot-form-label" htmlFor="slot-player-name">
-            角色名称
-          </label>
-          <input
-            id="slot-player-name"
-            type="text"
-            className="text-input"
-            value={playerName}
-            placeholder={DEFAULT_PLAYER_NAME}
-            onChange={(e) => setPlayerName(e.target.value)}
-            autoFocus
-          />
-          <div className="slot-form-actions">
-            <button
-              type="submit"
-              className="btn btn-primary"
-              disabled={busy}
-            >
-              进入江湖
-            </button>
-            <button
-              type="button"
-              className="btn"
-              disabled={busy}
-              onClick={() => setNewGameSlot(null)}
-            >
-              取消
-            </button>
-          </div>
-        </form>
+        <OriginCreationForm
+          bundle={bundle}
+          initialSeed={formSeed}
+          title={`存档位 ${newGameSlot.slot} · ${
+            bundle.manifest.lifecycle?.birth ? '轮回启程' : '初入江湖'
+          }`}
+          warningText={
+            newGameSlot.overwrite
+              ? `注意：进入后将覆盖存档位 ${newGameSlot.slot} 的现有进度。`
+              : undefined
+          }
+          busy={busy}
+          onCancel={() => setNewGameSlot(null)}
+          onSubmit={handleStartNewGame}
+        />
       )}
 
       {pendingLoad && (

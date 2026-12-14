@@ -10,6 +10,10 @@ export {
 export type { BinaryOp, CompiledExpr, ExprNode, UnaryOp } from './expr';
 export type {
   AreaDef,
+  BirthOriginDef,
+  BirthStatRollDef,
+  BirthTalentDef,
+  AfterlifeOptionDef,
   ClueDef,
   CombatConfigDef,
   Condition,
@@ -55,13 +59,17 @@ export type {
   ThemeDef,
   UseItemReactionDef,
   WeaponType,
+  WorldAfterlifeDef,
+  WorldBirthDef,
   WorldBundle,
   WorldEventDef,
+  WorldLifecycleDef,
   WorldManifest,
 } from './content/types';
 export { LOG_LIMIT } from './state/types';
 export type {
   ActiveDialogueState,
+  AfterlifeState,
   CombatChargeState,
   CombatExchangeStep,
   CombatLogEntry,
@@ -70,6 +78,7 @@ export type {
   LogEntry,
   LogStyle,
   PlayerClueRecord,
+  PlayerOriginProfile,
   PlayerQuestRecord,
   PlayerSkillRecord,
   PlayerState,
@@ -77,6 +86,8 @@ export type {
 } from './state/types';
 export { createNewGame } from './state/newGame';
 export type { NewGameOptions } from './state/newGame';
+export { rollBirthStats } from './systems/lifecycle';
+export type { BirthRollResult, RebirthInput } from './systems/lifecycle';
 export {
   collectModifierSources,
   collectModifiers,

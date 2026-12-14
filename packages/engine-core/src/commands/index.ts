@@ -1,9 +1,11 @@
 import type { CommandHandler } from '../engine/context';
 import {
+  debugEnterAfterlifeCommand,
   debugGiveCommand,
   debugGotoCommand,
   debugSetFlagCommand,
 } from './debug';
+import { resolveAfterlifeCommand } from './lifecycle';
 import {
   chooseCommand,
   closeDialogueCommand,
@@ -70,8 +72,10 @@ export const builtinCommands: Record<string, CommandHandler> = {
   startCombat: startCombatCommand,
   combatTurn: combatTurnCommand,
   closeCombat: closeCombatCommand,
+  resolveAfterlife: resolveAfterlifeCommand,
   tick: tickCommand,
   'debug.goto': debugGotoCommand,
   'debug.give': debugGiveCommand,
   'debug.setFlag': debugSetFlagCommand,
+  'debug.enterAfterlife': debugEnterAfterlifeCommand,
 };

@@ -259,3 +259,133 @@ onboarding:
       hint: 点击左侧精选栏「全图」按钮，随时查看全镇拓扑与探索进度。
       highlight: map
   completionText: 初入江湖指引已完成！接下来不妨去长街听书、铁匠铺取绳，顺着任务与线索继续揭开松风旧令之谜。
+lifecycle:
+  birth:
+    realmName: 幽冥地府 · 轮回司
+    realmIntro: 忘川河畔青灯如豆，三生石前前尘俱忘。掷先天命格、择来生身世，再踏尘世江湖。
+    guideName: 孟婆
+    guideLine: 莫急着投胎——先掷定先天五维，再选一处出身与命格，饮下此碗汤水，前路自见分晓。
+    confirmLabel: 饮孟婆汤，进入江湖
+    rerollLabel: 重掷命格
+    defaultName: 无名侠客
+    identities: [男侠, 女侠, 不辨阴阳]
+    rollStats:
+      - stat: 臂力
+        min: 7
+        max: 15
+      - stat: 根骨
+        min: 7
+        max: 15
+      - stat: 身法
+        min: 7
+        max: 15
+      - stat: 悟性
+        min: 7
+        max: 15
+      - stat: 福缘
+        min: 7
+        max: 15
+    rollPool:
+      minTotal: 48
+      maxTotal: 62
+    maxTalents: 2
+    origins:
+      - id: origin.woodcutter
+        name: 山野樵夫
+        summary: 臂力 +2、根骨 +1，携止血金创药入世
+        description: 自幼在深山砍柴挑担，筋骨粗壮胜过常人，耐得风霜雨雪。
+        statBonuses:
+          臂力: 2
+          根骨: 1
+        items:
+          - item: item.pill
+            count: 1
+      - id: origin.scholar
+        name: 书香寒门
+        summary: 悟性 +3、福缘 +1，携粗布长衫入世
+        description: 读过几卷圣贤杂书，于机关谜局、文字密语多有敏锐灵思。
+        statBonuses:
+          悟性: 3
+          福缘: 1
+        items:
+          - item: item.cloth
+            count: 1
+      - id: origin.escort
+        name: 镖局遗孤
+        summary: 身法 +2、臂力 +1，携练功木剑入世
+        description: 自小在镖车马蹄声中长大，练过半招防身剑脚，走南闯北不怯生。
+        statBonuses:
+          身法: 2
+          臂力: 1
+        items:
+          - item: item.sword
+            count: 1
+      - id: origin.wanderer
+        name: 市井游侠
+        summary: 身法 +2、福缘 +2、银两 +40
+        description: 混迹茶肆客栈，消息灵通、手脚利落，怀里总揣着几两活钱。
+        statBonuses:
+          身法: 2
+          福缘: 2
+          银两: 40
+    talents:
+      - id: talent.mighty
+        name: 天生神力
+        rarity: uncommon
+        description: 出生即力大过人，腕力惊人。（臂力 +2）
+        statBonuses:
+          臂力: 2
+      - id: talent.iron_bone
+        name: 铜皮铁骨
+        rarity: uncommon
+        description: 筋骨敦实耐打，气血根基更稳。（根骨 +2）
+        statBonuses:
+          根骨: 2
+      - id: talent.wind_step
+        name: 踏雪无痕
+        rarity: rare
+        description: 身轻如燕，临敌闪转极快。（身法 +2）
+        statBonuses:
+          身法: 2
+      - id: talent.quick_wit
+        name: 玲珑心窍
+        rarity: rare
+        description: 心思通透，学艺破谜皆快人半拍。（悟性 +2）
+        statBonuses:
+          悟性: 2
+      - id: talent.lucky_star
+        name: 福星高照
+        rarity: epic
+        description: 冥冥之中逢凶化吉，出招更易会心。（福缘 +3）
+        statBonuses:
+          福缘: 3
+      - id: talent.chivalry
+        name: 侠骨丹心
+        rarity: rare
+        description: 一身正气走江湖，声望起始更高，备急盘缠 +25。（声望 +5、银两 +25）
+        statBonuses:
+          声望: 5
+          银两: 25
+  afterlife:
+    realmName: 幽冥地府 · 鬼门关
+    realmIntro: 鬼门关前阴风阵阵，生死簿墨迹未干。你是借残魂重返试炼小镇再续前缘，还是饮汤忘却今生重开一世？
+    guideName: 黑白无常
+    guideLine: 阳寿未尽者可择「借尸还魂」带艺回镇；若厌倦今生根骨，不妨再走轮回司转世重修！
+    reviveOptions:
+      - id: revive_square
+        label: 借尸还魂 · 重返小镇
+        description: 保留今生所有修为、行囊与江湖进度，折损 3 点实战经验后于「广场」苏醒（恢复 65% 气血与 50% 内力）。
+        mode: revive
+        room: room.square
+        hpRatio: 0.65
+        energyRatio: 0.5
+        statPenalties:
+          实战: 3
+        message: 黑白无常将你一魂推回阳间，你在青石广场猛然睁眼，胸口犹有余痛！
+      - id: reincarnate_fresh
+        label: 再饮孟婆汤 · 转世重修
+        description: 重登轮回司再掷先天命格、自选出身与天赋，以全新一世再入江湖（保留武学感悟）。
+        mode: reincarnate
+        keepInventory: false
+        keepSkills: true
+        message: 你端起一碗清凉忘川水一饮而尽，前尘散尽，全新一世自轮回司启程！

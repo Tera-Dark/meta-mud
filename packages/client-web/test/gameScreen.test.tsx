@@ -423,7 +423,7 @@ describe('GameScreen 游戏界面交互', () => {
       const slots = await screen.findAllByRole('button', { name: /存档位/ });
       await user.click(slots[0]!);
 
-      await user.click(screen.getByRole('button', { name: '进入江湖' }));
+      await user.click(screen.getByRole('button', { name: /进入江湖/ }));
       expect(await screen.findByRole('heading', { name: '广场' })).toBeInTheDocument();
       expect(document.documentElement.style.getPropertyValue('--paper')).toBe('#121820');
       expect(document.documentElement.style.getPropertyValue('--accent')).toBe('#2563eb');

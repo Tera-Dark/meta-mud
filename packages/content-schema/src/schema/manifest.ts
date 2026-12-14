@@ -114,6 +114,82 @@ export const authorOnboardingSchema = z.object({
   completionText: z.string().optional(),
 });
 
+const flagValueSchema = z.union([z.boolean(), z.number(), z.string()]);
+
+export const birthStatRollSchema = z.object({
+  stat: z.string().min(1),
+  min: z.number().int(),
+  max: z.number().int(),
+});
+
+export const birthOriginSchema = z.object({
+  id: z.string().min(1),
+  name: z.string().min(1),
+  summary: z.string().optional(),
+  description: z.string().min(1),
+  statBonuses: z.record(z.string().min(1), z.number()).optional(),
+  items: z.array(itemStackSchema).optional(),
+  flags: z.record(z.string().min(1), flagValueSchema).optional(),
+  startRoom: z.string().min(1).optional(),
+});
+
+export const birthTalentSchema = z.object({
+  id: z.string().min(1),
+  name: z.string().min(1),
+  rarity: z.string().min(1).optional(),
+  description: z.string().min(1),
+  statBonuses: z.record(z.string().min(1), z.number()).optional(),
+  flags: z.record(z.string().min(1), flagValueSchema).optional(),
+});
+
+export const worldBirthSchema = z.object({
+  realmName: z.string().min(1),
+  realmIntro: z.string().min(1),
+  guideName: z.string().min(1).optional(),
+  guideLine: z.string().optional(),
+  confirmLabel: z.string().min(1).optional(),
+  rerollLabel: z.string().min(1).optional(),
+  defaultName: z.string().min(1).optional(),
+  identities: z.array(z.string().min(1)).optional(),
+  rollStats: z.array(birthStatRollSchema).optional(),
+  rollPool: z
+    .object({
+      minTotal: z.number().int().optional(),
+      maxTotal: z.number().int().optional(),
+    })
+    .optional(),
+  maxTalents: z.number().int().min(1).max(6).optional(),
+  origins: z.array(birthOriginSchema).optional(),
+  talents: z.array(birthTalentSchema).optional(),
+});
+
+export const afterlifeOptionSchema = z.object({
+  id: z.string().min(1),
+  label: z.string().min(1),
+  description: z.string().min(1),
+  mode: z.enum(['revive', 'reincarnate']),
+  room: z.string().min(1).optional(),
+  hpRatio: z.number().min(0.05).max(1).optional(),
+  energyRatio: z.number().min(0).max(1).optional(),
+  statPenalties: z.record(z.string().min(1), z.number().min(0)).optional(),
+  keepInventory: z.boolean().optional(),
+  keepSkills: z.boolean().optional(),
+  message: z.string().optional(),
+});
+
+export const worldAfterlifeSchema = z.object({
+  realmName: z.string().min(1),
+  realmIntro: z.string().min(1),
+  guideName: z.string().min(1).optional(),
+  guideLine: z.string().optional(),
+  reviveOptions: z.array(afterlifeOptionSchema).min(1),
+});
+
+export const lifecycleSchema = z.object({
+  birth: worldBirthSchema.optional(),
+  afterlife: worldAfterlifeSchema.optional(),
+});
+
 export const manifestSchema = z.object({
   id: z.string().min(1),
   name: z.string().min(1),
@@ -144,6 +220,7 @@ export const manifestSchema = z.object({
   rarities: z.record(z.string().min(1), rarityDefSchema).optional(),
   onboarding: authorOnboardingSchema.optional(),
   mapReveal: z.enum(['all', 'fog']).optional(),
+  lifecycle: lifecycleSchema.optional(),
 });
 
 export type AuthorManifest = z.infer<typeof manifestSchema>;

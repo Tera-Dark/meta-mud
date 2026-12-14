@@ -69,6 +69,45 @@ export function CharacterPanel({
 
   return (
     <section className="panel-scroll" aria-label={title}>
+      {player.profile && (
+        <div className="panel-section">
+          <div className="panel-head-row">
+            <h2 className="panel-heading">人物身世 · 轮回纪要</h2>
+            <span className="underworld-life-badge">
+              第 {player.profile.reincarnationCount} 世
+            </span>
+          </div>
+          <div className="profile-origin-card">
+            <div className="profile-origin-tags">
+              {player.profile.identity && (
+                <span className="clue-category-tag">
+                  身份：{player.profile.identity}
+                </span>
+              )}
+              {player.profile.originName && (
+                <span className="clue-category-tag">
+                  出身：{player.profile.originName}
+                </span>
+              )}
+              {player.profile.deathCount > 0 && (
+                <span className="entity-card-hint">
+                  曾入往生 {player.profile.deathCount} 次
+                </span>
+              )}
+            </div>
+            {player.profile.talentNames.length > 0 && (
+              <div className="modifier-tag-row">
+                {player.profile.talentNames.map((tName) => (
+                  <span key={tName} className="modifier-tag">
+                    天赋 · {tName}
+                  </span>
+                ))}
+              </div>
+            )}
+          </div>
+        </div>
+      )}
+
       <div className="panel-section">
         <div className="panel-head-row">
           <h2 className="panel-heading">人物属性</h2>

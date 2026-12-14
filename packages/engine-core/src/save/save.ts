@@ -7,12 +7,14 @@ import type {
 import { fillMissingPlayerStats, seedMissingPropStates } from '../state/newGame';
 import type {
   ActiveDialogueState,
+  AfterlifeState,
   CombatChargeState,
   CombatState,
   GameState,
   LogEntry,
   LogStyle,
   PlayerClueRecord,
+  PlayerOriginProfile,
   PlayerQuestRecord,
   PlayerSkillRecord,
   PlayerState,
@@ -575,6 +577,97 @@ function cleanEquippedSkills(
   return result;
 }
 
+function cleanProfile(
+  rawProfile: unknown,
+  bundle: WorldBundle,
+): PlayerOriginProfile | undefined {
+  if (rawProfile === undefined || rawProfile === null) {
+    return undefined;
+  }
+  if (!isRecord(rawProfile)) {
+    throw new SaveLoadError('不是有效的存档文件');
+  }
+  const talentIds = Array.isArray(rawProfile.talentIds)
+    ? rawProfile.talentIds.filter((x): x is string => typeof x === 'string')
+    : [];
+  const talentNames = Array.isArray(rawProfile.talentNames)
+    ? rawProfile.talentNames.filter((x): x is string => typeof x === 'string')
+    : [];
+  const rolledStats: Record<Id, number> = {};
+  if (isRecord(rawProfile.rolledStats)) {
+    const idRenames = bundle.manifest.idRenames;
+    for (const [k, v] of Object.entries(rawProfile.rolledStats)) {
+      if (typeof v === 'number' && Number.isFinite(v)) {
+        setOwnProp(rolledStats, applyRename(k, idRenames), v);
+      }
+    }
+  }
+  const profile: PlayerOriginProfile = {
+    talentIds,
+    talentNames,
+    rolledStats,
+    reincarnationCount:
+      typeof rawProfile.reincarnationCount === 'number' &&
+      Number.isFinite(rawProfile.reincarnationCount)
+        ? Math.max(1, Math.floor(rawProfile.reincarnationCount))
+        : 1,
+    deathCount:
+      typeof rawProfile.deathCount === 'number' &&
+      Number.isFinite(rawProfile.deathCount)
+        ? Math.max(0, Math.floor(rawProfile.deathCount))
+        : 0,
+  };
+  if (typeof rawProfile.identity === 'string') {
+    profile.identity = rawProfile.identity;
+  }
+  if (typeof rawProfile.originId === 'string') {
+    profile.originId = rawProfile.originId;
+  }
+  if (typeof rawProfile.originName === 'string') {
+    profile.originName = rawProfile.originName;
+  }
+  return profile;
+}
+
+function cleanAfterlife(
+  rawAfterlife: unknown,
+  bundle: WorldBundle,
+): AfterlifeState | null {
+  if (rawAfterlife === undefined || rawAfterlife === null) {
+    return null;
+  }
+  if (!isRecord(rawAfterlife) || rawAfterlife.active !== true) {
+    return null;
+  }
+  if (
+    typeof rawAfterlife.cause !== 'string' ||
+    typeof rawAfterlife.diedAtRoomId !== 'string' ||
+    typeof rawAfterlife.diedAtRoomName !== 'string'
+  ) {
+    return null;
+  }
+  const renamedRoom = applyRename(
+    rawAfterlife.diedAtRoomId,
+    bundle.manifest.idRenames,
+  );
+  return {
+    active: true,
+    cause: rawAfterlife.cause,
+    ...(typeof rawAfterlife.killerName === 'string'
+      ? { killerName: rawAfterlife.killerName }
+      : {}),
+    diedAtRoomId: Object.hasOwn(bundle.rooms, renamedRoom)
+      ? renamedRoom
+      : bundle.manifest.start.room,
+    diedAtRoomName: rawAfterlife.diedAtRoomName,
+    diedAtTick:
+      typeof rawAfterlife.diedAtTick === 'number' &&
+      Number.isFinite(rawAfterlife.diedAtTick)
+        ? rawAfterlife.diedAtTick
+        : 0,
+  };
+}
+
 function cleanCombat(
   rawCombat: unknown,
   bundle: WorldBundle,
@@ -670,6 +763,9 @@ function cleanPlayer(
   const skills = cleanSkills(rawPlayer.skills, bundle, warnings);
   const equippedSkills = cleanEquippedSkills(rawPlayer.equippedSkills, bundle, skills);
 
+  const profile = cleanProfile(rawPlayer.profile, bundle);
+  const afterlife = cleanAfterlife(rawPlayer.afterlife, bundle);
+
   const player: PlayerState = {
     id: rawPlayer.id,
     name: rawPlayer.name,
@@ -689,6 +785,8 @@ function cleanPlayer(
     skills,
     equippedSkills,
     combat: cleanCombat(rawPlayer.combat, bundle),
+    ...(profile ? { profile } : {}),
+    afterlife,
   };
 
   // 在清理完装备之后补默认属性，确保 resource 上限能读取有效装备修正器

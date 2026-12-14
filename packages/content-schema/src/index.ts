@@ -8,10 +8,15 @@ export {
 } from './errors';
 export { parseYamlFile } from './parse';
 export {
+  afterlifeOptionSchema,
   authorOnboardingSchema,
   authorOnboardingStepSchema,
+  birthOriginSchema,
+  birthStatRollSchema,
+  birthTalentSchema,
   combatConfigSchema,
   itemStackSchema,
+  lifecycleSchema,
   manifestSchema,
   onboardingHighlightSchema,
   skillSlotSchema,
@@ -19,8 +24,11 @@ export {
   startSkillSchema,
   statDefSchema,
   themeDefSchema,
+  worldAfterlifeSchema,
+  worldBirthSchema,
   type AuthorManifest,
 } from './schema/manifest';
+export { parseYamlText, stringifyYamlData } from './yamlCodec';
 export {
   moveAnimSchema,
   skillModifierSchema,

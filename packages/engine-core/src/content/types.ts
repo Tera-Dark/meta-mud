@@ -335,6 +335,78 @@ export interface OnboardingDef {
   completionText?: string;
 }
 
+export interface BirthStatRollDef {
+  stat: Id;
+  min: number;
+  max: number;
+}
+
+export interface BirthOriginDef {
+  id: Id;
+  name: string;
+  summary?: string;
+  description: string;
+  statBonuses?: Record<Id, number>;
+  items?: ItemStack[];
+  flags?: Record<Id, FlagValue>;
+  startRoom?: Id;
+}
+
+export interface BirthTalentDef {
+  id: Id;
+  name: string;
+  rarity?: string;
+  description: string;
+  statBonuses?: Record<Id, number>;
+  flags?: Record<Id, FlagValue>;
+}
+
+export interface WorldBirthDef {
+  realmName: string;
+  realmIntro: string;
+  guideName?: string;
+  guideLine?: string;
+  confirmLabel?: string;
+  rerollLabel?: string;
+  defaultName?: string;
+  identities?: string[];
+  rollStats?: BirthStatRollDef[];
+  rollPool?: {
+    minTotal?: number;
+    maxTotal?: number;
+  };
+  maxTalents?: number;
+  origins?: BirthOriginDef[];
+  talents?: BirthTalentDef[];
+}
+
+export interface AfterlifeOptionDef {
+  id: Id;
+  label: string;
+  description: string;
+  mode: 'revive' | 'reincarnate';
+  room?: Id;
+  hpRatio?: number;
+  energyRatio?: number;
+  statPenalties?: Record<Id, number>;
+  keepInventory?: boolean;
+  keepSkills?: boolean;
+  message?: string;
+}
+
+export interface WorldAfterlifeDef {
+  realmName: string;
+  realmIntro: string;
+  guideName?: string;
+  guideLine?: string;
+  reviveOptions: AfterlifeOptionDef[];
+}
+
+export interface WorldLifecycleDef {
+  birth?: WorldBirthDef;
+  afterlife?: WorldAfterlifeDef;
+}
+
 export interface WorldManifest {
   id: Id;
   name: string;
@@ -366,6 +438,7 @@ export interface WorldManifest {
   rarities?: Record<string, RarityDef>;
   onboarding?: OnboardingDef;
   mapReveal?: 'all' | 'fog';
+  lifecycle?: WorldLifecycleDef;
 }
 
 export interface AreaDef {

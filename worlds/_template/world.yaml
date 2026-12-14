@@ -223,3 +223,78 @@ onboarding:
       highlight: entities
       doneIf:
         hasClue: clue.template_intro
+lifecycle:
+  birth:
+    realmName: 起始圣殿 · 创生台
+    realmIntro: 在踏入新世界之前，重掷你的先天禀赋、选定出身与初始天赋（适用于武侠地府、科幻克隆舱或奇幻星界转生）。
+    guideName: 司命使
+    guideLine: 先天命格可反复重掷，直到你满意为止，再挑选适合此方世界的出身与天赋。
+    confirmLabel: 降临新世界
+    rerollLabel: 重掷禀赋
+    defaultName: 无名旅人
+    identities: [旅者, 探索者, 未知身]
+    rollStats:
+      - stat: 力量
+        min: 7
+        max: 14
+      - stat: 体质
+        min: 7
+        max: 14
+      - stat: 敏捷
+        min: 7
+        max: 14
+      - stat: 悟性
+        min: 7
+        max: 14
+      - stat: 气运
+        min: 6
+        max: 13
+    rollPool:
+      minTotal: 45
+      maxTotal: 58
+    maxTalents: 2
+    origins:
+      - id: origin.vanguard
+        name: 锋锐卫士
+        summary: 力量 +2、体质 +1
+        description: 擅长正面破局的开局出身。
+        statBonuses:
+          力量: 2
+          体质: 1
+      - id: origin.scholar
+        name: 秘典行者
+        summary: 悟性 +2、气运 +2
+        description: 对古碑口令与法阵玄奥更具悟性。
+        statBonuses:
+          悟性: 2
+          气运: 2
+    talents:
+      - id: talent.resilient
+        name: 坚韧体魄
+        description: 生命根基稳固。（体质 +2）
+        statBonuses:
+          体质: 2
+      - id: talent.swift
+        name: 灵巧身手
+        description: 闪避与反应更迅速。（敏捷 +2）
+        statBonuses:
+          敏捷: 2
+  afterlife:
+    realmName: 幽冥渡口 · 往生境
+    realmIntro: 尘世躯壳败落，魂归往生境前。可选择带艺还魂，或重塑先天开启下一世。
+    guideName: 渡魂使
+    guideLine: 还魂可即刻返回枢纽，转世则会重入创生台。
+    reviveOptions:
+      - id: revive_hub
+        label: 借魂还阳 · 返回中心广场
+        description: 保留随身物品与修习进度，于中心广场重聚魂魄苏醒。
+        mode: revive
+        room: room.hub
+        hpRatio: 0.7
+        energyRatio: 0.6
+      - id: reincarnate_new
+        label: 重入轮回 · 开启全新一世
+        description: 重新掷骰并选择出身与天赋，以全新一世再入世界。
+        mode: reincarnate
+        keepInventory: false
+        keepSkills: true

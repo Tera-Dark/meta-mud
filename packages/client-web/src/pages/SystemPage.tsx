@@ -12,6 +12,7 @@ export interface SystemPageProps {
   onOpenQuickEditor?(): void;
   onOpenDocs?(): void;
   onRestartOnboarding?(): void;
+  onTestAfterlife?(): void;
   onImportState(state: GameState): Promise<void> | void;
   onBackToTitle(): Promise<void> | void;
 }
@@ -42,6 +43,7 @@ export function SystemPage({
   onOpenQuickEditor,
   onOpenDocs,
   onRestartOnboarding,
+  onTestAfterlife,
   onImportState,
   onBackToTitle,
 }: SystemPageProps) {
@@ -220,6 +222,17 @@ export function SystemPage({
                 />
                 <span>开启调试模式（允许 goto、give、setflag 指令）</span>
               </label>
+            )}
+            {debugEnabled && onTestAfterlife && (
+              <div className="system-btn-row">
+                <button
+                  type="button"
+                  className="btn btn-sm btn-danger"
+                  onClick={onTestAfterlife}
+                >
+                  模拟陨落（测试地府）
+                </button>
+              </div>
             )}
           </div>
         </div>

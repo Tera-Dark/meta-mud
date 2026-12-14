@@ -8,6 +8,7 @@ import { StickFighterSvg, type StickPose } from './StickFighterSvg';
 
 export interface CombatArenaProps {
   combat: CombatView;
+  hasAfterlife?: boolean;
   onAttack(): void;
   onUseMove(moveId: string): void;
   onDefend(): void;
@@ -143,6 +144,7 @@ function StatBar({
 
 export function CombatArena({
   combat,
+  hasAfterlife = false,
   onAttack,
   onUseMove,
   onDefend,
@@ -424,7 +426,11 @@ export function CombatArena({
                 className="btn btn-primary"
                 onClick={onClose}
               >
-                收剑离场
+                {combat.outcome === 'defeat' &&
+                combat.mode === 'real' &&
+                hasAfterlife
+                  ? '前往阴司'
+                  : '收剑离场'}
               </button>
             </div>
           )}

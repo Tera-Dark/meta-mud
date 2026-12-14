@@ -221,6 +221,90 @@ export function checkCrossRefs(input: CrossRefInput): {
       }
     }
 
+    if (data.lifecycle?.birth) {
+      const birth = data.lifecycle.birth;
+      birth.rollStats?.forEach((roll, idx) => {
+        checkRef(
+          file,
+          formatPath([idx, 'stat'], 'lifecycle.birth.rollStats'),
+          'stat',
+          roll.stat,
+        );
+      });
+      birth.origins?.forEach((origin, oIdx) => {
+        if (origin.startRoom !== undefined) {
+          checkRef(
+            file,
+            formatPath([oIdx, 'startRoom'], 'lifecycle.birth.origins'),
+            'room',
+            origin.startRoom,
+          );
+        }
+        origin.items?.forEach((st, iIdx) => {
+          checkRef(
+            file,
+            formatPath([oIdx, 'items', iIdx, 'item'], 'lifecycle.birth.origins'),
+            'item',
+            st.item,
+          );
+        });
+        if (origin.statBonuses) {
+          for (const statId of Object.keys(origin.statBonuses)) {
+            checkRef(
+              file,
+              formatPath(
+                [oIdx, 'statBonuses', statId],
+                'lifecycle.birth.origins',
+              ),
+              'stat',
+              statId,
+            );
+          }
+        }
+      });
+      birth.talents?.forEach((talent, tIdx) => {
+        if (talent.statBonuses) {
+          for (const statId of Object.keys(talent.statBonuses)) {
+            checkRef(
+              file,
+              formatPath(
+                [tIdx, 'statBonuses', statId],
+                'lifecycle.birth.talents',
+              ),
+              'stat',
+              statId,
+            );
+          }
+        }
+      });
+    }
+
+    if (data.lifecycle?.afterlife) {
+      data.lifecycle.afterlife.reviveOptions.forEach((opt, idx) => {
+        if (opt.room !== undefined) {
+          checkRef(
+            file,
+            formatPath([idx, 'room'], 'lifecycle.afterlife.reviveOptions'),
+            'room',
+            opt.room,
+          );
+        }
+        if (opt.statPenalties) {
+          for (const statId of Object.keys(opt.statPenalties)) {
+            checkRef(
+              file,
+              formatPath(
+                [idx, 'statPenalties', statId],
+                'lifecycle.afterlife.reviveOptions',
+              ),
+              'stat',
+              statId,
+            );
+          }
+        }
+      });
+    }
+
     if (data.time.hourNames.length === 0) {
       errors.push({
         file,

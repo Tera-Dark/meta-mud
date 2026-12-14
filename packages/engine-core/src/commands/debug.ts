@@ -1,5 +1,6 @@
 import type { CommandHandler } from '../engine/context';
 import { requireItemDef, requireRoom } from '../engine/events';
+import { enterAfterlife } from '../systems/lifecycle';
 import {
   formatCountedName,
   isPositiveInt,
@@ -89,4 +90,23 @@ export const debugSetFlagCommand: CommandHandler = (cmd, ctx) => {
   }
 
   ctx.run([{ type: 'setFlag', flag, value }]);
+};
+
+export const debugEnterAfterlifeCommand: CommandHandler = (cmd, ctx) => {
+  if (!ctx.debug) {
+    return '调试指令未开启。';
+  }
+
+  const player = requireCommandPlayer(ctx);
+  if (typeof player === 'string') {
+    return player;
+  }
+
+  const rawCause = 'cause' in cmd ? cmd.cause : undefined;
+  const cause =
+    typeof rawCause === 'string' && rawCause.trim().length > 0
+      ? rawCause.trim()
+      : '调试推演：力竭试炼陨落';
+
+  enterAfterlife(ctx, cause);
 };

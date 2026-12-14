@@ -15,6 +15,8 @@ import {
   type GameState,
   LOG_LIMIT,
   type LogStyle,
+  type PlayerOriginProfile,
+  type PlayerSkillRecord,
   type PlayerState,
 } from '../state/types';
 import { addToStacks, removeFromStacks } from '../systems/inventory';
@@ -62,7 +64,30 @@ export type GameEvent =
   | { type: 'skillUnequipped'; playerId: Id; slot: Id; skill: Id }
   | { type: 'combatStarted'; playerId: Id; combat: CombatState }
   | { type: 'combatUpdated'; playerId: Id; combat: CombatState }
-  | { type: 'combatEnded'; playerId: Id; outcome: CombatState['outcome']; npcId: Id };
+  | { type: 'combatEnded'; playerId: Id; outcome: CombatState['outcome']; npcId: Id }
+  | {
+      type: 'playerEnteredAfterlife';
+      playerId: Id;
+      cause: string;
+      killerName?: string;
+      roomId: Id;
+      roomName: string;
+      tick: number;
+    }
+  | { type: 'playerRevived'; playerId: Id; room: Id }
+  | {
+      type: 'playerReincarnated';
+      playerId: Id;
+      name: string;
+      room: Id;
+      stats: Record<Id, number>;
+      inventory: ItemStack[];
+      equipment: Record<Id, Id | null>;
+      flags: Record<Id, FlagValue>;
+      skills: Record<Id, PlayerSkillRecord>;
+      equippedSkills: Record<Id, Id | null>;
+      profile: PlayerOriginProfile;
+    };
 
 export function findPlayer(
   state: GameState,
@@ -433,6 +458,64 @@ export function applyEvent(
     case 'combatEnded': {
       const player = requirePlayer(state, ev.playerId);
       player.combat = null;
+      return;
+    }
+
+    case 'playerEnteredAfterlife': {
+      const player = requirePlayer(state, ev.playerId);
+      player.afterlife = {
+        active: true,
+        cause: ev.cause,
+        ...(ev.killerName !== undefined ? { killerName: ev.killerName } : {}),
+        diedAtRoomId: ev.roomId,
+        diedAtRoomName: ev.roomName,
+        diedAtTick: ev.tick,
+      };
+      if (player.profile) {
+        player.profile.deathCount += 1;
+      } else {
+        player.profile = {
+          talentIds: [],
+          talentNames: [],
+          rolledStats: {},
+          reincarnationCount: 1,
+          deathCount: 1,
+        };
+      }
+      return;
+    }
+
+    case 'playerRevived': {
+      const player = requirePlayer(state, ev.playerId);
+      requireRoom(bundle, ev.room);
+      player.room = ev.room;
+      player.visitedRooms[ev.room] = true;
+      player.afterlife = null;
+      player.combat = null;
+      return;
+    }
+
+    case 'playerReincarnated': {
+      const player = requirePlayer(state, ev.playerId);
+      requireRoom(bundle, ev.room);
+      player.name = ev.name;
+      player.room = ev.room;
+      player.stats = { ...ev.stats };
+      player.inventory = ev.inventory.map((s) => ({ item: s.item, count: s.count }));
+      player.equipment = { ...ev.equipment };
+      player.flags = { ...ev.flags };
+      player.visitedRooms = { [ev.room]: true };
+      player.clues = {};
+      player.quests = {};
+      player.triggeredEvents = {};
+      player.activeDialogue = null;
+      player.puzzleProgress = {};
+      player.npcAffinity = {};
+      player.skills = structuredClone(ev.skills);
+      player.equippedSkills = { ...ev.equippedSkills };
+      player.combat = null;
+      player.afterlife = null;
+      player.profile = structuredClone(ev.profile);
       return;
     }
   }

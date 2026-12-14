@@ -5,6 +5,7 @@ import {
   getOnboardingView,
   parseTextCommand,
 } from '@mud/engine-core';
+import { AfterlifeModal } from '../components/AfterlifeModal';
 import { CombatArena } from '../components/CombatArena';
 import { CommandDocsModal } from '../components/CommandDocsModal';
 import { LeftOverlayDock } from '../components/LeftOverlayDock';
@@ -785,6 +786,17 @@ export function GameScreen({
                 updateOnboardingProgress({ dismissed: false, manualDone: [] });
                 setActiveTab('scene');
               }}
+              onTestAfterlife={
+                activeSession.bundle.manifest.lifecycle?.afterlife
+                  ? () => {
+                      activeSession.dispatch({
+                        type: 'debug.enterAfterlife',
+                        playerId: activeSession.playerId,
+                        cause: '调试推演：力竭试炼陨落',
+                      });
+                    }
+                  : undefined
+              }
               onImportState={handleImportState}
               onBackToTitle={handleExitToTitle}
             />
@@ -896,6 +908,7 @@ export function GameScreen({
       {combat && combat.active && (
         <CombatArena
           combat={combat}
+          hasAfterlife={Boolean(activeSession.bundle.manifest.lifecycle?.afterlife)}
           onAttack={() =>
             activeSession.dispatch({
               type: 'combatTurn',
@@ -939,6 +952,35 @@ export function GameScreen({
               playerId: activeSession.playerId,
             })
           }
+        />
+      )}
+
+      {player.afterlife?.active && !(combat && combat.active) && (
+        <AfterlifeModal
+          bundle={activeSession.bundle}
+          playerName={player.name}
+          afterlife={player.afterlife}
+          profile={player.profile}
+          seedBase={activeSession.engine.state.rng || 7}
+          onResolve={(optionId, rebirth) => {
+            activeSession.dispatch({
+              type: 'resolveAfterlife',
+              playerId: activeSession.playerId,
+              optionId,
+              ...(rebirth
+                ? {
+                    rebirth: {
+                      playerName: rebirth.playerName,
+                      ...(rebirth.identity ? { identity: rebirth.identity } : {}),
+                      ...(rebirth.originId ? { originId: rebirth.originId } : {}),
+                      talentIds: rebirth.talentIds,
+                      rolledStats: rebirth.rolledStats,
+                    },
+                  }
+                : {}),
+            });
+            setActiveTab('scene');
+          }}
         />
       )}
 

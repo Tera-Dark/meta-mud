@@ -99,3 +99,32 @@ theme:
 - **动作读条**：在消耗品或秘籍上配置 `castMs`（单位毫秒，例如 `850`），触发时顶部活动栏自动执行可取消实时读条。
 - **战斗蓄力破招**：在招式上配置 `chargeTurns`（蓄力回合）与 `interruptThreshold`（累计承伤打断阈值），配合 `anim: charge` 自动联动比斗舞台与顶部状态栏。
 - **本地校验与预览**：修改完成后在仓库根目录执行 `pnpm validate ../../worlds/<你的世界文件夹>` 校验通过，启动 `pnpm dev` 即可在「择界而入」选区看到新世界（以 `_` 开头的文件夹如 `_template` 仅作脚手架，不会出现在选区卡片中）。
+
+---
+
+## 五、轮回诞生与地府往生规范
+
+世界创作者可通过 `world.yaml -> lifecycle` 为任意世界观启用诞生掷骰与死亡往生闭环（[lifecycle.ts](../packages/engine-core/src/systems/lifecycle.ts)）：
+
+- **`lifecycle.birth`（开局 / 转世创角界面）**：
+  - 支持自定义界域名称（如 `幽冥地府 · 轮回司` / `基因克隆舱` / `星界降生坛`）、引渡使者台词、身份称谓、`rollStats` 单项区间与 `rollPool` 总池范围（采用引擎确定性随机数 `rollBirthStats`，支持前端一键重掷）；
+  - 支持多出身（`origins`：叠加属性、携带开局物品/标记、指定初始房间）与先天天赋多选（`talents` + `maxTalents`）；
+  - 创角结果存入 `player.profile`，在「人物」页顶部展示 `第 N 世`、身份、出身与先天命格。
+- **`lifecycle.afterlife`（战败死亡往生抉择）**：
+  - 实战（`mode: real`）战败后，自动进入往生境并在关闭战报后弹出 [AfterlifeModal.tsx](../packages/client-web/src/components/AfterlifeModal.tsx)；
+  - 支持 `mode: 'revive'`（还魂回归指定房间、按比例恢复、可选扣除属性惩罚）与 `mode: 'reincarnate'`（重登轮回界面再掷先天命格、`reincarnationCount + 1` 开启新一世）。
+
+---
+
+## 六、网页端「创世工坊（World Studio）」与即时本地持久化
+
+为让零代码创作者与高级开发者都能直观创造新世界，前端内置宽屏可视化 IDE（[WorldStudioScreen.tsx](../packages/client-web/src/studio/WorldStudioScreen.tsx)）：
+
+1. **即时本地持久化**：所有编辑自动经 280ms 防抖或「立即保存」写入浏览器 `IndexedDB`（[worldProjectStore.ts](../packages/client-web/src/persistence/worldProjectStore.ts)），刷新页面不丢失，并在「择界而入」自动以「本地自建」卡片挂载、支持随时回归继续编辑或导出 `.mudproj.json`。
+2. **八大可视化模块 + 自由源码扩展**：
+   - `基础与主题`：世界元数据、主题一键换肤、术语替换、时间系统；
+   - `数值与地府`：通用属性公式、轮回司诞生与往生配置；
+   - `地图拓扑`：2D 拓扑节点画布 + 八方向/上下一键新建双向相连房间 + 人物/物品挂载；
+   - `物品装备` / `人物NPC` / `武学流派` / `剧情事件`：全量可视化编辑与蓄力/读条配置；
+   - `YAML扩展`：任意新建多文件 `.yaml`（如 `maps/dlc.yaml`、`items/legendary.yaml`）并实时接入 `compileWorld` 逐项中文校验，通过后点击「一键试玩 ▶」即刻入界游玩。
+

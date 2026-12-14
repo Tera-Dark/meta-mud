@@ -39,8 +39,21 @@ export type Command =
       itemId?: Id;
     }
   | { type: 'closeCombat'; playerId: Id }
+  | {
+      type: 'resolveAfterlife';
+      playerId: Id;
+      optionId: Id;
+      rebirth?: {
+        playerName?: string;
+        identity?: string;
+        originId?: Id;
+        talentIds?: Id[];
+        rolledStats?: Record<Id, number>;
+      };
+    }
   | { type: 'tick'; ticks: number }
   | { type: 'debug.goto'; playerId: Id; room: Id }
   | { type: 'debug.give'; playerId: Id; item: Id; count?: number }
   | { type: 'debug.setFlag'; playerId: Id; flag: Id; value?: FlagValue }
+  | { type: 'debug.enterAfterlife'; playerId: Id; cause?: string }
   | { type: string; playerId?: Id; [k: string]: unknown };
