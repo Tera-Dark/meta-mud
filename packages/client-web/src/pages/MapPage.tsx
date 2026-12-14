@@ -7,15 +7,18 @@ export interface MapPageProps {
   session: GameSession;
   currentMap: AreaMapView;
   title?: string;
+  onTravelTo?(roomId: string): string | null;
 }
 
 export function MapPage({
   session,
   currentMap,
   title = '地图',
+  onTravelTo,
 }: MapPageProps) {
   const [selectedAreaId, setSelectedAreaId] = useState<string | null>(null);
   const [selectedRoomId, setSelectedRoomId] = useState<string | null>(null);
+  const [travelError, setTravelError] = useState<string | null>(null);
 
   const activeAreaId =
     selectedAreaId &&
@@ -45,6 +48,7 @@ export function MapPage({
   function handleSelectArea(areaId: string) {
     setSelectedAreaId(areaId);
     setSelectedRoomId(null);
+    setTravelError(null);
   }
 
   return (
@@ -101,17 +105,40 @@ export function MapPage({
         map={displayedMap}
         variant="full"
         selectedRoomId={selectedNode?.id}
-        onSelectRoom={(roomId) => setSelectedRoomId(roomId)}
+        onSelectRoom={(roomId) => {
+          setSelectedRoomId(roomId);
+          setTravelError(null);
+        }}
       />
 
       {selectedNode ? (
         <section className="map-room-detail" aria-label="地点详情">
           <div className="map-detail-head">
             <h3 className="map-detail-title">{selectedNode.name}</h3>
-            {selectedNode.current && (
-              <span className="map-current-tag">当前所在</span>
-            )}
+            <div className="map-detail-actions">
+              {selectedNode.current ? (
+                <span className="map-current-tag">当前所在</span>
+              ) : (
+                onTravelTo && (
+                  <button
+                    type="button"
+                    className="btn btn-sm btn-primary"
+                    onClick={() => {
+                      const err = onTravelTo(selectedNode.id);
+                      setTravelError(err);
+                    }}
+                  >
+                    前往此处
+                  </button>
+                )
+              )}
+            </div>
           </div>
+          {travelError && (
+            <p className="command-error" role="status">
+              {travelError}
+            </p>
+          )}
           {selectedNode.description && (
             <p className="entity-card-desc">{selectedNode.description}</p>
           )}

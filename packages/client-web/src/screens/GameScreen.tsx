@@ -1,11 +1,13 @@
 import { useEffect, useState } from 'react';
 import {
   type GameState,
+  findPathToRoom,
   getOnboardingView,
   parseTextCommand,
 } from '@mud/engine-core';
 import { QuickBarEditor } from '../components/QuickBarEditor';
 import { ScriptDrawer, type ScriptRunResult } from '../components/ScriptDrawer';
+import { ShopModal } from '../components/ShopModal';
 import { SideRail } from '../components/SideRail';
 import { StatusBar } from '../components/StatusBar';
 import { TabBar } from '../components/TabBar';
@@ -62,6 +64,7 @@ export function GameScreen({
   const [mapOpen, setMapOpen] = useState(false);
   const [scriptOpen, setScriptOpen] = useState(false);
   const [quickEditorOpen, setQuickEditorOpen] = useState(false);
+  const [shopNpcId, setShopNpcId] = useState<string | null>(null);
   const [debugEnabled, setDebugEnabled] = useState(() => session.debug);
   const [quickFeedback, setQuickFeedback] = useState<{
     ok: boolean;
@@ -205,6 +208,7 @@ export function GameScreen({
     setMapOpen(false);
     setScriptOpen(false);
     setQuickEditorOpen(false);
+    setShopNpcId(null);
   }
 
   async function handleExitToTitle() {
@@ -280,6 +284,7 @@ export function GameScreen({
   function openMapModal(forceOpen?: boolean) {
     setScriptOpen(false);
     setQuickEditorOpen(false);
+    setShopNpcId(null);
     setMapOpen((prev) => {
       const next = forceOpen ?? !prev;
       if (next) {
@@ -292,14 +297,66 @@ export function GameScreen({
   function openScriptDrawer() {
     setMapOpen(false);
     setQuickEditorOpen(false);
+    setShopNpcId(null);
     setScriptOpen((prev) => !prev);
   }
 
   function openQuickEditor() {
     setMapOpen(false);
     setScriptOpen(false);
+    setShopNpcId(null);
     setQuickEditorOpen(true);
   }
+
+  function handleTravelTo(targetRoomId: string): string | null {
+    const pathRes = findPathToRoom(
+      activeSession.engine,
+      activeSession.playerId,
+      targetRoomId,
+    );
+    if (!pathRes.ok) {
+      return pathRes.reason;
+    }
+    for (const dir of pathRes.dirs) {
+      const res = activeSession.dispatch({
+        type: 'move',
+        playerId: activeSession.playerId,
+        dir,
+      });
+      if (!res.ok) {
+        return res.error ?? '行进途中受阻。';
+      }
+    }
+    setMapOpen(false);
+    if (activeTab !== 'scene') {
+      setActiveTab('scene');
+    }
+    return null;
+  }
+
+  function handleBuy(npcId: string, itemId: string): string | null {
+    const res = activeSession.dispatch({
+      type: 'buy',
+      playerId: activeSession.playerId,
+      npc: npcId,
+      item: itemId,
+    });
+    return res.ok ? null : (res.error ?? '购买失败');
+  }
+
+  function handleSell(npcId: string, itemId: string): string | null {
+    const res = activeSession.dispatch({
+      type: 'sell',
+      playerId: activeSession.playerId,
+      npc: npcId,
+      item: itemId,
+    });
+    return res.ok ? null : (res.error ?? '出售失败');
+  }
+
+  const activeShopNpc = shopNpcId
+    ? room.npcs.find((n) => n.id === shopNpcId && n.hasShop)
+    : undefined;
 
   function handleTogglePinScript(preset: ScriptPreset) {
     if (pinnedScriptIds.has(preset.id)) {
@@ -446,6 +503,28 @@ export function GameScreen({
                   type: 'talk',
                   playerId: activeSession.playerId,
                   npc,
+                })
+              }
+              onNpcAction={(npc, action) =>
+                activeSession.dispatch({
+                  type: 'npcAction',
+                  playerId: activeSession.playerId,
+                  npc,
+                  action,
+                })
+              }
+              onOpenShop={(npcId) => {
+                setMapOpen(false);
+                setScriptOpen(false);
+                setQuickEditorOpen(false);
+                setShopNpcId(npcId);
+              }}
+              onGift={(npc, item) =>
+                activeSession.dispatch({
+                  type: 'gift',
+                  playerId: activeSession.playerId,
+                  npc,
+                  item,
                 })
               }
               onChooseDialogue={(choice) =>
@@ -620,6 +699,7 @@ export function GameScreen({
                 session={activeSession}
                 currentMap={map}
                 title={terms?.map ?? '地图'}
+                onTravelTo={handleTravelTo}
               />
             </div>
           </div>
@@ -650,6 +730,18 @@ export function GameScreen({
             setQuickConfigState({ worldId, config: def });
           }}
           onClose={() => setQuickEditorOpen(false)}
+        />
+      )}
+
+      {activeShopNpc && (
+        <ShopModal
+          npc={activeShopNpc}
+          inventory={player.inventory}
+          money={player.money ?? 0}
+          currencyLabel={currencyLabel}
+          onBuy={handleBuy}
+          onSell={handleSell}
+          onClose={() => setShopNpcId(null)}
         />
       )}
 

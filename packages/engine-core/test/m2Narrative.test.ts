@@ -1,6 +1,7 @@
 import {
   Engine,
   createNewGame,
+  findPathToRoom,
   getClueView,
   getDialogueView,
   getOnboardingView,
@@ -412,5 +413,108 @@ describe('M2 叙事、探索、解谜、任务与命令行', () => {
     expect(view.completedCount).toBe(2);
     expect(view.allDone).toBe(true);
     expect(view.completionText).toBe('新手引导圆满完成！');
+  });
+
+  test('NPC 称号/动态招呼/好感度、商店买卖、赠礼、特色动作与旧档 npcAffinity 兼容', () => {
+    const bundle = createM2World();
+    bundle.items['item.wine'] = {
+      id: 'item.wine',
+      name: '花雕',
+      description: '陈酿。',
+      stackable: true,
+      maxStack: 99,
+      modifiers: [],
+      consumable: true,
+      value: 20,
+      tags: [],
+    };
+    bundle.items['item.key']!.value = 0;
+    bundle.npcs['npc.waiter'] = {
+      ...bundle.npcs['npc.waiter']!,
+      title: '客栈伙计',
+      role: '掌柜',
+      greetings: [
+        {
+          when: { type: 'npcAffinity', npc: 'npc.waiter', gte: 15 },
+          text: '老熟人{player.name}回来啦！',
+        },
+        { text: '客官里面请！' },
+      ],
+      shop: {
+        sellRate: 0.5,
+        items: [{ item: 'item.wine', price: 20 }],
+      },
+      gifts: [{ item: 'item.wine', delta: 15, response: '好酒！多谢客官！' }],
+      actions: [
+        {
+          id: 'secret_tip',
+          label: '打听密语',
+          requires: { type: 'npcAffinity', npc: 'npc.waiter', gte: 15 },
+          blockedText: '还不够熟络。',
+          effects: [{ type: 'setFlag', flag: 'got_tip', value: true }],
+        },
+      ],
+    };
+
+    const state = createNewGame(bundle, { playerId: 'p1', playerName: '令狐冲', seed: 1 });
+    const engine = new Engine(bundle, state);
+    engine.dispatch({ type: 'move', playerId: 'p1', dir: '北' });
+
+    let rv = getRoomView(engine, 'p1');
+    expect(rv.npcs[0]?.title).toBe('客栈伙计');
+    expect(rv.npcs[0]?.greeting).toBe('客官里面请！');
+    expect(rv.npcs[0]?.affinity).toBe(0);
+    expect(rv.npcs[0]?.affinityLabel).toBe('陌生');
+
+    // 好感不足触发 blockedText
+    engine.dispatch({ type: 'npcAction', playerId: 'p1', npc: 'npc.waiter', action: 'secret_tip' });
+    expect(state.players.p1?.flags.got_tip).toBeUndefined();
+
+    // 购买花雕再出售/赠礼
+    expect(engine.dispatch({ type: 'buy', playerId: 'p1', npc: 'npc.waiter', item: 'item.wine', count: 2 }).ok).toBe(true);
+    expect(state.players.p1?.stats['银两']).toBe(60);
+
+    // 卖回 1 瓶得半价 10 两
+    expect(engine.dispatch({ type: 'sell', playerId: 'p1', npc: 'npc.waiter', item: 'item.wine', count: 1 }).ok).toBe(true);
+    expect(state.players.p1?.stats['银两']).toBe(70);
+
+    // 赠礼 1 瓶涨好感至 15 并切换动态招呼语与解锁特色动作
+    expect(engine.dispatch({ type: 'gift', playerId: 'p1', npc: 'npc.waiter', item: 'item.wine' }).ok).toBe(true);
+    expect(state.players.p1?.npcAffinity['npc.waiter']).toBe(15);
+
+    rv = getRoomView(engine, 'p1');
+    expect(rv.npcs[0]?.greeting).toBe('老熟人令狐冲回来啦！');
+    expect(rv.npcs[0]?.affinityLabel).toBe('相识');
+
+    engine.dispatch({ type: 'npcAction', playerId: 'p1', npc: 'npc.waiter', action: 'secret_tip' });
+    expect(state.players.p1?.flags.got_tip).toBe(true);
+
+    // 旧存档缺 npcAffinity 可零警告加载
+    const raw = JSON.parse(serializeSave(state, { savedAt: 1 })) as {
+      state: { players: { p1: Record<string, unknown> } };
+    };
+    delete raw.state.players.p1.npcAffinity;
+    const loaded = loadSave(JSON.stringify(raw), bundle);
+    expect(loaded.warnings).toEqual([]);
+    expect(loaded.state.players.p1?.npcAffinity).toEqual({});
+  });
+
+  test('findPathToRoom 仅在已探明且未受阻的道路上做 BFS 最短路径寻路', () => {
+    const bundle = createM2World();
+    const state = createNewGame(bundle, { playerId: 'p1', playerName: '张无忌', seed: 1 });
+    const engine = new Engine(bundle, state);
+
+    // 未探明客栈时不可寻路
+    expect(findPathToRoom(engine, 'p1', 'room.inn').ok).toBe(false);
+
+    // 探明客栈并回广场后可寻路前往客栈，但受阻城门仍不可达
+    engine.dispatch({ type: 'move', playerId: 'p1', dir: '北' });
+    engine.dispatch({ type: 'move', playerId: 'p1', dir: '南' });
+    expect(findPathToRoom(engine, 'p1', 'room.inn')).toEqual({
+      ok: true,
+      dirs: ['北'],
+      roomIds: ['room.square', 'room.inn'],
+    });
+    expect(findPathToRoom(engine, 'p1', 'room.gate').ok).toBe(false);
   });
 });

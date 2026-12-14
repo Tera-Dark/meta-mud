@@ -467,6 +467,30 @@ function cleanPropStates(
   return result;
 }
 
+function cleanNpcAffinity(
+  rawAffinity: unknown,
+  bundle: WorldBundle,
+): Record<Id, number> {
+  if (rawAffinity === undefined) {
+    return {};
+  }
+  if (!isRecord(rawAffinity)) {
+    throw new SaveLoadError('不是有效的存档文件');
+  }
+  const result: Record<Id, number> = {};
+  const idRenames = bundle.manifest.idRenames;
+  for (const [rawId, val] of Object.entries(rawAffinity)) {
+    if (typeof val !== 'number' || !Number.isFinite(val)) {
+      throw new SaveLoadError('不是有效的存档文件');
+    }
+    const npcId = applyRename(rawId, idRenames);
+    if (Object.hasOwn(bundle.npcs, npcId)) {
+      setOwnProp(result, npcId, Math.max(-100, Math.min(100, Math.round(val))));
+    }
+  }
+  return result;
+}
+
 function cleanPlayer(
   rawPlayer: unknown,
   bundle: WorldBundle,
@@ -539,6 +563,7 @@ function cleanPlayer(
     triggeredEvents: cleanTriggeredEvents(rawPlayer.triggeredEvents, bundle),
     activeDialogue: cleanActiveDialogue(rawPlayer.activeDialogue, bundle),
     puzzleProgress: cleanPuzzleProgress(rawPlayer.puzzleProgress, bundle),
+    npcAffinity: cleanNpcAffinity(rawPlayer.npcAffinity, bundle),
   };
 
   // 在清理完装备之后补默认属性，确保 resource 上限能读取有效装备修正器

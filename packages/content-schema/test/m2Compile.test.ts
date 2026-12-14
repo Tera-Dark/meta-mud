@@ -339,4 +339,71 @@ onboarding:
       expect(msgs).toContain('线索「clue.not_exist」不存在');
     }
   });
+
+  test('校验 NPC 商店、赠礼物品与 npcAffinity/addAffinity 跨引用', () => {
+    const okFiles = baseFiles();
+    okFiles['npcs/town.yaml'] = `
+npcs:
+  - id: npc.sage
+    name: 老先生
+    description: 守碑人。
+    title: 青石老人
+    role: 隐士
+    greetings:
+      - when:
+          npcAffinity:
+            npc: npc.sage
+            gte: 10
+        text: 老友来了！
+      - text: 请看古碑。
+    shop:
+      sellRate: 0.5
+      items:
+        - item: item.brush
+          price: 15
+    gifts:
+      - item: item.brush
+        delta: 12
+        effects:
+          - addAffinity:
+              npc: npc.sage
+              amount: 5
+`;
+    expect(compileWorld(okFiles).ok).toBe(true);
+
+    const badFiles = baseFiles();
+    badFiles['npcs/town.yaml'] = `
+npcs:
+  - id: npc.sage
+    name: 老先生
+    description: 守碑人。
+    shop:
+      items:
+        - item: item.missing_shop
+          price: 10
+    gifts:
+      - item: item.missing_gift
+        delta: 5
+    actions:
+      - id: act
+        label: 试试
+        requires:
+          npcAffinity:
+            npc: npc.missing_ref
+            gte: 1
+        effects:
+          - addAffinity:
+              npc: npc.missing_eff
+              amount: 2
+`;
+    const badRes = compileWorld(badFiles);
+    expect(badRes.ok).toBe(false);
+    if (!badRes.ok) {
+      const msgs = badRes.errors.map((e) => e.message).join('\n');
+      expect(msgs).toContain('物品「item.missing_shop」不存在');
+      expect(msgs).toContain('物品「item.missing_gift」不存在');
+      expect(msgs).toContain('NPC「npc.missing_ref」不存在');
+      expect(msgs).toContain('NPC「npc.missing_eff」不存在');
+    }
+  });
 });

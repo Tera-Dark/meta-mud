@@ -9,7 +9,11 @@ import type {
   Effect,
   ExitDef,
   ItemDef,
+  NpcActionDef,
   NpcDef,
+  NpcGiftPrefDef,
+  NpcShopDef,
+  NpcShopItemDef,
   OnboardingDef,
   OnboardingStepDef,
   PropActionDef,
@@ -736,6 +740,28 @@ export function compileWorld(
         name: rawNpc.name,
         description: rawNpc.description,
       };
+      if (rawNpc.title !== undefined) {
+        npcDef.title = rawNpc.title;
+      }
+      if (rawNpc.role !== undefined) {
+        npcDef.role = rawNpc.role;
+      }
+      if (rawNpc.greetings !== undefined) {
+        npcDef.greetings = rawNpc.greetings.map((ct, ctIdx) => {
+          const out: ConditionalText = { text: ct.text };
+          if (ct.when !== undefined) {
+            const cond = normCond(
+              ct.when,
+              formatPath([npcIdx, 'greetings', ctIdx, 'when'], 'npcs'),
+              col,
+            );
+            if (cond !== undefined) {
+              out.when = cond;
+            }
+          }
+          return out;
+        });
+      }
       if (rawNpc.dialogue !== undefined) {
         npcDef.dialogue = rawNpc.dialogue;
       }
@@ -758,6 +784,83 @@ export function compileWorld(
           formatPath([npcIdx, 'useItem'], 'npcs'),
           col,
         );
+      }
+      if (rawNpc.actions !== undefined) {
+        npcDef.actions = rawNpc.actions.map((rawAction, actIdx) => {
+          const actPath = formatPath([npcIdx, 'actions', actIdx], 'npcs');
+          const act: NpcActionDef = {
+            id: rawAction.id,
+            label: rawAction.label,
+            effects:
+              normEffects(rawAction.effects, formatPath(['effects'], actPath), col) ?? [],
+          };
+          if (rawAction.visibleIf !== undefined) {
+            const cond = normCond(rawAction.visibleIf, formatPath(['visibleIf'], actPath), col);
+            if (cond !== undefined) {
+              act.visibleIf = cond;
+            }
+          }
+          if (rawAction.requires !== undefined) {
+            const cond = normCond(rawAction.requires, formatPath(['requires'], actPath), col);
+            if (cond !== undefined) {
+              act.requires = cond;
+            }
+          }
+          if (rawAction.blockedText !== undefined) {
+            act.blockedText = rawAction.blockedText;
+          }
+          return act;
+        });
+      }
+      if (rawNpc.shop !== undefined) {
+        const shopItems: NpcShopItemDef[] = rawNpc.shop.items.map((rawItem, sIdx) => {
+          const sPath = formatPath([npcIdx, 'shop', 'items', sIdx], 'npcs');
+          const out: NpcShopItemDef = {
+            item: rawItem.item,
+            price: rawItem.price,
+          };
+          if (rawItem.requires !== undefined) {
+            const cond = normCond(rawItem.requires, formatPath(['requires'], sPath), col);
+            if (cond !== undefined) {
+              out.requires = cond;
+            }
+          }
+          if (rawItem.blockedText !== undefined) {
+            out.blockedText = rawItem.blockedText;
+          }
+          return out;
+        });
+        const shopDef: NpcShopDef = { items: shopItems };
+        if (rawNpc.shop.sellRate !== undefined) {
+          shopDef.sellRate = rawNpc.shop.sellRate;
+        }
+        npcDef.shop = shopDef;
+      }
+      if (rawNpc.gifts !== undefined) {
+        npcDef.gifts = rawNpc.gifts.map((rawGift, gIdx) => {
+          const gPath = formatPath([npcIdx, 'gifts', gIdx], 'npcs');
+          const gift: NpcGiftPrefDef = {
+            item: rawGift.item,
+            delta: rawGift.delta,
+          };
+          if (rawGift.response !== undefined) {
+            gift.response = rawGift.response;
+          }
+          if (rawGift.effects !== undefined) {
+            const effs = normEffects(
+              rawGift.effects,
+              formatPath(['effects'], gPath),
+              col,
+            );
+            if (effs !== undefined) {
+              gift.effects = effs;
+            }
+          }
+          return gift;
+        });
+      }
+      if (rawNpc.defaultGiftDelta !== undefined) {
+        npcDef.defaultGiftDelta = rawNpc.defaultGiftDelta;
       }
       registerUnique(
         npcs,

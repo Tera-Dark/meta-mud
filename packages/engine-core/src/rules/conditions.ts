@@ -165,4 +165,21 @@ export const builtinConditions: Record<string, ConditionHandler> = {
     }
     return Boolean(val);
   },
+
+  npcAffinity(params, ctx) {
+    if (typeof params.npc !== 'string') {
+      throw new Error('条件 npcAffinity 缺少 npc 字段');
+    }
+    const player = requirePlayer(ctx.state, ctx.playerId);
+    const val = Object.hasOwn(player.npcAffinity, params.npc)
+      ? (player.npcAffinity[params.npc] ?? 0)
+      : 0;
+    if (typeof params.gte === 'number' && val < params.gte) {
+      return false;
+    }
+    if (typeof params.lte === 'number' && val > params.lte) {
+      return false;
+    }
+    return true;
+  },
 };

@@ -234,4 +234,58 @@ describe('M2 纯按钮化交互、右侧侧边栏、脚本预设与系统页签'
     await user.click(within(editorDlg2).getAllByRole('button', { name: '完成' })[0]!);
     expect(screen.getByRole('region', { name: '快捷预设按钮栏' })).toBeInTheDocument();
   }, 20000);
+
+  test('NPC 名帖称号、商铺买卖、赠礼涨好感解锁动作与全图点击「前往此处」一键寻路', async () => {
+    const user = userEvent.setup();
+    const bundle = getSampleTownBundle();
+    const state = createNewGame(bundle, {
+      playerId: 'p1',
+      playerName: '萧峰',
+      seed: 15,
+    });
+    const session = new GameSession(bundle, state, 3, createNoopDeps());
+
+    render(
+      <GameScreen
+        session={session}
+        onBackToTitle={() => {}}
+        deps={createNoopDeps()}
+      />,
+    );
+
+    const rail = screen.getByRole('complementary', { name: '快捷功能栏' });
+
+    // 北行至客栈，查看店小二称号、招呼语并打开商铺买入十年花雕、卖出金创药
+    await user.click(screen.getByRole('button', { name: /^北\s/ }));
+    await user.click(screen.getByRole('button', { name: /店小二/ }));
+    expect(screen.getByText(/悦来客栈伙计/)).toBeInTheDocument();
+
+    await user.click(screen.getByRole('button', { name: '买卖交易' }));
+    const shopDlg = screen.getByRole('dialog', { name: '店小二商铺' });
+    await user.click(within(shopDlg).getByRole('button', { name: '购买 十年花雕' }));
+    expect(within(shopDlg).getByRole('status')).toHaveTextContent(/已购入「十年花雕」/);
+
+    await user.click(within(shopDlg).getByRole('tab', { name: /出售/ }));
+    await user.click(within(shopDlg).getByRole('button', { name: '出售 金创药' }));
+    expect(within(shopDlg).getByRole('status')).toHaveTextContent(/已售出「金创药」/);
+    await user.click(within(shopDlg).getByRole('button', { name: '关闭' }));
+
+    // 东行去铁匠铺（已探明相邻节点客栈随后在局部地图显示「商」微标），向老铁匠赠予十年花雕并触发「请教锻体」
+    await user.click(screen.getByRole('button', { name: /^东\s/ }));
+    expect(screen.getByRole('heading', { name: '铁匠铺' })).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: /老铁匠/ }));
+    await user.click(screen.getByRole('button', { name: '赠予 十年花雕' }));
+    expect(screen.getByText('相识 20')).toBeInTheDocument();
+
+    await user.click(screen.getByRole('button', { name: '请教锻体' }));
+    expect(screen.getByText(/永久提升了 1 点/)).toBeInTheDocument();
+
+    // 打开全图浮层选中「广场」，点击「前往此处」自动寻路返回广场
+    await user.click(within(rail).getByRole('button', { name: '全图' }));
+    const mapDlg = screen.getByRole('dialog', { name: '区域全图浮层' });
+    await user.click(within(mapDlg).getByRole('button', { name: '广场' }));
+    await user.click(within(mapDlg).getByRole('button', { name: '前往此处' }));
+    expect(screen.queryByRole('dialog', { name: '区域全图浮层' })).not.toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: '广场' })).toBeInTheDocument();
+  }, 20000);
 });

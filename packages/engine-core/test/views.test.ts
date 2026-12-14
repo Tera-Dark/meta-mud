@@ -68,8 +68,14 @@ test('getRoomView：只含可见出口、toName 仅对去过的房间给出、�
       id: 'npc.waiter',
       name: '店小二',
       description: '勤快麻利的客栈店小二。',
+      affinity: 0,
+      affinityLabel: '陌生',
       hasDialogue: false,
       acceptsItems: false,
+      actions: [],
+      hasShop: false,
+      shopItems: [],
+      acceptsGifts: false,
     },
   ]);
   expect(innView.exits).toEqual([
@@ -79,7 +85,7 @@ test('getRoomView：只含可见出口、toName 仅对去过的房间给出、�
   engine.dispatch({ type: 'move', playerId: 'p1', dir: '南' });
   const v2 = getRoomView(engine, 'p1');
   expect(v2.exits).toEqual([
-    { dir: '北', to: 'room.inn', toName: '客栈' },
+    { dir: '北', to: 'room.inn', toName: '客栈', hasItems: true },
     { dir: '东', to: 'room.gate', locked: true },
     { dir: '下', to: 'room.cellar' },
   ]);

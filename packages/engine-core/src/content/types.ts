@@ -116,6 +116,27 @@ export interface NpcScheduleDef {
   room: Id;
 }
 
+export type NpcActionDef = PropActionDef;
+
+export interface NpcShopItemDef {
+  item: Id;
+  price: number;
+  requires?: Condition;
+  blockedText?: string;
+}
+
+export interface NpcShopDef {
+  sellRate?: number;
+  items: NpcShopItemDef[];
+}
+
+export interface NpcGiftPrefDef {
+  item: Id;
+  delta: number;
+  response?: string;
+  effects?: Effect[];
+}
+
 export interface DialogueChoiceDef {
   id: Id;
   text: string;
@@ -287,10 +308,17 @@ export interface NpcDef {
   id: Id;
   name: string;
   description: string;
+  title?: string;
+  role?: string;
+  greetings?: ConditionalText[];
   dialogue?: Id;
   visibleIf?: Condition;
   schedule?: NpcScheduleDef[];
   useItem?: UseItemReactionDef[];
+  actions?: NpcActionDef[];
+  shop?: NpcShopDef;
+  gifts?: NpcGiftPrefDef[];
+  defaultGiftDelta?: number;
 }
 
 export interface WorldBundle {

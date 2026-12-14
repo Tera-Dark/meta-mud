@@ -42,8 +42,11 @@ export {
   type AuthorItemsFile,
 } from './schema/items';
 export {
+  npcGiftPrefSchema,
   npcScheduleSchema,
   npcSchema,
+  npcShopItemSchema,
+  npcShopSchema,
   npcsFileSchema,
   type AuthorNpc,
   type AuthorNpcsFile,

@@ -24,8 +24,12 @@ export type {
   ItemDef,
   ItemStack,
   ModifierDef,
+  NpcActionDef,
   NpcDef,
+  NpcGiftPrefDef,
   NpcScheduleDef,
+  NpcShopDef,
+  NpcShopItemDef,
   OnboardingDef,
   OnboardingHighlight,
   OnboardingStepDef,
@@ -71,6 +75,8 @@ export {
 export type { CompassDir } from './systems/mapLayout';
 export { renderTemplate, resolveRoomDescription } from './systems/template';
 export { getRoomVisibleNpcs } from './systems/npcs';
+export { findPathToRoom } from './systems/pathfinding';
+export type { PathfindResult } from './systems/pathfinding';
 export { builtinCommands } from './commands';
 export type { Command } from './commands/types';
 export { parseTextCommand } from './commands/parseText';
@@ -92,6 +98,7 @@ export type {
   RoomPropActionView,
   RoomPropPuzzleView,
   RoomPropView,
+  RoomShopItemView,
   RoomView,
 } from './view/roomView';
 export { getPlayerView } from './view/playerView';

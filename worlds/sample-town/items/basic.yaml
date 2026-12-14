@@ -2,6 +2,7 @@ items:
   - id: item.sword
     name: 木剑
     rarity: rare
+    value: 30
     description: 一柄以硬木削成的练功木剑，剑身虽无锋刃，挥舞起来却沉稳趁手，最合初涉江湖者舒展臂力。
     slot: weapon
     modifiers:
@@ -9,13 +10,26 @@ items:
         add: 2
       - stat: 攻击
         mul: 0.1
+  - id: item.iron_sword
+    name: 精铁长剑
+    rarity: epic
+    value: 120
+    description: 老铁匠炉前百炼锻打而成的青锋长剑，寒光凛冽、重心沉稳，乃初入江湖少侠难得的称手利器。
+    slot: weapon
+    modifiers:
+      - stat: 臂力
+        add: 4
+      - stat: 攻击
+        mul: 0.15
   - id: item.key
     name: 铜钥匙
     rarity: epic
+    value: 0
     description: 一把斑驳沉手的古旧铜钥匙，齿痕深重，像是专为镇东那道包铁城门锁芯所铸。
   - id: item.pill
     name: 金创药
     rarity: common
+    value: 15
     description: 江湖常见的疗伤药丸，瓷瓶一启便有淡淡草木清香，专治外伤跌打，服下可迅速恢复气血。
     stackable: true
     consumable: true
@@ -27,6 +41,7 @@ items:
   - id: item.torch
     name: 火折子
     rarity: uncommon
+    value: 12
     description: 江湖夜行客随身所备的油纸火折子，吹气即燃，最宜在幽暗角落或老街地砖间探查细微机关。
     stackable: true
     consumable: false
@@ -41,6 +56,7 @@ items:
   - id: item.cloth
     name: 粗布长衫
     rarity: uncommon
+    value: 25
     description: 药铺里备下的青灰粗布长衫，针脚细密耐穿，穿在身上轻便保暖，能助人护住气脉根骨。
     slot: body
     modifiers:
@@ -49,12 +65,14 @@ items:
   - id: item.jade
     name: 旧玉佩
     rarity: legendary
+    value: 0
     description: 一枚半掌大的青白旧玉佩，正面琢着半朵模糊云纹，背面似刻着微不可辨的残缺字迹，或许藏着旧人往事。
     tags:
       - 信物
   - id: item.tea
     name: 清茶
     rarity: common
+    value: 8
     description: 刚沏好的粗瓷山泉清茶，茶汤微碧，热气袅袅，饮下一口能令人神清气爽、略复元气。
     stackable: true
     consumable: true
@@ -63,15 +81,29 @@ items:
           stat: 气血
           amount: 15
       - text: 你端起清茶慢饮一口，顿觉气息平顺了些。
+  - id: item.wine
+    name: 十年花雕
+    rarity: uncommon
+    value: 25
+    description: 封泥启开便酒香四溢的绍兴老陈酿，饮下暖人肺腑、略助舒气活血，也是老匠人最爱的酒礼。
+    stackable: true
+    consumable: true
+    use:
+      - addStat:
+          stat: 气血
+          amount: 25
+      - text: 你仰首饮下一碗十年花雕，只觉胸腹微暖，气血畅行。
   - id: item.rope
     name: 麻绳井绳
     rarity: uncommon
+    value: 18
     description: 一捆结实的浸蜡麻绳，足有数丈长，最合往深井暗处垂吊打捞物件。
     tags:
       - 工具
   - id: item.medallion
     name: 松风旧令
     rarity: legendary
+    value: 0
     description: 一块紫檀木雕琢而成的旧年令符，正面阳刻“松风”二字，背面暗嵌四象星纹，似与昔年镇外侠客遗事干系甚深。
     tags:
       - 信物

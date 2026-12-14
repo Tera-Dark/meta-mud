@@ -41,6 +41,7 @@ export interface PlayerState {
   triggeredEvents: Record<Id, true>;
   activeDialogue: ActiveDialogueState | null;
   puzzleProgress: Record<Id, string[]>;
+  npcAffinity: Record<Id, number>;
 }
 
 export interface WorldState {

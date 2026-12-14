@@ -52,7 +52,8 @@ export type GameEvent =
   | { type: 'dialogueEnded'; playerId: Id }
   | { type: 'propStateSet'; prop: Id; key: string; value: FlagValue }
   | { type: 'puzzleProgressed'; playerId: Id; prop: Id; steps: string[] }
-  | { type: 'roomSearched'; playerId: Id; room: Id };
+  | { type: 'roomSearched'; playerId: Id; room: Id }
+  | { type: 'npcAffinityChanged'; playerId: Id; npc: Id; value: number };
 
 export function findPlayer(
   state: GameState,
@@ -365,6 +366,12 @@ export function applyEvent(
     case 'roomSearched': {
       requirePlayer(state, ev.playerId);
       requireRoom(bundle, ev.room);
+      return;
+    }
+
+    case 'npcAffinityChanged': {
+      const player = requirePlayer(state, ev.playerId);
+      player.npcAffinity[ev.npc] = ev.value;
       return;
     }
   }

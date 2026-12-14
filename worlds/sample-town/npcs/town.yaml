@@ -1,25 +1,179 @@
 npcs:
   - id: npc.waiter
     name: 店小二
+    title: 悦来客栈伙计
+    role: 客栈伙计
     description: 肩搭白巾、眉眼精明的客栈店小二，整日里招呼南来北往的江湖客，对镇上的风吹草动最是留心。
+    greetings:
+      - when:
+          questStatus:
+            quest: quest.old_secret
+            status: completed
+        text: 少侠真乃神人也！松风旧事竟被您一一查明，今后客栈好酒好茶尽管来取。
+      - when:
+          questStatus:
+            quest: quest.old_secret
+            status: active
+        text: 少侠可曾去过长街听书或西北古井？有什么需要置办的杂物，小店货柜上应有尽有。
+      - text: 客官风尘仆仆，快请进门歇脚！想打听消息还是买些路上用物，只管吩咐小的。
     dialogue: dlg.waiter
+    shop:
+      sellRate: 0.5
+      items:
+        - item: item.wine
+          price: 25
+        - item: item.tea
+          price: 8
+        - item: item.torch
+          price: 12
+    actions:
+      - id: gossip
+        label: 打听风闻
+        effects:
+          - text: 店小二压低声音道：“听说镇东城门外最近常有镖车歇脚，铁匠铺老张头脾气虽倔，若带坛陈年花雕去敬他，保管肯指点几招。”
+    gifts:
+      - item: item.tea
+        delta: 10
+        response: 店小二眉开眼笑：“多谢客官赏茶！小店酒水消息一向灵通，有事随时开口！”
+    defaultGiftDelta: 4
+
   - id: npc.doctor
     name: 坐堂郎中
+    title: 回春堂老药师
+    role: 医者
     description: 须发斑白的回春药铺老郎中，正低头分拣晒干的三七与白芷，说话慢条斯理却极有见识。
+    greetings:
+      - when:
+          npcAffinity:
+            npc: npc.doctor
+            gte: 15
+        text: 原来是{player.name}小友来了！你我投缘，今日若感身乏气虚，老夫免费为你施针调息。
+      - text: 药铺药柜常备金创药丸与润喉清茶，少侠行走江湖切莫疏于调养。
     dialogue: dlg.doctor
+    shop:
+      sellRate: 0.5
+      items:
+        - item: item.pill
+          price: 15
+        - item: item.tea
+          price: 8
+    actions:
+      - id: heal_pulse
+        label: 把脉调息
+        effects:
+          - if:
+              cond:
+                npcAffinity:
+                  npc: npc.doctor
+                  gte: 15
+              then:
+                - addStat:
+                    stat: 气血
+                    amount: 40
+                - text:
+                    text: 老郎中微笑着为你施针理气，不取分文，你气血大振（+40）。
+                    style: important
+              else:
+                - if:
+                    cond:
+                      stat:
+                        stat: 银两
+                        gte: 10
+                    then:
+                      - addStat:
+                          stat: 银两
+                          amount: -10
+                      - addStat:
+                          stat: 气血
+                          amount: 40
+                      - text: 你付给郎中 10 两诊金，老郎中施针推拿一番，你气血恢复了 40 点。
+                    else:
+                      - text: 把脉调息需 10 两诊金，你随身银两不足（若与郎中交好至相识以上可免诊金）。
+    gifts:
+      - item: item.tea
+        delta: 15
+        response: 老郎中捻须笑道：“难得你还惦记老朽这口好茶，今后药铺看诊尽管来找我。”
+      - item: item.wine
+        delta: 8
+        response: 老郎中摇摇头笑道：“虽不可贪杯，但作药引却极好，谢过小友。”
+
   - id: npc.storyteller
     name: 说书先生
+    title: 青衫讲古人
+    role: 江湖百晓
     description: 手持醒木与折扇的青衫说书人，常在长街树荫与茶寮间开讲各路门派轶事，引得路人驻足聆听。
+    greetings:
+      - when:
+          hour: [8, 9, 10, 11]
+        text: 傍晚移步松风茶寮，清风伴茶说江湖，少侠可是来听一段新评书？
+      - text: 一拍醒木满堂静！少侠若对镇上古碑旧事存疑，尽管坐下听老夫分说。
     dialogue: dlg.storyteller
     schedule:
       - hours: [0, 1, 2, 3, 4, 5, 6, 7]
         room: room.street
       - hours: [8, 9, 10, 11]
         room: room.teahouse
+    actions:
+      - id: tell_tale
+        label: 听段评书
+        effects:
+          - randomBranch:
+              - weight: 1
+                effects:
+                  - text: 说书先生醒木一拍：“却说当年松风门少主单剑入幽谷，全凭掌中半枚旧令勘破机关……”
+              - weight: 1
+                effects:
+                  - text: 说书先生摇扇轻叹：“江湖路远，兵刃固然要紧，根骨气血与身边人的交情，往往比宝剑更救命。”
+    gifts:
+      - item: item.tea
+        delta: 10
+        response: 说书先生拱手称谢：“润喉清茶最解说书乏渴，多谢少侠美意！”
+      - item: item.wine
+        delta: 15
+        response: 说书先生眼睛一亮：“好酒！饮罢这一盏，今晚评书定当更添三分侠气！”
+
   - id: npc.blacksmith
     name: 老铁匠
+    title: 百炼炉匠师
+    role: 铁匠
     description: 袒露半肩古铜臂膀的老铁匠，虎口布满厚茧，眼神沉静地盯着炉火，随手一锤便能震出火星四溅。
+    greetings:
+      - when:
+          npcAffinity:
+            npc: npc.blacksmith
+            gte: 20
+        text: 哈哈，够义气的小兄弟！炉火正旺，今日想看新打好的精铁长剑，还是切磋两下锻体发力？
+      - text: 炉膛里新出了一批精铁长剑，若寻常木剑不趁手便买一把去；多余货色我这也照价半折收购。
     dialogue: dlg.blacksmith
+    shop:
+      sellRate: 0.5
+      items:
+        - item: item.iron_sword
+          price: 120
+        - item: item.rope
+          price: 18
+    actions:
+      - id: forge_training
+        label: 请教锻体
+        requires:
+          npcAffinity:
+            npc: npc.blacksmith
+            gte: 20
+        blockedText: 老铁匠头也不抬：“打铁先得看眼缘。想跟老朽学两手震锤锻体之法，至少先拿点诚意来交个朋友（需好感达到 20·相识）。”
+        effects:
+          - if:
+              cond:
+                flag: blacksmith_trained
+              then:
+                - text: 老铁匠笑着收起铁锤：“发力要诀你已掌握，往后全靠自己日日锤炼筋骨了。”
+              else:
+                - setFlag: blacksmith_trained
+                - addStat:
+                    stat: 臂力
+                    amount: 1
+                - text:
+                    text: 老铁匠喝彩一声，递过八十斤重的铁锤指点你沉肩坠肘、吐气发力！你的【臂力】永久提升了 1 点！
+                    style: important
     useItem:
       - item: item.jade
         consume: false
@@ -28,3 +182,10 @@ npcs:
           - text:
               text: 老铁匠接过旧玉佩对着炉火仔细端详：“好成色！这云纹分明是松风门故物，地窖里的旧令或许正与它相配。”
               style: important
+    gifts:
+      - item: item.wine
+        delta: 20
+        response: 老铁匠仰头痛饮一口十年花雕，拍案叫好：“爽快！够意思的江湖人，这炉前的本事随时找我请教！”
+      - item: item.tea
+        delta: 6
+        response: 老铁匠接过茶碗一饮而尽：“倒也解渴，谢了。”

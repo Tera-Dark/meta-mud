@@ -32,6 +32,9 @@ export interface ScenePageProps {
   onExamine(targetId: string): void;
   onTake(itemId: string): void;
   onTalk?(npcId: string): void;
+  onNpcAction?(npcId: string, actionId: string): void;
+  onOpenShop?(npcId: string): void;
+  onGift?(npcId: string, itemId: string): void;
   onChooseDialogue?(choiceId: string): void;
   onCloseDialogue?(): void;
   onInteract?(propId: string, actionId: string): void;
@@ -59,6 +62,9 @@ export function ScenePage({
   onExamine,
   onTake,
   onTalk,
+  onNpcAction,
+  onOpenShop,
+  onGift,
   onChooseDialogue,
   onCloseDialogue,
   onInteract,
@@ -88,6 +94,9 @@ export function ScenePage({
         onExamine={onExamine}
         onTake={onTake}
         onTalk={onTalk}
+        onNpcAction={onNpcAction}
+        onOpenShop={onOpenShop}
+        onGift={onGift}
         onInteract={onInteract}
         onUseOn={onUseOn}
         onPuzzleStep={onPuzzleStep}

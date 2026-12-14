@@ -2,6 +2,7 @@ import * as path from 'node:path';
 import {
   Engine,
   createNewGame,
+  findPathToRoom,
   getAreaMapView,
   getClueView,
   getDialogueView,
@@ -205,5 +206,22 @@ describe('试炼小镇世界包端到端测试', () => {
     expect(engine.dispatch({ type: 'move', playerId: 'p1', dir: '东南' }).ok).toBe(true);
     const teaView = getRoomView(engine, 'p1');
     expect(teaView.npcs.some((n) => n.id === 'npc.storyteller')).toBe(true);
+
+    // 8. 商店购花雕 -> 铁匠铺赠花雕涨好感 -> 请教锻体臂力 +1 -> BFS 寻路回广场
+    const pathBackSquare = findPathToRoom(engine, 'p1', 'room.square');
+    expect(pathBackSquare.ok).toBe(true);
+    if (pathBackSquare.ok) {
+      for (const dir of pathBackSquare.dirs) {
+        expect(engine.dispatch({ type: 'move', playerId: 'p1', dir }).ok).toBe(true);
+      }
+    }
+    expect(engine.state.players.p1?.room).toBe('room.square');
+    expect(engine.dispatch({ type: 'move', playerId: 'p1', dir: '北' }).ok).toBe(true);
+    expect(engine.dispatch({ type: 'buy', playerId: 'p1', npc: 'npc.waiter', item: 'item.wine' }).ok).toBe(true);
+    expect(engine.dispatch({ type: 'move', playerId: 'p1', dir: '东' }).ok).toBe(true);
+    expect(engine.dispatch({ type: 'gift', playerId: 'p1', npc: 'npc.blacksmith', item: 'item.wine' }).ok).toBe(true);
+    const strBefore = engine.state.players.p1?.stats['臂力'] ?? 0;
+    expect(engine.dispatch({ type: 'npcAction', playerId: 'p1', npc: 'npc.blacksmith', action: 'forge_training' }).ok).toBe(true);
+    expect(engine.state.players.p1?.stats['臂力']).toBe(strBefore + 1);
   });
 });

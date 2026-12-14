@@ -23,6 +23,10 @@ export type Command =
   | { type: 'talk'; playerId: Id; npc: Id }
   | { type: 'choose'; playerId: Id; choice: Id }
   | { type: 'closeDialogue'; playerId: Id }
+  | { type: 'npcAction'; playerId: Id; npc: Id; action: Id }
+  | { type: 'buy'; playerId: Id; npc: Id; item: Id; count?: number }
+  | { type: 'sell'; playerId: Id; npc: Id; item: Id; count?: number }
+  | { type: 'gift'; playerId: Id; npc: Id; item: Id }
   | { type: 'tick'; ticks: number }
   | { type: 'debug.goto'; playerId: Id; room: Id }
   | { type: 'debug.give'; playerId: Id; item: Id; count?: number }

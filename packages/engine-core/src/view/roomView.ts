@@ -22,6 +22,9 @@ export interface RoomExitView {
   to: Id;
   toName?: string;
   locked?: boolean;
+  hasShop?: boolean;
+  hasPuzzle?: boolean;
+  hasItems?: boolean;
 }
 
 export interface RoomItemView {
@@ -37,12 +40,43 @@ export interface RoomItemView {
   rarityColor?: string;
 }
 
+export interface RoomShopItemView {
+  item: Id;
+  name: string;
+  description: string;
+  price: number;
+  modifiers: StatModifierView[];
+  rarity: string;
+  rarityName?: string;
+  rarityColor?: string;
+  locked?: boolean;
+  blockedText?: string;
+}
+
 export interface RoomNpcView {
   id: Id;
   name: string;
+  title?: string;
+  role?: string;
+  greeting?: string;
   description: string;
+  affinity: number;
+  affinityLabel: string;
   hasDialogue: boolean;
   acceptsItems: boolean;
+  actions: RoomPropActionView[];
+  hasShop: boolean;
+  shopItems: RoomShopItemView[];
+  sellRate?: number;
+  acceptsGifts: boolean;
+}
+
+function formatAffinityLabel(affinity: number): string {
+  if (affinity < 0) return '冷淡';
+  if (affinity < 15) return '陌生';
+  if (affinity < 40) return '相识';
+  if (affinity < 70) return '友善';
+  return '莫逆';
 }
 
 export interface RoomPropActionView {
@@ -114,6 +148,35 @@ export function getRoomView(
     };
     if (Object.hasOwn(player.visitedRooms, exit.to)) {
       exitView.toName = destRoom.name;
+      const destHasShop = getRoomVisibleNpcs(
+        src.bundle,
+        src.state,
+        destRoom.id,
+        check,
+      ).some((npc) => Boolean(npc.shop && npc.shop.items.length > 0));
+      if (destHasShop) {
+        exitView.hasShop = true;
+      }
+      const destHasPuzzle = (destRoom.props ?? []).some((prop) => {
+        if (prop.visibleIf && !check(prop.visibleIf)) {
+          return false;
+        }
+        if (!prop.puzzle) {
+          return false;
+        }
+        const solved = prop.puzzle.solvedFlag
+          ? Boolean(
+              readFlag(src.bundle, src.state, playerId, prop.puzzle.solvedFlag),
+            )
+          : false;
+        return !solved;
+      });
+      if (destHasPuzzle) {
+        exitView.hasPuzzle = true;
+      }
+      if ((getRoomStacks(src.state, destRoom.id) ?? []).length > 0) {
+        exitView.hasItems = true;
+      }
     }
     if (exit.requires && !check(exit.requires)) {
       exitView.locked = true;
@@ -141,13 +204,83 @@ export function getRoomView(
     src.state,
     room.id,
     check,
-  ).map((npc) => ({
-    id: npc.id,
-    name: npc.name,
-    description: renderTemplate(npc.description, templateCtx),
-    hasDialogue: Boolean(npc.dialogue),
-    acceptsItems: Boolean(npc.useItem && npc.useItem.length > 0),
-  }));
+  ).map((npc) => {
+    const affinity = Object.hasOwn(player.npcAffinity, npc.id)
+      ? (player.npcAffinity[npc.id] ?? 0)
+      : 0;
+    const matchedGreeting = npc.greetings?.find(
+      (g) => !g.when || check(g.when),
+    );
+    const actions: RoomPropActionView[] = [];
+    for (const action of npc.actions ?? []) {
+      if (action.visibleIf && !check(action.visibleIf)) {
+        continue;
+      }
+      const actionView: RoomPropActionView = {
+        id: action.id,
+        label: action.label,
+      };
+      if (action.requires && !check(action.requires)) {
+        actionView.locked = true;
+      }
+      actions.push(actionView);
+    }
+
+    const shopItems: RoomShopItemView[] = (npc.shop?.items ?? []).map(
+      (entry) => {
+        const itemDef = requireItemDef(src.bundle, entry.item);
+        const locked = Boolean(entry.requires && !check(entry.requires));
+        const itemView: RoomShopItemView = {
+          item: itemDef.id,
+          name: itemDef.name,
+          description: renderTemplate(itemDef.description, templateCtx),
+          price: entry.price,
+          modifiers: resolveModifierViews(src.bundle, itemDef.modifiers),
+          ...resolveRarityView(src.bundle, itemDef.rarity),
+        };
+        if (locked) {
+          itemView.locked = true;
+          if (entry.blockedText !== undefined) {
+            itemView.blockedText = renderTemplate(
+              entry.blockedText,
+              templateCtx,
+            );
+          }
+        }
+        return itemView;
+      },
+    );
+
+    const npcView: RoomNpcView = {
+      id: npc.id,
+      name: npc.name,
+      description: renderTemplate(npc.description, templateCtx),
+      affinity,
+      affinityLabel: formatAffinityLabel(affinity),
+      hasDialogue: Boolean(npc.dialogue),
+      acceptsItems: Boolean(npc.useItem && npc.useItem.length > 0),
+      actions,
+      hasShop: Boolean(npc.shop && npc.shop.items.length > 0),
+      shopItems,
+      acceptsGifts: Boolean(
+        (npc.gifts && npc.gifts.length > 0) ||
+          npc.defaultGiftDelta !== undefined,
+      ),
+    };
+    if (npc.title !== undefined) {
+      npcView.title = npc.title;
+    }
+    if (npc.role !== undefined) {
+      npcView.role = npc.role;
+    }
+    if (matchedGreeting !== undefined) {
+      npcView.greeting = renderTemplate(matchedGreeting.text, templateCtx);
+    }
+    if (npc.shop?.sellRate !== undefined) {
+      npcView.sellRate = npc.shop.sellRate;
+    }
+    return npcView;
+  });
 
   const props: RoomPropView[] = [];
   for (const prop of room.props ?? []) {

@@ -440,4 +440,28 @@ export const builtinEffects: Record<string, EffectHandler> = {
     );
     ctx.emit({ type: 'timeAdvanced', ticks });
   },
+
+  addAffinity(params, ctx) {
+    if (
+      typeof params.npc !== 'string' ||
+      typeof params.amount !== 'number' ||
+      !Number.isFinite(params.amount)
+    ) {
+      throw new Error('效果 addAffinity 参数无效');
+    }
+    if (!Object.hasOwn(ctx.bundle.npcs, params.npc)) {
+      throw new Error(`未知 NPC：${params.npc}`);
+    }
+    const player = requirePlayer(ctx.state, ctx.playerId);
+    const prev = Object.hasOwn(player.npcAffinity, params.npc)
+      ? (player.npcAffinity[params.npc] ?? 0)
+      : 0;
+    const next = Math.max(-100, Math.min(100, Math.round(prev + params.amount)));
+    ctx.emit({
+      type: 'npcAffinityChanged',
+      playerId: ctx.playerId,
+      npc: params.npc,
+      value: next,
+    });
+  },
 };

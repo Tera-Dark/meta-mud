@@ -153,6 +153,26 @@ export function CompassPad({
                       锁
                     </span>
                   )}
+                  {exit.toName &&
+                    (exit.hasShop || exit.hasPuzzle || exit.hasItems) && (
+                      <span className="compass-hints" aria-hidden="true">
+                        {exit.hasShop && (
+                          <span className="compass-hint-dot compass-hint-shop">
+                            商
+                          </span>
+                        )}
+                        {exit.hasPuzzle && (
+                          <span className="compass-hint-dot compass-hint-puzzle">
+                            谜
+                          </span>
+                        )}
+                        {exit.hasItems && (
+                          <span className="compass-hint-dot compass-hint-item">
+                            物
+                          </span>
+                        )}
+                      </span>
+                    )}
                 </span>
                 <span
                   className={

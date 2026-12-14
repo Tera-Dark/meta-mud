@@ -586,7 +586,8 @@ describe('GameScreen 游戏界面交互', () => {
     expect(screen.getByText(/袒露半肩古铜臂膀的老铁匠/)).toBeInTheDocument();
 
     const backSquareBtn = screen.getByRole('button', { name: '西南 广场' });
-    expect(backSquareBtn.querySelector('.compass-dir-sub')?.textContent).toBe('西南');
+    expect(backSquareBtn.querySelector('.compass-dir-sub')?.textContent).toContain('西南');
+    expect(backSquareBtn.querySelector('.compass-hint-puzzle')?.textContent).toBe('谜');
     expect(backSquareBtn.querySelector('.compass-room-name')?.textContent).toBe('广场');
     await user.click(backSquareBtn);
     expect(screen.getByRole('heading', { name: '广场' })).toBeInTheDocument();

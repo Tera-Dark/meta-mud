@@ -316,6 +316,22 @@ export function checkCrossRefs(input: CrossRefInput): {
           reaction.item,
         );
       });
+      npc.shop?.items.forEach((shopItem, shopIdx) => {
+        checkRef(
+          file,
+          formatPath([npcIdx, 'shop', 'items', shopIdx, 'item'], 'npcs'),
+          'item',
+          shopItem.item,
+        );
+      });
+      npc.gifts?.forEach((gift, giftIdx) => {
+        checkRef(
+          file,
+          formatPath([npcIdx, 'gifts', giftIdx, 'item'], 'npcs'),
+          'item',
+          gift.item,
+        );
+      });
     });
   }
 

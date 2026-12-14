@@ -112,6 +112,7 @@ export function createNewGame(
     triggeredEvents: {},
     activeDialogue: null,
     puzzleProgress: {},
+    npcAffinity: {},
   };
 
   fillMissingPlayerStats(bundle, player, manifest.start.stats);

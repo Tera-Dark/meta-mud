@@ -20,6 +20,9 @@ export interface ScenePanelProps {
   onExamine(targetId: string): void;
   onTake(itemId: string): void;
   onTalk?(npcId: string): void;
+  onNpcAction?(npcId: string, actionId: string): void;
+  onOpenShop?(npcId: string): void;
+  onGift?(npcId: string, itemId: string): void;
   onInteract?(propId: string, actionId: string): void;
   onUseOn?(itemId: string, targetId: string, targetKind: 'prop' | 'npc'): void;
   onPuzzleStep?(propId: string, step: string): void;
@@ -171,6 +174,9 @@ function NpcDetailCard({
   onClose,
   onExamine,
   onTalk,
+  onNpcAction,
+  onOpenShop,
+  onGift,
   onUseOn,
 }: {
   npc: RoomNpcView;
@@ -178,16 +184,28 @@ function NpcDetailCard({
   onClose(): void;
   onExamine(id: string): void;
   onTalk?(id: string): void;
+  onNpcAction?(npcId: string, actionId: string): void;
+  onOpenShop?(npcId: string): void;
+  onGift?(npcId: string, itemId: string): void;
   onUseOn?(itemId: string, targetId: string, targetKind: 'prop' | 'npc'): void;
 }) {
   return (
     <div className="entity-drawer-card" role="region" aria-label={`${npc.name}详情`}>
       <div className="entity-drawer-head">
-        <strong className="prop-card-name">{npc.name}</strong>
+        <div className="entity-card-title">
+          <strong className="prop-card-name">{npc.name}</strong>
+          {npc.title && <span className="npc-card-title">「{npc.title}」</span>}
+          {npc.role && <span className="clue-category-tag">{npc.role}</span>}
+          <span className="npc-affinity-badge">
+            {npc.affinityLabel} {npc.affinity}
+          </span>
+        </div>
         <button type="button" className="btn btn-xs" onClick={onClose}>
           收起
         </button>
       </div>
+
+      {npc.greeting && <p className="npc-greeting">“{npc.greeting}”</p>}
 
       <p className="entity-card-desc">{npc.description}</p>
 
@@ -201,6 +219,27 @@ function NpcDetailCard({
             交谈
           </button>
         )}
+        {npc.hasShop && onOpenShop && (
+          <button
+            type="button"
+            className="btn btn-sm"
+            onClick={() => onOpenShop(npc.id)}
+          >
+            买卖交易
+          </button>
+        )}
+        {onNpcAction &&
+          npc.actions.map((act) => (
+            <button
+              key={act.id}
+              type="button"
+              className="btn btn-sm"
+              onClick={() => onNpcAction(npc.id, act.id)}
+            >
+              {act.label}
+              {act.locked ? '（未达条件）' : ''}
+            </button>
+          ))}
         <button
           type="button"
           className="btn btn-sm"
@@ -228,6 +267,28 @@ function NpcDetailCard({
             </div>
           ) : (
             <span className="entity-card-hint">行囊暂无可出示物品</span>
+          )}
+        </div>
+      )}
+
+      {npc.acceptsGifts && onGift && (
+        <div className="prop-use-buttons">
+          <span className="scene-row-label">赠送礼物（增进好感）：</span>
+          {inventory.length > 0 ? (
+            <div className="prop-actions-row">
+              {inventory.map((entry) => (
+                <button
+                  key={entry.item}
+                  type="button"
+                  className="btn btn-sm"
+                  onClick={() => onGift(npc.id, entry.item)}
+                >
+                  赠予 {entry.name}
+                </button>
+              ))}
+            </div>
+          ) : (
+            <span className="entity-card-hint">行囊暂无可赠送物品</span>
           )}
         </div>
       )}
@@ -299,6 +360,9 @@ export function ScenePanel({
   onExamine,
   onTake,
   onTalk,
+  onNpcAction,
+  onOpenShop,
+  onGift,
   onInteract,
   onUseOn,
   onPuzzleStep,
@@ -373,6 +437,9 @@ export function ScenePanel({
                       onClick={() => toggleSelection('npc', npc.id)}
                     >
                       <span>{npc.name}</span>
+                      {npc.hasShop && (
+                        <span className="chip-tag chip-tag-done">商</span>
+                      )}
                       {npc.hasDialogue && (
                         <span className="chip-tag">可谈</span>
                       )}
@@ -471,6 +538,9 @@ export function ScenePanel({
               onClose={() => setSelection(null)}
               onExamine={onExamine}
               onTalk={onTalk}
+              onNpcAction={onNpcAction}
+              onOpenShop={onOpenShop}
+              onGift={onGift}
               onUseOn={onUseOn}
             />
           )}

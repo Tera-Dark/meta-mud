@@ -144,6 +144,14 @@ export const builtinConditionSpecs: Record<string, RuleSpec> = {
     }),
     refs: (p) => [{ kind: 'prop', id: p.prop as string, path: 'prop' }],
   },
+  npcAffinity: {
+    params: z.strictObject({
+      npc: z.string().min(1),
+      gte: z.number().optional(),
+      lte: z.number().optional(),
+    }),
+    refs: (p) => [{ kind: 'npc', id: p.npc as string, path: 'npc' }],
+  },
 };
 
 export const builtinEffectSpecs: Record<string, RuleSpec> = {
@@ -276,6 +284,13 @@ export const builtinEffectSpecs: Record<string, RuleSpec> = {
     params: z.strictObject({
       hours: z.number().positive(),
     }),
+  },
+  addAffinity: {
+    params: z.strictObject({
+      npc: z.string().min(1),
+      amount: z.number().finite(),
+    }),
+    refs: (p) => [{ kind: 'npc', id: p.npc as string, path: 'npc' }],
   },
 };
 
