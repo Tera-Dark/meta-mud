@@ -254,15 +254,15 @@ export function ScriptDrawer({
                   type="button"
                   className="btn btn-sm"
                   onClick={() => {
-                    const err = onExecuteCommand('搜');
+                    const err = onExecuteCommand('搜寻');
                     setFeedback(
                       err
                         ? { ok: false, message: err }
-                        : { ok: true, message: '已执行「搜」。' },
+                        : { ok: true, message: '已执行「搜寻」。' },
                     );
                   }}
                 >
-                  快捷：搜
+                  快捷：搜寻
                 </button>
               </div>
             </div>

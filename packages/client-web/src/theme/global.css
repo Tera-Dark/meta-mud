@@ -864,8 +864,8 @@ h3 {
 }
 
 .compass-center {
-  background-color: color-mix(in srgb, var(--accent) 10%, transparent);
-  border-color: color-mix(in srgb, var(--accent) 55%, transparent);
+  background-color: color-mix(in srgb, var(--accent) 12%, var(--paper));
+  border-color: color-mix(in srgb, var(--accent) 60%, var(--paper));
 }
 
 .compass-center .compass-dir-sub {
@@ -879,7 +879,7 @@ h3 {
 }
 
 .compass-center:hover {
-  background-color: color-mix(in srgb, var(--accent) 16%, transparent);
+  background-color: color-mix(in srgb, var(--accent) 18%, var(--paper));
 }
 
 .compass-special-row {

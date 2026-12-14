@@ -115,8 +115,12 @@ describe('M2 纯按钮化交互、右侧侧边栏、脚本预设与系统页签'
     await user.type(cmdInput, '用 火折子');
     await user.click(within(scriptDialog).getByRole('button', { name: '执行' }));
 
-    // 切回「脚本预设」标签页，新建一条多行脚本并运行完成剩下流程
+    // 切回「脚本预设」标签页，先运行内置「环顾与搜寻」，再新建一条多行脚本运行
     await user.click(within(scriptDialog).getByRole('tab', { name: '脚本预设' }));
+    const builtinCard = within(scriptDialog).getByText('环顾与搜寻').closest('li')!;
+    await user.click(within(builtinCard).getByRole('button', { name: '运行' }));
+    expect(within(scriptDialog).getByRole('status')).toHaveTextContent(/执行完毕（共 2 条）/);
+
     await user.click(within(scriptDialog).getByRole('button', { name: '新建脚本' }));
     await user.type(within(scriptDialog).getByLabelText('脚本名称'), '取井绳探井');
     await user.type(

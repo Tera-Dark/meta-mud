@@ -12,7 +12,7 @@ export function getBuiltinScripts(worldId: string): ScriptPreset[] {
     {
       id: 'builtin-look-search',
       name: '环顾与搜寻',
-      commands: '看\n搜',
+      commands: '看\n搜寻',
       builtin: true,
     },
   ];

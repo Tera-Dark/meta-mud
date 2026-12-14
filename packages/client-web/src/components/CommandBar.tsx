@@ -33,8 +33,8 @@ export function CommandBar({ debug = false, onExecute }: CommandBarProps) {
           aria-label="文字命令行"
           placeholder={
             debug
-              ? '输入命令（看/搜/东/谈 店小二/对 古井 用 麻绳井绳 或 goto/give/setflag）'
-              : '输入经典指令（如：看、搜、北、谈 店小二、对 古井 用 麻绳井绳）'
+              ? '输入命令（看/搜寻/东/谈 店小二/对 古井 用 麻绳井绳 或 goto/give/setflag）'
+              : '输入经典指令（如：看、搜寻、北、谈 店小二、对 古井 用 麻绳井绳）'
           }
           value={text}
           onChange={(e) => {
