@@ -141,6 +141,8 @@ describe('M3 武学页面与《放置江湖》水墨黑色小人回合战斗界�
         turn: 0,
         outcome: 'ongoing',
         playerDefending: false,
+        playerCharge: null,
+        enemyCharge: null,
         player: {
           name: '测试侠客',
           hp: 90,

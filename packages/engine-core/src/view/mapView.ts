@@ -149,6 +149,7 @@ export function getAreaMapView(
     }
   }
 
+  const revealAll = src.bundle.manifest.mapReveal !== 'fog';
   const edges: MapEdgeView[] = [];
   const visibleExitsByRoom = new Map<Id, MapNodeExitView[]>();
 
@@ -157,6 +158,7 @@ export function getAreaMapView(
       continue;
     }
     const isVisited = Object.hasOwn(player.visitedRooms, room.id);
+    const showDetails = revealAll || isVisited;
     const roomExits: MapNodeExitView[] = [];
 
     for (const exit of room.exits) {
@@ -164,7 +166,7 @@ export function getAreaMapView(
         continue;
       }
 
-      if (isVisited) {
+      if (showDetails) {
         const exitView: MapNodeExitView = {
           dir: exit.dir,
           to: exit.to,
@@ -188,13 +190,14 @@ export function getAreaMapView(
             toX: toPos.x,
             toY: toPos.y,
             discovered:
-              isVisited && Object.hasOwn(player.visitedRooms, exit.to),
+              revealAll ||
+              (isVisited && Object.hasOwn(player.visitedRooms, exit.to)),
           });
         }
       }
     }
 
-    if (isVisited) {
+    if (showDetails) {
       visibleExitsByRoom.set(room.id, roomExits);
     }
   }
@@ -206,13 +209,13 @@ export function getAreaMapView(
     }
     const pos = layout[room.id] ?? { x: 0, y: 0 };
     const visited = Object.hasOwn(player.visitedRooms, room.id);
-    if (visited) {
+    if (revealAll || visited) {
       nodes.push({
         id: room.id,
         name: room.name,
         x: pos.x,
         y: pos.y,
-        visited: true,
+        visited,
         current: room.id === currentRoom.id,
         description: room.description,
         exits: visibleExitsByRoom.get(room.id) ?? [],

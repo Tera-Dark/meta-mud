@@ -1,8 +1,19 @@
-import type { Id, StatDef, WorldBundle } from '../content/types';
+import type {
+  Id,
+  StatDef,
+  StatFormat,
+  StatGroupId,
+  WorldBundle,
+} from '../content/types';
 import { requireItemDef, requirePlayer } from '../engine/events';
 import type { GameState } from '../state/types';
 import { groupStacksByItem } from '../systems/inventory';
-import { getStat, getStatMax } from '../systems/stats';
+import {
+  type StatModifierSource,
+  getStat,
+  getStatBreakdown,
+  getStatMax,
+} from '../systems/stats';
 import { type GameTime, getGameTime } from '../systems/time';
 import {
   type StatModifierView,
@@ -16,6 +27,13 @@ export interface PlayerStatView {
   kind: StatDef['kind'];
   value: number;
   max?: number;
+  group: StatGroupId;
+  groupLabel?: string;
+  description?: string;
+  format: StatFormat;
+  baseValue: number;
+  bonusValue: number;
+  sources: StatModifierSource[];
 }
 
 export interface PlayerInventoryView {
@@ -32,6 +50,7 @@ export interface PlayerInventoryView {
   rarity: string;
   rarityName?: string;
   rarityColor?: string;
+  castMs?: number;
 }
 
 export interface PlayerEquipmentView {
@@ -68,17 +87,39 @@ export function getPlayerView(
   const player = requirePlayer(src.state, playerId);
   const { manifest } = src.bundle;
 
+  const orderedStatDefs = manifest.stats
+    .filter((s) => !s.hidden)
+    .sort((a, b) => (a.order ?? 0) - (b.order ?? 0));
+
   const stats: PlayerStatView[] = [];
-  for (const statDef of manifest.stats) {
-    if (statDef.hidden) {
-      continue;
-    }
+  for (const statDef of orderedStatDefs) {
+    const breakdown = getStatBreakdown(src.bundle, player, statDef.id);
+    const defaultGroup: StatGroupId =
+      statDef.kind === 'resource'
+        ? 'vital'
+        : statDef.kind === 'derived'
+          ? 'combat'
+          : statDef.id === manifest.currencyStat
+            ? 'economy'
+            : 'primary';
+
     const entry: PlayerStatView = {
       id: statDef.id,
       name: statDef.name,
       kind: statDef.kind,
-      value: getStat(src.bundle, player, statDef.id),
+      value: breakdown.finalValue,
+      group: statDef.group ?? defaultGroup,
+      format: statDef.format ?? 'integer',
+      baseValue: breakdown.baseValue,
+      bonusValue: breakdown.bonusValue,
+      sources: breakdown.sources,
     };
+    if (statDef.groupLabel !== undefined) {
+      entry.groupLabel = statDef.groupLabel;
+    }
+    if (statDef.description !== undefined) {
+      entry.description = statDef.description;
+    }
     if (statDef.kind === 'resource') {
       entry.max = getStatMax(src.bundle, player, statDef.id);
     }
@@ -107,6 +148,9 @@ export function getPlayerView(
     };
     if (slotName !== undefined) {
       itemView.slotName = slotName;
+    }
+    if (def.castMs !== undefined) {
+      itemView.castMs = def.castMs;
     }
     return itemView;
   });

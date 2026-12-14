@@ -19,7 +19,8 @@ export function findPathToRoom(
   if (!Object.hasOwn(src.bundle.rooms, targetRoomId)) {
     return { ok: false, reason: `未知地点：${targetRoomId}` };
   }
-  if (!Object.hasOwn(player.visitedRooms, targetRoomId)) {
+  const revealAll = src.bundle.manifest.mapReveal !== 'fog';
+  if (!revealAll && !Object.hasOwn(player.visitedRooms, targetRoomId)) {
     return { ok: false, reason: '该地点尚未探明，无法自动前往。' };
   }
   if (player.room === targetRoomId) {
@@ -42,7 +43,7 @@ export function findPathToRoom(
       if (exit.requires && !check(exit.requires)) {
         continue;
       }
-      if (!Object.hasOwn(player.visitedRooms, exit.to)) {
+      if (!revealAll && !Object.hasOwn(player.visitedRooms, exit.to)) {
         continue;
       }
       if (visited.has(exit.to)) {

@@ -21,6 +21,7 @@ export interface RoomExitView {
   dir: string;
   to: Id;
   toName?: string;
+  visited?: boolean;
   locked?: boolean;
   hasShop?: boolean;
   hasPuzzle?: boolean;
@@ -139,18 +140,21 @@ export function getRoomView(
   const slotIds = new Set(src.bundle.manifest.equipmentSlots.map((s) => s.id));
   const templateCtx = { bundle: src.bundle, state: src.state, playerId };
 
+  const revealAll = src.bundle.manifest.mapReveal !== 'fog';
   const exits: RoomExitView[] = [];
   for (const exit of room.exits) {
     if (exit.visibleIf && !check(exit.visibleIf)) {
       continue;
     }
     const destRoom = requireRoom(src.bundle, exit.to);
+    const destVisited = Object.hasOwn(player.visitedRooms, exit.to);
     const exitView: RoomExitView = {
       dir: exit.dir,
       to: exit.to,
     };
-    if (Object.hasOwn(player.visitedRooms, exit.to)) {
+    if (revealAll || destVisited) {
       exitView.toName = destRoom.name;
+      exitView.visited = destVisited;
       const destHasShop = getRoomVisibleNpcs(
         src.bundle,
         src.state,

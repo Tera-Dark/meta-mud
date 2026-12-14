@@ -401,4 +401,124 @@ describe('M3 武学、武器模板适配与回合制战斗引擎', () => {
     expect(loaded.state.players.p1?.skills).toEqual({});
     expect(loaded.state.players.p1?.combat).toBeNull();
   });
+
+  test('战斗蓄力（chargeTurns）读条释放、玩家被破伤打断与玩家破招打断敌方大招', () => {
+    const bundle = createCombatBundle();
+    // 为流云剑添加需要蓄力 1 回合的强力绝招，为陪练弟子添加可被打断的蓄力大招
+    bundle.skills!['skill.sword']!.moves.push({
+      id: 'move.sword_charge',
+      name: '剑气凝虹',
+      minLevel: 1,
+      type: 'active',
+      power: 2.4,
+      cost: 20,
+      cooldown: 3,
+      chargeTurns: 1,
+      interruptThreshold: 12,
+      anim: 'thrust',
+      text: '蓄势圆满，化作长虹贯日破敌！',
+    });
+
+    // 1) 面对低攻陪练弟子：蓄力不会被打破，下回合顺利放出大招
+    const state1 = createNewGame(bundle, { playerId: 'p1', playerName: '剑修', seed: 11 });
+    state1.players.p1!.room = 'room.yard';
+    const e1 = new Engine(bundle, state1);
+    e1.dispatch({ type: 'equip', playerId: 'p1', item: 'item.sword' });
+    e1.dispatch({ type: 'startCombat', playerId: 'p1', npc: 'npc.spar', mode: 'spar' });
+
+    expect(
+      e1.dispatch({ type: 'combatTurn', playerId: 'p1', action: 'skill', moveId: 'move.sword_charge' }).ok,
+    ).toBe(true);
+    let cv1 = getCombatView(e1, 'p1');
+    expect(cv1?.playerCharge?.moveName).toBe('剑气凝虹');
+    expect(cv1?.playerCharge?.turnsLeft).toBe(1);
+
+    // 下一回合触发释放
+    expect(e1.dispatch({ type: 'combatTurn', playerId: 'p1', action: 'attack' }).ok).toBe(true);
+    cv1 = getCombatView(e1, 'p1');
+    expect(cv1?.playerCharge).toBeNull();
+    expect(cv1?.log.some((l) => l.text.includes('蓄势圆满'))).toBe(true);
+
+    // 2) 面对高攻对手：玩家蓄力承受达到阈值伤害被打断
+    bundle.npcs['npc.bruiser'] = {
+      id: 'npc.bruiser',
+      name: '裂石拳师',
+      description: '招式刚猛的武师。',
+      combat: {
+        hp: 150,
+        energy: 50,
+        attack: 28,
+        defense: 10,
+        dodge: 0,
+        sparAllowed: true,
+        moves: [
+          {
+            id: 'bruiser_smash',
+            name: '碎石重拳',
+            minLevel: 1,
+            type: 'attack',
+            power: 1.5,
+            hitBonus: 1,
+            anim: 'heavy',
+            text: '一记碎石重拳轰然而至！',
+          },
+        ],
+      },
+    };
+    bundle.rooms['room.yard']!.npcs.push('npc.bruiser');
+
+    const state2 = createNewGame(bundle, { playerId: 'p1', playerName: '剑修', seed: 15 });
+    state2.players.p1!.room = 'room.yard';
+    state2.players.p1!.stats['agi'] = 0;
+    const e2 = new Engine(bundle, state2);
+    e2.dispatch({ type: 'equip', playerId: 'p1', item: 'item.sword' });
+    e2.dispatch({ type: 'startCombat', playerId: 'p1', npc: 'npc.bruiser', mode: 'spar' });
+    e2.dispatch({ type: 'combatTurn', playerId: 'p1', action: 'skill', moveId: 'move.sword_charge' });
+    const cv2 = getCombatView(e2, 'p1');
+    expect(cv2?.playerCharge).toBeNull();
+    expect(cv2?.log.some((l) => l.text.includes('打断了你蓄力中的'))).toBe(true);
+
+    // 3) 敌方蓄力大招，玩家下回合打出足够伤害成功破招打断
+    bundle.npcs['npc.charger'] = {
+      id: 'npc.charger',
+      name: '蓄力武师',
+      description: '专注大招的对手。',
+      combat: {
+        hp: 150,
+        energy: 50,
+        attack: 5,
+        defense: 0,
+        dodge: 0,
+        sparAllowed: true,
+        moves: [
+          {
+            id: 'npc_big_charge',
+            name: '崩山重锤',
+            minLevel: 1,
+            type: 'active',
+            power: 2.0,
+            chargeTurns: 1,
+            interruptThreshold: 15,
+            anim: 'heavy',
+            text: '蓄力锤砸下！',
+          },
+        ],
+      },
+    };
+    bundle.rooms['room.yard']!.npcs.push('npc.charger');
+
+    const state3 = createNewGame(bundle, { playerId: 'p1', playerName: '剑修', seed: 15 });
+    state3.players.p1!.room = 'room.yard';
+    state3.players.p1!.stats['str'] = 18;
+    const e3 = new Engine(bundle, state3);
+    e3.dispatch({ type: 'equip', playerId: 'p1', item: 'item.sword' });
+    e3.dispatch({ type: 'startCombat', playerId: 'p1', npc: 'npc.charger', mode: 'spar' });
+    e3.dispatch({ type: 'combatTurn', playerId: 'p1', action: 'defend' });
+    expect(getCombatView(e3, 'p1')?.enemyCharge?.moveName).toBe('崩山重锤');
+
+    e3.dispatch({ type: 'combatTurn', playerId: 'p1', action: 'skill', moveId: 'move.sword_finisher' });
+    const cv3 = getCombatView(e3, 'p1');
+    expect(cv3?.enemyCharge).toBeNull();
+    expect(cv3?.log.some((l) => l.text.includes('破招成功'))).toBe(true);
+  });
 });

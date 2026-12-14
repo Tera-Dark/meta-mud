@@ -50,6 +50,8 @@ export type {
   SkillSlotDef,
   SlotDef,
   StatDef,
+  StatFormat,
+  StatGroupId,
   ThemeDef,
   UseItemReactionDef,
   WeaponType,
@@ -60,6 +62,7 @@ export type {
 export { LOG_LIMIT } from './state/types';
 export type {
   ActiveDialogueState,
+  CombatChargeState,
   CombatExchangeStep,
   CombatLogEntry,
   CombatState,
@@ -74,7 +77,14 @@ export type {
 } from './state/types';
 export { createNewGame } from './state/newGame';
 export type { NewGameOptions } from './state/newGame';
-export { collectModifiers, getStat, getStatMax } from './systems/stats';
+export {
+  collectModifierSources,
+  collectModifiers,
+  getStat,
+  getStatBreakdown,
+  getStatMax,
+} from './systems/stats';
+export type { StatBreakdown, StatModifierSource } from './systems/stats';
 export { getGameTime } from './systems/time';
 export type { GameTime } from './systems/time';
 export { addToStacks, countItem, removeFromStacks } from './systems/inventory';

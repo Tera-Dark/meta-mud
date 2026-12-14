@@ -273,6 +273,16 @@ npcs:
           power: 1.05
           anim: sweep
           text: 老铁匠单臂横抡铁柄，力道沉雄！
+        - id: smith_charge
+          name: 开山裂石
+          type: active
+          power: 1.75
+          cost: 20
+          cooldown: 3
+          chargeTurns: 1
+          interruptThreshold: 18
+          anim: heavy
+          text: 老铁匠怒喝一声，八斤锻锤蓄足千钧力道猛然砸落！
 
   - id: npc.bandit
     name: 蒙面路霸
@@ -309,11 +319,13 @@ npcs:
         - id: bandit_finisher
           name: 狂风断木
           type: active
-          power: 1.45
+          power: 1.55
           cost: 20
-          cooldown: 2
+          cooldown: 3
+          chargeTurns: 1
+          interruptThreshold: 20
           anim: heavy
-          text: 路霸双手紧握刀柄跃起猛劈，刀势凌厉！
+          text: 路霸积蓄毕生狠劲，鬼头大刀携狂风之势迎头劈下！
       onDefeat:
         - if:
             cond:

@@ -186,6 +186,24 @@ function getLimbRig(pose: StickPose): LimbRig {
         backFoot: [28, 118],
         weaponAngle: -78,
       };
+    case 'charge':
+      return {
+        headX: 54,
+        headY: 38,
+        shoulderX: 54,
+        shoulderY: 52,
+        hipX: 54,
+        hipY: 84,
+        frontElbow: [68, 62],
+        frontHand: [56, 68],
+        backElbow: [40, 62],
+        backHand: [50, 68],
+        frontKnee: [70, 96],
+        frontFoot: [78, 118],
+        backKnee: [38, 96],
+        backFoot: [30, 118],
+        weaponAngle: -62,
+      };
     case 'heal':
       return {
         headX: 56,
@@ -425,6 +443,28 @@ function renderMoveFx(pose: StickPose, accentColor: string) {
           strokeLinecap="round"
           opacity="0.85"
         />
+      );
+    case 'charge':
+      return (
+        <g opacity="0.92">
+          <circle
+            cx="54"
+            cy="64"
+            r="28"
+            fill="none"
+            stroke="#9c7a3c"
+            strokeWidth="2.2"
+            strokeDasharray="6 4"
+          />
+          <circle
+            cx="54"
+            cy="64"
+            r="20"
+            fill="none"
+            stroke={accentColor}
+            strokeWidth="2"
+          />
+        </g>
       );
     case 'heal':
       return (

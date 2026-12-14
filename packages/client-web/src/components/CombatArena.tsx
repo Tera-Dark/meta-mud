@@ -1,5 +1,9 @@
 import { useEffect, useRef, useState } from 'react';
-import type { CombatExchangeStep, CombatView } from '@mud/engine-core';
+import type {
+  CombatChargeState,
+  CombatExchangeStep,
+  CombatView,
+} from '@mud/engine-core';
 import { StickFighterSvg, type StickPose } from './StickFighterSvg';
 
 export interface CombatArenaProps {
@@ -23,8 +27,16 @@ function resolveFighterPose(
   const selfStep = latest.find((step) => step.side === side);
   const otherStep = latest.find((step) => step.side !== side);
 
+  if (side === 'player' && combat.playerCharge) {
+    return 'charge';
+  }
+  if (side === 'enemy' && combat.enemyCharge) {
+    return 'charge';
+  }
+
   if (selfStep) {
     if (selfStep.dodged) return 'dodge';
+    if (selfStep.charging) return 'charge';
     if (selfStep.anim === 'heal') return 'heal';
     if (selfStep.anim === 'guard') return 'defend';
     return selfStep.anim;
@@ -55,6 +67,12 @@ function formatCallout(
     if (incoming.dodged) {
       return { text: '闪避', kind: 'dodge' };
     }
+    if (incoming.interrupted) {
+      return {
+        text: `破招打断！${incoming.damage > 0 ? `-${incoming.damage}` : ''}`,
+        kind: 'crit',
+      };
+    }
     if (incoming.hit && incoming.damage > 0) {
       return {
         text: incoming.crit ? `暴击 -${incoming.damage}` : `-${incoming.damage}`,
@@ -62,7 +80,35 @@ function formatCallout(
       };
     }
   }
+  if (outgoing?.charging) {
+    return { text: '蓄势聚气…', kind: 'heal' };
+  }
   return null;
+}
+
+function ChargeMeter({ charge }: { charge: CombatChargeState }) {
+  const breakRatio = Math.min(
+    100,
+    Math.round((charge.damageTaken / Math.max(1, charge.interruptThreshold)) * 100),
+  );
+  return (
+    <div className="combat-charge-pill" aria-label={`蓄力 ${charge.moveName}`}>
+      <div className="combat-charge-head">
+        <span>
+          蓄力「{charge.moveName}」（余 {charge.turnsLeft} 回合）
+        </span>
+        <span>
+          破招 {charge.damageTaken}/{charge.interruptThreshold}
+        </span>
+      </div>
+      <div className="combat-charge-track">
+        <div
+          className="combat-charge-fill"
+          style={{ width: `${breakRatio}%` }}
+        />
+      </div>
+    </div>
+  );
 }
 
 function StatBar({
@@ -206,6 +252,7 @@ export function CombatArena({
                 variant="energy"
               />
             )}
+            {combat.playerCharge && <ChargeMeter charge={combat.playerCharge} />}
           </div>
 
           <div className="combat-fighter-card combat-fighter-card-enemy">
@@ -232,6 +279,7 @@ export function CombatArena({
                 variant="energy"
               />
             )}
+            {combat.enemyCharge && <ChargeMeter charge={combat.enemyCharge} />}
           </div>
         </div>
 
@@ -296,7 +344,7 @@ export function CombatArena({
                   className="btn btn-primary"
                   onClick={onAttack}
                 >
-                  出招过手
+                  {combat.playerCharge ? '释放蓄力招式' : '出招过手'}
                 </button>
                 <button type="button" className="btn" onClick={onDefend}>
                   调息防御
@@ -311,7 +359,10 @@ export function CombatArena({
                   <span className="combat-sub-label">绝招：</span>
                   {combat.activeMoves.map((move) => {
                     const disabled =
-                      !move.unlocked || move.cooldownLeft > 0 || !move.affordable;
+                      Boolean(combat.playerCharge) ||
+                      !move.unlocked ||
+                      move.cooldownLeft > 0 ||
+                      !move.affordable;
                     return (
                       <button
                         key={move.id}
@@ -319,13 +370,15 @@ export function CombatArena({
                         className="btn btn-sm combat-move-btn"
                         disabled={disabled}
                         title={
-                          !move.unlocked
-                            ? `需修习至 ${move.minLevel} 重`
-                            : move.cooldownLeft > 0
-                              ? `尚需调息 ${move.cooldownLeft} 回合`
-                              : !move.affordable
-                                ? `需要内力 ${move.cost}`
-                                : `消耗内力 ${move.cost}`
+                          combat.playerCharge
+                            ? '蓄力中，请点击上方释放蓄力招式'
+                            : !move.unlocked
+                              ? `需修习至 ${move.minLevel} 重`
+                              : move.cooldownLeft > 0
+                                ? `尚需调息 ${move.cooldownLeft} 回合`
+                                : !move.affordable
+                                  ? `需要内力 ${move.cost}`
+                                  : `消耗内力 ${move.cost}`
                         }
                         onClick={() => onUseMove(move.id)}
                       >
@@ -335,9 +388,11 @@ export function CombatArena({
                             ? `${move.minLevel}重解锁`
                             : move.cooldownLeft > 0
                               ? `冷却 ${move.cooldownLeft}`
-                              : move.cost > 0
-                                ? `内力 ${move.cost}`
-                                : '可用'}
+                              : move.chargeTurns
+                                ? `蓄${move.chargeTurns}回·耗${move.cost}`
+                                : move.cost > 0
+                                  ? `内力 ${move.cost}`
+                                  : '可用'}
                         </span>
                       </button>
                     );

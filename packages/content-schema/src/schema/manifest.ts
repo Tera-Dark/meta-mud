@@ -6,6 +6,18 @@ export const itemStackSchema = z.object({
   count: z.number().int().min(1).default(1),
 });
 
+export const statGroupSchema = z.enum([
+  'primary',
+  'vital',
+  'combat',
+  'progression',
+  'economy',
+  'social',
+  'custom',
+]);
+
+export const statFormatSchema = z.enum(['integer', 'percent', 'decimal']);
+
 export const statDefSchema = z.object({
   id: z.string().min(1),
   name: z.string().min(1),
@@ -14,6 +26,13 @@ export const statDefSchema = z.object({
   formula: z.string().optional(),
   max: z.string().optional(),
   hidden: z.boolean().optional(),
+  group: statGroupSchema.optional(),
+  groupLabel: z.string().min(1).optional(),
+  description: z.string().optional(),
+  format: statFormatSchema.optional(),
+  min: z.number().finite().optional(),
+  maxValue: z.number().finite().optional(),
+  order: z.number().int().optional(),
 });
 
 export const slotDefSchema = z.object({
@@ -76,6 +95,7 @@ export const combatConfigSchema = z.object({
   attackStat: z.string().min(1),
   dodgeStat: z.string().min(1).optional(),
   defenseStat: z.string().min(1).optional(),
+  critStat: z.string().min(1).optional(),
   weaponSlot: z.string().min(1).optional(),
   defaultWeaponType: z.string().min(1).optional(),
 });
@@ -123,6 +143,7 @@ export const manifestSchema = z.object({
   terms: z.record(z.string().min(1), z.string()).optional(),
   rarities: z.record(z.string().min(1), rarityDefSchema).optional(),
   onboarding: authorOnboardingSchema.optional(),
+  mapReveal: z.enum(['all', 'fog']).optional(),
 });
 
 export type AuthorManifest = z.infer<typeof manifestSchema>;

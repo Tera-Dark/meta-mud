@@ -19,6 +19,33 @@ interface ModifierTotals {
   mul: number;
 }
 
+export interface StatModifierSource {
+  sourceKind: 'equipment' | 'skill';
+  sourceId: Id;
+  sourceName: string;
+  stat: Id;
+  add?: number;
+  mul?: number;
+}
+
+export interface StatBreakdown {
+  baseValue: number;
+  finalValue: number;
+  bonusValue: number;
+  sources: StatModifierSource[];
+}
+
+function clampStatValue(value: number, statDef: StatDef): number {
+  let out = value;
+  if (statDef.min !== undefined && out < statDef.min) {
+    out = statDef.min;
+  }
+  if (statDef.maxValue !== undefined && out > statDef.maxValue) {
+    out = statDef.maxValue;
+  }
+  return out === 0 ? 0 : out;
+}
+
 const bundleCache = new WeakMap<WorldBundle, BundleStatCache>();
 
 function buildStatMap(stats: readonly StatDef[]): Map<Id, StatDef> {
@@ -200,7 +227,10 @@ function evalStatInternal(
       const raw = Object.hasOwn(player.stats, statId)
         ? player.stats[statId]
         : undefined;
-      return applyModifiers(raw ?? statDef.default ?? 0, statId, modifierTotals);
+      return clampStatValue(
+        applyModifiers(raw ?? statDef.default ?? 0, statId, modifierTotals),
+        statDef,
+      );
     }
 
     if (statDef.kind === 'derived') {
@@ -214,7 +244,10 @@ function evalStatInternal(
         modifierTotals,
         visiting,
       );
-      return applyModifiers(computed, statId, modifierTotals);
+      return clampStatValue(
+        applyModifiers(computed, statId, modifierTotals),
+        statDef,
+      );
     }
 
     const max = evalStatMaxInternal(
@@ -228,27 +261,36 @@ function evalStatInternal(
       ? player.stats[statId]
       : undefined;
     const current = raw ?? statDef.default ?? max;
-    return Math.min(current, max);
+    return clampStatValue(Math.min(current, max), statDef);
   } finally {
     visiting.delete(visitKey);
   }
 }
 
 /**
- * 收集玩家当前生效的所有属性修正器（来自已装备物品与已装配技能的阶段加成）。
+ * 收集玩家当前生效的带来源信息的属性修正器。
  */
-export function collectModifiers(
+export function collectModifierSources(
   bundle: WorldBundle,
   player: PlayerState,
-): ModifierDef[] {
-  const modifiers: ModifierDef[] = [];
+): StatModifierSource[] {
+  const sources: StatModifierSource[] = [];
   for (const itemId of Object.values(player.equipment)) {
     if (!itemId || !Object.hasOwn(bundle.items, itemId)) {
       continue;
     }
     const itemDef = bundle.items[itemId];
     if (itemDef) {
-      modifiers.push(...itemDef.modifiers);
+      for (const mod of itemDef.modifiers) {
+        sources.push({
+          sourceKind: 'equipment',
+          sourceId: itemDef.id,
+          sourceName: itemDef.name,
+          stat: mod.stat,
+          ...(mod.add !== undefined ? { add: mod.add } : {}),
+          ...(mod.mul !== undefined ? { mul: mod.mul } : {}),
+        });
+      }
     }
   }
 
@@ -270,17 +312,85 @@ export function collectModifiers(
       if (tiers <= 0) {
         continue;
       }
-      const entry: ModifierDef = { stat: mod.stat };
-      if (mod.addPerTier !== undefined) {
-        entry.add = mod.addPerTier * tiers;
-      }
-      if (mod.mulPerTier !== undefined) {
-        entry.mul = mod.mulPerTier * tiers;
-      }
-      modifiers.push(entry);
+      sources.push({
+        sourceKind: 'skill',
+        sourceId: skillDef.id,
+        sourceName: skillDef.name,
+        stat: mod.stat,
+        ...(mod.addPerTier !== undefined ? { add: mod.addPerTier * tiers } : {}),
+        ...(mod.mulPerTier !== undefined ? { mul: mod.mulPerTier * tiers } : {}),
+      });
     }
   }
-  return modifiers;
+  return sources;
+}
+
+/**
+ * 收集玩家当前生效的所有属性修正器（来自已装备物品与已装配技能的阶段加成）。
+ */
+export function collectModifiers(
+  bundle: WorldBundle,
+  player: PlayerState,
+): ModifierDef[] {
+  return collectModifierSources(bundle, player).map((s) => ({
+    stat: s.stat,
+    ...(s.add !== undefined ? { add: s.add } : {}),
+    ...(s.mul !== undefined ? { mul: s.mul } : {}),
+  }));
+}
+
+/**
+ * 计算属性的基础值、最终值、加成总量及各修正器来源拆解。
+ */
+export function getStatBreakdown(
+  bundle: WorldBundle,
+  player: PlayerState,
+  statId: Id,
+): StatBreakdown {
+  const cache = getBundleCache(bundle);
+  const statDef = cache.statsById.get(statId);
+  if (!statDef) {
+    throw new Error(`未知属性 "${statId}"`);
+  }
+
+  const allSources = collectModifierSources(bundle, player);
+  const modifierTotals = buildModifierTotals(bundle, player);
+  const finalValue = evalStatInternal(
+    bundle,
+    player,
+    statId,
+    modifierTotals,
+    new Set(),
+  );
+
+  let baseValue: number;
+  if (statDef.kind === 'base') {
+    const raw = Object.hasOwn(player.stats, statId)
+      ? player.stats[statId]
+      : undefined;
+    baseValue = raw ?? statDef.default ?? 0;
+  } else if (statDef.kind === 'derived') {
+    baseValue = evalStatFormula(
+      bundle,
+      player,
+      statDef.formula ?? '0',
+      modifierTotals,
+      new Set([`stat:${statId}`]),
+    );
+  } else {
+    baseValue = finalValue;
+  }
+
+  const sources = allSources.filter((s) => s.stat === statId);
+  return {
+    baseValue: baseValue === 0 ? 0 : baseValue,
+    finalValue,
+    bonusValue:
+      statDef.kind === 'resource'
+        ? 0
+        : Number((finalValue - baseValue).toFixed(4)),
+    sources,
+  };
 }
 
 /**

@@ -35,6 +35,7 @@ items:
     description: 江湖常见的疗伤药丸，瓷瓶一启便有淡淡草木清香，专治外伤跌打，服下可迅速恢复气血。
     stackable: true
     consumable: true
+    castMs: 850
     use:
       - addStat:
           stat: 气血
@@ -47,6 +48,7 @@ items:
     description: 江湖夜行客随身所备的油纸火折子，吹气即燃，最宜在幽暗角落或老街地砖间探查细微机关。
     stackable: true
     consumable: false
+    castMs: 650
     use:
       - if:
           cond: { inRoom: room.square }
@@ -64,6 +66,8 @@ items:
     modifiers:
       - stat: 根骨
         add: 1
+      - stat: 防御
+        add: 2
   - id: item.jade
     name: 旧玉佩
     rarity: legendary
@@ -78,6 +82,7 @@ items:
     description: 刚沏好的粗瓷山泉清茶，茶汤微碧，热气袅袅，饮下一口能令人神清气爽、略复元气。
     stackable: true
     consumable: true
+    castMs: 700
     use:
       - addStat:
           stat: 气血
@@ -90,6 +95,7 @@ items:
     description: 封泥启开便酒香四溢的绍兴老陈酿，饮下暖人肺腑、略助舒气活血，也是老匠人最爱的酒礼。
     stackable: true
     consumable: true
+    castMs: 800
     use:
       - addStat:
           stat: 气血
@@ -140,6 +146,7 @@ items:
     description: 泛黄线装的刀法口诀手抄本，字里行间绘满劈斩发力图解，翻阅即可领悟「破风刀法」。
     stackable: true
     consumable: true
+    castMs: 1200
     use:
       - if:
           cond:
@@ -163,6 +170,7 @@ items:
     description: 绘有人形挥棍拆招小图的旧木刻谱册，研读后可修习「太祖盘龙棍」。
     stackable: true
     consumable: true
+    castMs: 1200
     use:
       - if:
           cond:
@@ -186,6 +194,7 @@ items:
     description: 薄薄几页轻功步法手札，记述着点地腾挪呼吸节奏，研读即可习得「草上飞身法」。
     stackable: true
     consumable: true
+    castMs: 1200
     use:
       - if:
           cond:

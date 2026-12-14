@@ -380,6 +380,10 @@ function normalizeSkillMoves(
     if (raw.hitBonus !== undefined) out.hitBonus = raw.hitBonus;
     if (raw.cost !== undefined) out.cost = raw.cost;
     if (raw.cooldown !== undefined) out.cooldown = raw.cooldown;
+    if (raw.chargeTurns !== undefined) out.chargeTurns = raw.chargeTurns;
+    if (raw.interruptThreshold !== undefined)
+      out.interruptThreshold = raw.interruptThreshold;
+    if (raw.castMs !== undefined) out.castMs = raw.castMs;
     if (raw.healRatio !== undefined) out.healRatio = raw.healRatio;
     if (raw.effects !== undefined) {
       const effs = normEffects(raw.effects, formatPath(['effects'], mPath), col);
@@ -749,6 +753,9 @@ export function compileWorld(
       }
       if (rawItem.weaponType !== undefined) {
         itemDef.weaponType = rawItem.weaponType;
+      }
+      if (rawItem.castMs !== undefined) {
+        itemDef.castMs = rawItem.castMs;
       }
 
       registerUnique(

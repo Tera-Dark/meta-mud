@@ -1,7 +1,8 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import type { OnboardingHighlight, PlayerInventoryView } from '@mud/engine-core';
 import {
   type QuickBarConfig,
+  type QuickButtonColor,
   type QuickButtonDef,
   getShortDockLabel,
   reorderQuickButtons,
@@ -24,11 +25,33 @@ export interface LeftOverlayDockProps {
 
 interface DragState {
   id: string;
+  label: string;
+  color: QuickButtonColor;
+  itemCount: number | null;
   startX: number;
   startY: number;
+  pointerX: number;
+  pointerY: number;
+  offsetX: number;
+  offsetY: number;
+  width: number;
+  height: number;
   active: boolean;
-  overId: string | null;
-  overZone: 'pinned' | 'unpinned' | null;
+  previewButtons: QuickButtonDef[];
+  hoverZone: 'pinned' | 'unpinned' | null;
+}
+
+function sameButtonOrder(
+  a: readonly QuickButtonDef[],
+  b: readonly QuickButtonDef[],
+): boolean {
+  if (a.length !== b.length) return false;
+  for (let i = 0; i < a.length; i++) {
+    if (a[i]!.id !== b[i]!.id || (a[i]!.pinned !== false) !== (b[i]!.pinned !== false)) {
+      return false;
+    }
+  }
+  return true;
 }
 
 export function LeftOverlayDock({
@@ -51,19 +74,62 @@ export function LeftOverlayDock({
   const dragRef = useRef<DragState | null>(null);
   const suppressClickRef = useRef(false);
   const configRef = useRef(config);
+  const tileRefs = useRef<Map<string, HTMLDivElement>>(new Map());
+  const prevRectsRef = useRef<Map<string, DOMRect>>(new Map());
 
   useEffect(() => {
     configRef.current = config;
   }, [config]);
 
   const minimal = config.collapsedMinimal === true;
-  const pinnedButtons = config.buttons.filter((b) => b.pinned !== false);
-  const unpinnedButtons = config.buttons.filter((b) => b.pinned === false);
+  const displayedButtons = dragState?.active
+    ? dragState.previewButtons
+    : config.buttons;
+
+  const collapsedPinnedButtons = config.buttons.filter((b) => b.pinned !== false);
+  const pinnedButtons = displayedButtons.filter((b) => b.pinned !== false);
+  const unpinnedButtons = displayedButtons.filter((b) => b.pinned === false);
 
   const countMap = new Map<string, number>();
   for (const stack of inventory) {
     countMap.set(stack.item, stack.count);
   }
+
+  function snapshotTileRects() {
+    const map = new Map<string, DOMRect>();
+    for (const [id, el] of tileRefs.current.entries()) {
+      if (el && typeof el.getBoundingClientRect === 'function') {
+        map.set(id, el.getBoundingClientRect());
+      }
+    }
+    prevRectsRef.current = map;
+  }
+
+  // FLIP 实时挤位动画：当预览顺序改变时，将其余瓷砖从旧位置平滑滑移至新位置
+  useLayoutEffect(() => {
+    const prevRects = prevRectsRef.current;
+    if (prevRects.size === 0) return;
+    prevRectsRef.current = new Map();
+
+    const activeDragId = dragRef.current?.id;
+    for (const [id, el] of tileRefs.current.entries()) {
+      if (!el || id === activeDragId) continue;
+      const oldRect = prevRects.get(id);
+      if (!oldRect) continue;
+      const newRect = el.getBoundingClientRect();
+      const dx = oldRect.left - newRect.left;
+      const dy = oldRect.top - newRect.top;
+      if (Math.abs(dx) < 0.5 && Math.abs(dy) < 0.5) continue;
+
+      el.style.transition = 'none';
+      el.style.transform = `translate3d(${dx}px, ${dy}px, 0)`;
+      void el.offsetWidth;
+      window.requestAnimationFrame(() => {
+        el.style.transition = 'transform 220ms cubic-bezier(0.2, 0.85, 0.3, 1)';
+        el.style.transform = '';
+      });
+    }
+  }, [displayedButtons]);
 
   useEffect(() => {
     if (!dragState) return;
@@ -79,29 +145,64 @@ export function LeftOverlayDock({
         suppressClickRef.current = true;
       }
 
-      let overId: string | null = current.overId;
-      let overZone: 'pinned' | 'unpinned' | null = current.overZone;
+      let targetId: string | undefined;
+      let insertAfter = false;
+      let hoverZone = current.hoverZone;
+      let nextPreview = current.previewButtons;
 
-      if (typeof document.elementsFromPoint === 'function') {
+      if (movedEnough && typeof document.elementsFromPoint === 'function') {
         const hitElements = document.elementsFromPoint(e.clientX, e.clientY);
-        const tileEl = hitElements.find((el) =>
-          el instanceof HTMLElement && el.dataset.btnId,
+        const tileEl = hitElements.find(
+          (el) =>
+            el instanceof HTMLElement &&
+            el.dataset.btnId &&
+            el.dataset.btnId !== current.id,
         ) as HTMLElement | undefined;
-        const zoneEl = hitElements.find((el) =>
-          el instanceof HTMLElement && el.dataset.dropZone,
+        const zoneEl = hitElements.find(
+          (el) => el instanceof HTMLElement && el.dataset.dropZone,
         ) as HTMLElement | undefined;
 
-        overId = tileEl?.dataset.btnId ?? null;
         const rawZone = zoneEl?.dataset.dropZone;
-        overZone =
-          rawZone === 'pinned' || rawZone === 'unpinned' ? rawZone : overZone;
+        if (rawZone === 'pinned' || rawZone === 'unpinned') {
+          hoverZone = rawZone;
+        }
+
+        if (tileEl?.dataset.btnId) {
+          targetId = tileEl.dataset.btnId;
+          const tileRect = tileEl.getBoundingClientRect();
+          insertAfter = e.clientX > tileRect.left + tileRect.width / 2;
+          const targetObj = current.previewButtons.find(
+            (b) => b.id === targetId,
+          );
+          if (targetObj) {
+            hoverZone = targetObj.pinned !== false ? 'pinned' : 'unpinned';
+          }
+        }
+
+        if (hoverZone) {
+          const candidate = reorderQuickButtons(
+            current.previewButtons,
+            current.id,
+            {
+              targetId,
+              targetPinned: hoverZone === 'pinned',
+              insertAfter,
+            },
+          );
+          if (!sameButtonOrder(candidate, current.previewButtons)) {
+            snapshotTileRects();
+            nextPreview = candidate;
+          }
+        }
       }
 
       const next: DragState = {
         ...current,
         active: movedEnough,
-        overId,
-        overZone,
+        pointerX: e.clientX,
+        pointerY: e.clientY,
+        hoverZone,
+        previewButtons: nextPreview,
       };
       dragRef.current = next;
       setDragState(next);
@@ -112,23 +213,14 @@ export function LeftOverlayDock({
       dragRef.current = null;
       setDragState(null);
 
-      if (current && current.active && (current.overId || current.overZone)) {
+      if (current && current.active) {
         const latestConfig = configRef.current;
-        const targetBtn = current.overId
-          ? latestConfig.buttons.find((b) => b.id === current.overId)
-          : undefined;
-        const targetPinned =
-          current.overZone !== null
-            ? current.overZone === 'pinned'
-            : targetBtn
-              ? targetBtn.pinned !== false
-              : true;
-
-        const nextButtons = reorderQuickButtons(latestConfig.buttons, current.id, {
-          targetId: current.overId ?? undefined,
-          targetPinned,
-        });
-        onUpdateConfig({ ...latestConfig, buttons: nextButtons });
+        if (!sameButtonOrder(current.previewButtons, latestConfig.buttons)) {
+          onUpdateConfig({
+            ...latestConfig,
+            buttons: current.previewButtons,
+          });
+        }
       }
 
       window.setTimeout(() => {
@@ -136,30 +228,60 @@ export function LeftOverlayDock({
       }, 40);
     }
 
+    function handleKeyDown(e: KeyboardEvent) {
+      if (e.key === 'Escape') {
+        dragRef.current = null;
+        prevRectsRef.current = new Map();
+        setDragState(null);
+      }
+    }
+
     window.addEventListener('pointermove', handlePointerMove);
     window.addEventListener('pointerup', handlePointerUp);
     window.addEventListener('pointercancel', handlePointerUp);
+    window.addEventListener('keydown', handleKeyDown);
     return () => {
       window.removeEventListener('pointermove', handlePointerMove);
       window.removeEventListener('pointerup', handlePointerUp);
       window.removeEventListener('pointercancel', handlePointerUp);
+      window.removeEventListener('keydown', handleKeyDown);
     };
   }, [Boolean(dragState), onUpdateConfig]);
 
   function startPointerDrag(
     e: React.PointerEvent<HTMLElement>,
-    btnId: string,
+    btn: QuickButtonDef,
     zone: 'pinned' | 'unpinned',
   ) {
     if (e.button !== 0 && e.pointerType === 'mouse') return;
     if ((e.target as HTMLElement).closest('[data-no-drag="true"]')) return;
+
+    const tileEl = tileRefs.current.get(btn.id);
+    const rect = tileEl?.getBoundingClientRect();
+    const width = rect?.width ?? 78;
+    const height = rect?.height ?? 56;
+    const offsetX = rect ? e.clientX - rect.left : width / 2;
+    const offsetY = rect ? e.clientY - rect.top : height / 2;
+
     const initial: DragState = {
-      id: btnId,
+      id: btn.id,
+      label: btn.label,
+      color: btn.color,
+      itemCount:
+        btn.action.kind === 'item'
+          ? (countMap.get(btn.action.itemId) ?? 0)
+          : null,
       startX: e.clientX,
       startY: e.clientY,
+      pointerX: e.clientX,
+      pointerY: e.clientY,
+      offsetX,
+      offsetY,
+      width,
+      height,
       active: false,
-      overId: btnId,
-      overZone: zone,
+      previewButtons: configRef.current.buttons.slice(),
+      hoverZone: zone,
     };
     dragRef.current = initial;
     setDragState(initial);
@@ -197,6 +319,7 @@ export function LeftOverlayDock({
     const swapIdx = idx + delta;
     if (swapIdx < 0 || swapIdx >= group.length) return;
     const neighbor = group[swapIdx]!;
+    snapshotTileRects();
     const next = reorderQuickButtons(config.buttons, btnId, {
       targetId: neighbor.id,
       targetPinned: isPinned,
@@ -208,6 +331,7 @@ export function LeftOverlayDock({
   function togglePinned(btnId: string) {
     const target = config.buttons.find((b) => b.id === btnId);
     if (!target) return;
+    snapshotTileRects();
     const nextPinned = target.pinned === false;
     const next = reorderQuickButtons(config.buttons, btnId, {
       targetPinned: nextPinned,
@@ -235,7 +359,7 @@ export function LeftOverlayDock({
     list: readonly QuickButtonDef[],
     emptyHint: string,
   ) {
-    const zoneHot = dragState?.active && dragState.overZone === zone;
+    const zoneHot = dragState?.active && dragState.hoverZone === zone;
 
     return (
       <section
@@ -256,93 +380,107 @@ export function LeftOverlayDock({
             {list.map((btn, idx) => {
               const itemCount = getItemCount(btn);
               const disabled = !editMode && itemCount !== null && itemCount <= 0;
-              const isDragging = dragState?.active && dragState.id === btn.id;
-              const isDropTarget =
-                dragState?.active &&
-                dragState.overId === btn.id &&
-                dragState.id !== btn.id;
+              const isDraggedPlaceholder =
+                dragState?.active && dragState.id === btn.id;
               const isSearch =
                 btn.action.kind === 'builtin' && btn.action.target === 'search';
 
               return (
                 <div
                   key={btn.id}
+                  ref={(el) => {
+                    if (el) {
+                      tileRefs.current.set(btn.id, el);
+                    } else {
+                      tileRefs.current.delete(btn.id);
+                    }
+                  }}
                   data-btn-id={btn.id}
-                  className={`dock-tile quick-btn-${btn.color}${
-                    editMode ? ' dock-tile-editing' : ''
-                  }${isDragging ? ' dock-tile-dragging' : ''}${
-                    isDropTarget ? ' dock-tile-drop-target' : ''
-                  }`}
+                  className={
+                    isDraggedPlaceholder
+                      ? 'dock-tile dock-tile-placeholder'
+                      : `dock-tile quick-btn-${btn.color}${
+                          editMode ? ' dock-tile-editing' : ''
+                        }`
+                  }
                   onPointerDown={
                     editMode
-                      ? (e) => startPointerDrag(e, btn.id, zone)
+                      ? (e) => startPointerDrag(e, btn, zone)
                       : undefined
                   }
                 >
-                  <button
-                    type="button"
-                    className="dock-tile-trigger"
-                    disabled={disabled}
-                    onClick={() => handleTileActivate(btn)}
-                  >
-                    <span className="dock-tile-label">{btn.label}</span>
-                    {itemCount !== null && (
-                      <span className="dock-tile-sub">余 {itemCount}</span>
-                    )}
-                    {isSearch && searchable && (
-                      <span className="side-rail-dot" aria-hidden="true" />
-                    )}
-                  </button>
-
-                  {editMode ? (
-                    <div className="dock-tile-edit-bar" data-no-drag="true">
-                      <button
-                        type="button"
-                        className="dock-mini-btn"
-                        aria-label={`前移 ${btn.label}`}
-                        disabled={idx === 0}
-                        onClick={() => moveStep(btn.id, -1)}
-                      >
-                        ←
-                      </button>
-                      <button
-                        type="button"
-                        className="dock-mini-btn"
-                        aria-label={`后移 ${btn.label}`}
-                        disabled={idx === list.length - 1}
-                        onClick={() => moveStep(btn.id, 1)}
-                      >
-                        →
-                      </button>
-                      <button
-                        type="button"
-                        className="dock-mini-btn"
-                        aria-label={
-                          zone === 'pinned'
-                            ? `移出精选 ${btn.label}`
-                            : `置顶精选 ${btn.label}`
-                        }
-                        onClick={() => togglePinned(btn.id)}
-                      >
-                        {zone === 'pinned' ? '出' : '顶'}
-                      </button>
-                      <button
-                        type="button"
-                        className="dock-mini-btn dock-mini-del"
-                        aria-label={`删除 ${btn.label}`}
-                        onClick={() => removeButton(btn.id)}
-                      >
-                        ×
-                      </button>
+                  {isDraggedPlaceholder ? (
+                    <div className="dock-tile-placeholder-inner" aria-hidden="true">
+                      <span>放置</span>
                     </div>
                   ) : (
-                    <span
-                      className="dock-tile-grip"
-                      title="按住拖动排序"
-                      onPointerDown={(e) => startPointerDrag(e, btn.id, zone)}
-                    >
-                      ⋮⋮
-                    </span>
+                    <>
+                      <button
+                        type="button"
+                        className="dock-tile-trigger"
+                        disabled={disabled}
+                        onClick={() => handleTileActivate(btn)}
+                      >
+                        <span className="dock-tile-label">{btn.label}</span>
+                        {itemCount !== null && (
+                          <span className="dock-tile-sub">余 {itemCount}</span>
+                        )}
+                        {isSearch && searchable && (
+                          <span className="side-rail-dot" aria-hidden="true" />
+                        )}
+                      </button>
+
+                      {editMode ? (
+                        <div className="dock-tile-edit-bar" data-no-drag="true">
+                          <button
+                            type="button"
+                            className="dock-mini-btn"
+                            aria-label={`前移 ${btn.label}`}
+                            disabled={idx === 0}
+                            onClick={() => moveStep(btn.id, -1)}
+                          >
+                            ←
+                          </button>
+                          <button
+                            type="button"
+                            className="dock-mini-btn"
+                            aria-label={`后移 ${btn.label}`}
+                            disabled={idx === list.length - 1}
+                            onClick={() => moveStep(btn.id, 1)}
+                          >
+                            →
+                          </button>
+                          <button
+                            type="button"
+                            className="dock-mini-btn"
+                            aria-label={
+                              zone === 'pinned'
+                                ? `移出精选 ${btn.label}`
+                                : `置顶精选 ${btn.label}`
+                            }
+                            onClick={() => togglePinned(btn.id)}
+                          >
+                            {zone === 'pinned' ? '出' : '顶'}
+                          </button>
+                          <button
+                            type="button"
+                            className="dock-mini-btn dock-mini-del"
+                            aria-label={`删除 ${btn.label}`}
+                            onClick={() => removeButton(btn.id)}
+                          >
+                            ×
+                          </button>
+                        </div>
+                      ) : (
+                        <span
+                          className="dock-tile-grip"
+                          title="按住拖动排序"
+                          onPointerDown={(e) => startPointerDrag(e, btn, zone)}
+                        >
+                          ⋮⋮
+                        </span>
+                      )}
+                    </>
                   )}
                 </div>
               );
@@ -355,7 +493,6 @@ export function LeftOverlayDock({
 
   return (
     <>
-      {/* 平时收起：左侧紧贴边的精选悬浮快捷条（极简收起时不占内容区宽） */}
       <aside
         className={minimal ? 'left-dock left-dock-minimal' : 'left-dock'}
         aria-label="快捷功能栏"
@@ -374,7 +511,7 @@ export function LeftOverlayDock({
 
         {!minimal && (
           <div className="left-dock-pinned-list">
-            {pinnedButtons.map((btn) => {
+            {collapsedPinnedButtons.map((btn) => {
               const active = isButtonActive(btn);
               const highlighted = isButtonHighlighted(btn);
               const itemCount = getItemCount(btn);
@@ -421,7 +558,6 @@ export function LeftOverlayDock({
         </button>
       </aside>
 
-      {/* 展开态：直接覆在主游戏画面左上方的悬浮抽屉，不挤占正文排版 */}
       {expanded && (
         <div className="left-overlay-layer">
           <div
@@ -466,7 +602,7 @@ export function LeftOverlayDock({
 
             {editMode && (
               <p className="left-overlay-tip">
-                像手机桌面一样按住按钮拖动排序，或点击底部「顶/出」调整是否留在平时精选栏。
+                像手机桌面一样按住按钮拖动，其余按钮会实时让位预览；松手即保存。
               </p>
             )}
 
@@ -475,7 +611,7 @@ export function LeftOverlayDock({
                 '收起时精选（高频）',
                 'pinned',
                 pinnedButtons,
-                '可将下方常用功能拖入或点「顶」加入精选。',
+                '可将下方常用功能直接拖入此区作为精选。',
               )}
 
               {renderExpandedGroup(
@@ -516,6 +652,24 @@ export function LeftOverlayDock({
               </button>
             </footer>
           </section>
+
+          {dragState?.active && (
+            <div
+              className={`dock-drag-ghost quick-btn-${dragState.color}`}
+              aria-hidden="true"
+              style={{
+                left: dragState.pointerX - dragState.offsetX,
+                top: dragState.pointerY - dragState.offsetY,
+                width: dragState.width,
+                height: dragState.height,
+              }}
+            >
+              <span className="dock-tile-label">{dragState.label}</span>
+              {dragState.itemCount !== null && (
+                <span className="dock-tile-sub">余 {dragState.itemCount}</span>
+              )}
+            </div>
+          )}
         </div>
       )}
     </>

@@ -177,7 +177,9 @@ export function CompassPad({
                 <span
                   className={
                     exit.toName
-                      ? 'compass-room-name'
+                      ? exit.visited === false
+                        ? 'compass-room-name compass-room-unvisited'
+                        : 'compass-room-name'
                       : 'compass-room-name compass-room-unknown'
                   }
                 >

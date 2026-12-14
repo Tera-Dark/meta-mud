@@ -14,7 +14,8 @@ export type MoveAnimKind =
   | 'flurry'
   | 'dodge'
   | 'guard'
-  | 'heal';
+  | 'heal'
+  | 'charge';
 
 export interface CombatConfigDef {
   hpStat: Id;
@@ -22,6 +23,7 @@ export interface CombatConfigDef {
   attackStat: Id;
   dodgeStat?: Id;
   defenseStat?: Id;
+  critStat?: Id;
   weaponSlot?: Id;
   defaultWeaponType?: WeaponType;
 }
@@ -48,6 +50,9 @@ export interface SkillMoveDef {
   hitBonus?: number;
   cost?: number;
   cooldown?: number;
+  chargeTurns?: number;
+  interruptThreshold?: number;
+  castMs?: number;
   anim: MoveAnimKind;
   text: string;
   healRatio?: number;
@@ -99,6 +104,17 @@ export interface ModifierDef {
   mul?: number;
 }
 
+export type StatGroupId =
+  | 'primary'
+  | 'vital'
+  | 'combat'
+  | 'progression'
+  | 'economy'
+  | 'social'
+  | 'custom';
+
+export type StatFormat = 'integer' | 'percent' | 'decimal';
+
 export interface StatDef {
   id: Id;
   name: string;
@@ -107,6 +123,13 @@ export interface StatDef {
   formula?: string;
   max?: string;
   hidden?: boolean;
+  group?: StatGroupId;
+  groupLabel?: string;
+  description?: string;
+  format?: StatFormat;
+  min?: number;
+  maxValue?: number;
+  order?: number;
 }
 
 export interface SlotDef {
@@ -342,6 +365,7 @@ export interface WorldManifest {
   terms?: Record<string, string>;
   rarities?: Record<string, RarityDef>;
   onboarding?: OnboardingDef;
+  mapReveal?: 'all' | 'fog';
 }
 
 export interface AreaDef {
@@ -386,6 +410,7 @@ export interface ItemDef {
   tags: string[];
   rarity?: string;
   weaponType?: WeaponType;
+  castMs?: number;
 }
 
 export interface NpcDef {

@@ -38,6 +38,18 @@ skills:
         cooldown: 2
         anim: heavy
         text: 吐气开声，聚力于腕打出刚猛一式「劈空崩拳」！
+      - id: move.fist_charge
+        name: 排山倒海
+        minLevel: 1
+        type: active
+        power: 2.15
+        hitBonus: 0.14
+        cost: 24
+        cooldown: 3
+        chargeTurns: 1
+        interruptThreshold: 16
+        anim: heavy
+        text: 蓄势圆满！{attacker}双掌如潮推山倒海般震向{defender}！
 
   - id: skill.songfeng_sword
     name: 松风剑法
@@ -99,6 +111,18 @@ skills:
         cooldown: 3
         anim: flurry
         text: 刹那间连削七剑，剑花漫卷让人难辨虚实！
+      - id: move.sword_charge
+        name: 惊风破云
+        minLevel: 1
+        type: active
+        power: 2.25
+        hitBonus: 0.16
+        cost: 26
+        cooldown: 3
+        chargeTurns: 1
+        interruptThreshold: 18
+        anim: thrust
+        text: 蓄势既成！{attacker}长剑骤响龙吟，一道「惊风破云」直刺破防！
 
   - id: skill.wind_blade
     name: 破风刀法
@@ -139,6 +163,18 @@ skills:
         cooldown: 2
         anim: slash
         text: 刀鸣如啸，白练般的刀气直劈中线！
+      - id: move.blade_charge
+        name: 断江一刀
+        minLevel: 1
+        type: active
+        power: 2.35
+        hitBonus: 0.14
+        cost: 28
+        cooldown: 3
+        chargeTurns: 1
+        interruptThreshold: 20
+        anim: heavy
+        text: 刀势聚至巅峰！{attacker}纵步斩出沛然一式「断江一刀」！
 
   - id: skill.taizu_staff
     name: 太祖盘龙棍

@@ -60,6 +60,19 @@ function pickRandomMove(
   return pool[Math.min(pool.length - 1, idx)] ?? FALLBACK_MOVE;
 }
 
+function pickEnemyMove(
+  moves: readonly SkillMoveDef[],
+  ctx: EffectContext,
+): SkillMoveDef {
+  const candidates = moves.filter((m) => 99 >= m.minLevel);
+  const pool = candidates.length > 0 ? candidates : moves;
+  if (pool.length === 0) {
+    return FALLBACK_MOVE;
+  }
+  const idx = Math.floor(nextRandom(ctx.rng) * pool.length);
+  return pool[Math.min(pool.length - 1, idx)] ?? FALLBACK_MOVE;
+}
+
 function readCombatResource(
   bundle: WorldBundle,
   playerId: Id,
@@ -74,6 +87,7 @@ function readCombatResource(
   attack: number;
   defense: number;
   dodge: number;
+  critChance: number;
 } {
   const cfg = bundle.manifest.combat!;
   const player = requirePlayer(ctx.state, playerId);
@@ -88,6 +102,9 @@ function readCombatResource(
   const attack = getStat(bundle, player, cfg.attackStat);
   const defense = cfg.defenseStat ? getStat(bundle, player, cfg.defenseStat) : 0;
   const dodge = cfg.dodgeStat ? getStat(bundle, player, cfg.dodgeStat) : 0;
+  const critChance = cfg.critStat
+    ? clamp(getStat(bundle, player, cfg.critStat) / 100, 0.04, 0.95)
+    : 0.14;
   return {
     hpStat: cfg.hpStat,
     hp,
@@ -98,6 +115,7 @@ function readCombatResource(
     attack,
     defense,
     dodge,
+    critChance,
   };
 }
 
@@ -109,6 +127,7 @@ function resolveStrike(
   move: SkillMoveDef,
   defending: boolean,
   levelBonus: number,
+  critChance: number,
   ctx: CommandContext,
 ): { hit: boolean; dodged: boolean; crit: boolean; damage: number } {
   const dodgeChance = clamp(
@@ -120,7 +139,7 @@ function resolveStrike(
     return { hit: false, dodged: true, crit: false, damage: 0 };
   }
 
-  const crit = nextRandom(ctx.rng) < 0.14;
+  const crit = nextRandom(ctx.rng) < critChance;
   const variance = 0.9 + nextRandom(ctx.rng) * 0.2;
   const effectiveDef = defending ? defenderDef * 1.6 + 6 : defenderDef;
   const raw =
@@ -200,6 +219,8 @@ export function beginCombatSession(
     turn: 0,
     cooldowns: {},
     playerDefending: false,
+    playerCharge: null,
+    enemyCharge: null,
     outcome: 'ongoing',
     lastExchange: [],
     log: [{ turn: 0, text: initText, style: 'important' }],
@@ -258,6 +279,7 @@ export function executeCombatTurn(
   // 1. 玩家行动
   let playerHpAfter = res.hp;
   let playerEnergyAfter = res.energy;
+  let enemyStaggered = false;
 
   if (action === 'flee') {
     const fleeRoll = combat.mode === 'spar' ? 0 : nextRandom(ctx.rng);
@@ -361,8 +383,41 @@ export function executeCombatTurn(
     });
     appendCombatLog(combat, nextTurn, itemText, 'important');
   } else {
-    let chosenMove: SkillMoveDef;
-    if (action === 'skill') {
+    let chosenMove: SkillMoveDef | undefined;
+    let isChargingWait = false;
+
+    if (combat.playerCharge) {
+      combat.playerCharge.turnsLeft -= 1;
+      const chargedDef = activeSkill.skill?.moves.find(
+        (m) => m.id === combat.playerCharge!.moveId,
+      );
+      if (combat.playerCharge.turnsLeft <= 0) {
+        chosenMove = chargedDef ?? FALLBACK_MOVE;
+        if ((chosenMove.cooldown ?? 0) > 0) {
+          combat.cooldowns[chosenMove.id] = chosenMove.cooldown!;
+        }
+        combat.playerCharge = null;
+      } else {
+        isChargingWait = true;
+        const chargeStepText = `${player.name}屏气凝神，继续为「${combat.playerCharge.moveName}」蓄势！`;
+        combat.lastExchange.push({
+          side: 'player',
+          actorName: player.name,
+          moveName: combat.playerCharge.moveName,
+          weaponType: activeSkill.weaponType,
+          weaponName: activeSkill.weaponName,
+          anim: 'charge',
+          hit: false,
+          crit: false,
+          dodged: false,
+          damage: 0,
+          healed: 0,
+          text: chargeStepText,
+          charging: true,
+        });
+        appendCombatLog(combat, nextTurn, chargeStepText, 'system');
+      }
+    } else if (action === 'skill') {
       const moveId = opt?.moveId;
       if (!activeSkill.skill || !moveId) {
         return '当前没有可用的主动绝招。';
@@ -392,169 +447,327 @@ export function executeCombatTurn(
           value: playerEnergyAfter,
         });
       }
-      if ((found.cooldown ?? 0) > 0) {
-        combat.cooldowns[found.id] = found.cooldown!;
+
+      if ((found.chargeTurns ?? 0) > 0) {
+        isChargingWait = true;
+        const threshold =
+          found.interruptThreshold ?? Math.max(12, Math.round(res.maxHp * 0.2));
+        combat.playerCharge = {
+          moveId: found.id,
+          moveName: found.name,
+          anim: found.anim,
+          turnsLeft: found.chargeTurns!,
+          totalTurns: found.chargeTurns!,
+          interruptThreshold: threshold,
+          damageTaken: 0,
+        };
+        const beginChargeText = `${player.name}沉肩聚势，开始蓄力绝招「${found.name}」（需顶住 ${threshold} 点破招伤害）！`;
+        combat.lastExchange.push({
+          side: 'player',
+          actorName: player.name,
+          moveName: found.name,
+          weaponType: activeSkill.weaponType,
+          weaponName: activeSkill.weaponName,
+          anim: 'charge',
+          hit: false,
+          crit: false,
+          dodged: false,
+          damage: 0,
+          healed: 0,
+          text: beginChargeText,
+          charging: true,
+        });
+        appendCombatLog(combat, nextTurn, beginChargeText, 'important');
+      } else {
+        if ((found.cooldown ?? 0) > 0) {
+          combat.cooldowns[found.id] = found.cooldown!;
+        }
+        chosenMove = found;
       }
-      chosenMove = found;
     } else {
       const skillMoves = activeSkill.skill?.moves ?? [FALLBACK_MOVE];
       chosenMove = pickRandomMove(skillMoves, activeSkill.level, ctx);
     }
 
-    let healed = 0;
-    if (chosenMove.healRatio && chosenMove.healRatio > 0) {
-      healed = Math.max(1, Math.round(res.maxHp * chosenMove.healRatio));
-      playerHpAfter = Math.min(res.maxHp, res.hp + healed);
-      ctx.emit({
-        type: 'statSet',
-        playerId: ctx.playerId,
-        stat: res.hpStat,
-        value: playerHpAfter,
-      });
+    if (!isChargingWait && chosenMove) {
+      let healed = 0;
+      if (chosenMove.healRatio && chosenMove.healRatio > 0) {
+        healed = Math.max(1, Math.round(res.maxHp * chosenMove.healRatio));
+        playerHpAfter = Math.min(res.maxHp, res.hp + healed);
+        ctx.emit({
+          type: 'statSet',
+          playerId: ctx.playerId,
+          stat: res.hpStat,
+          value: playerHpAfter,
+        });
+      }
+      if (chosenMove.effects && chosenMove.effects.length > 0) {
+        ctx.run(chosenMove.effects);
+      }
+
+      if (chosenMove.power > 0) {
+        const strike = resolveStrike(
+          res.attack,
+          combat.enemyDefense,
+          res.dodge,
+          combat.enemyDodge,
+          chosenMove,
+          false,
+          levelBonus,
+          res.critChance,
+          ctx,
+        );
+        const minEnemyHp = combat.mode === 'spar' ? 1 : 0;
+        const dmg = strike.hit ? strike.damage : 0;
+        const rawNext = combat.enemyHp - dmg;
+        const sparBeat = combat.mode === 'spar' && rawNext <= 1;
+        combat.enemyHp = sparBeat ? 1 : Math.max(minEnemyHp, rawNext);
+
+        let brokeEnemyCharge = false;
+        let brokenEnemyMoveName = '';
+        if (dmg > 0 && combat.enemyCharge) {
+          combat.enemyCharge.damageTaken += dmg;
+          if (
+            combat.enemyCharge.damageTaken >=
+            combat.enemyCharge.interruptThreshold
+          ) {
+            brokeEnemyCharge = true;
+            enemyStaggered = true;
+            brokenEnemyMoveName = combat.enemyCharge.moveName;
+            combat.enemyCharge = null;
+          }
+        }
+
+        const moveDesc = formatMoveText(chosenMove.text, {
+          attacker: player.name,
+          defender: combat.enemyName,
+          weapon: activeSkill.weaponName,
+          move: chosenMove.name,
+          damage: dmg,
+        });
+        const stepText = strike.dodged
+          ? `${moveDesc} 然而${combat.enemyName}身法一晃闪过此招！`
+          : `${moveDesc}${strike.crit ? '（会心一击！）' : ''}造成 ${dmg} 点伤害。`;
+
+        combat.lastExchange.push({
+          side: 'player',
+          actorName: player.name,
+          moveName: chosenMove.name,
+          weaponType: activeSkill.weaponType,
+          weaponName: activeSkill.weaponName,
+          anim: chosenMove.anim,
+          hit: strike.hit,
+          crit: strike.crit,
+          dodged: strike.dodged,
+          damage: dmg,
+          healed,
+          text: stepText,
+          ...(brokeEnemyCharge ? { interrupted: true } : {}),
+        });
+        appendCombatLog(
+          combat,
+          nextTurn,
+          stepText,
+          strike.crit ? 'important' : 'normal',
+        );
+        if (brokeEnemyCharge) {
+          appendCombatLog(
+            combat,
+            nextTurn,
+            `破招成功！猛烈攻势生生打断了${combat.enemyName}蓄力中的「${brokenEnemyMoveName}」！`,
+            'important',
+          );
+        }
+
+        if (combat.enemyHp <= 0 || sparBeat) {
+          combat.outcome = 'victory';
+        }
+      } else {
+        const stepText = formatMoveText(chosenMove.text, {
+          attacker: player.name,
+          defender: combat.enemyName,
+          weapon: activeSkill.weaponName,
+          move: chosenMove.name,
+          damage: 0,
+        });
+        combat.lastExchange.push({
+          side: 'player',
+          actorName: player.name,
+          moveName: chosenMove.name,
+          weaponType: activeSkill.weaponType,
+          weaponName: activeSkill.weaponName,
+          anim: chosenMove.anim,
+          hit: false,
+          crit: false,
+          dodged: false,
+          damage: 0,
+          healed,
+          text: stepText,
+        });
+        appendCombatLog(combat, nextTurn, stepText, 'important');
+      }
     }
-    if (chosenMove.effects && chosenMove.effects.length > 0) {
-      ctx.run(chosenMove.effects);
+  }
+
+  // 2. 若未分胜负且敌方未被破招硬直，敌方还招
+  if (combat.outcome === 'ongoing' && !enemyStaggered) {
+    let enemyMove: SkillMoveDef | undefined;
+    let enemyCharging = false;
+
+    if (combat.enemyCharge) {
+      combat.enemyCharge.turnsLeft -= 1;
+      if (combat.enemyCharge.turnsLeft <= 0) {
+        const moveId = combat.enemyCharge.moveId;
+        enemyMove =
+          npcCombat.moves.find((m) => m.id === moveId) ?? FALLBACK_MOVE;
+        combat.enemyCharge = null;
+      } else {
+        enemyCharging = true;
+        const waitText = `${combat.enemyName}身周真势涌动，继续蓄力「${combat.enemyCharge.moveName}」！`;
+        combat.lastExchange.push({
+          side: 'enemy',
+          actorName: combat.enemyName,
+          moveName: combat.enemyCharge.moveName,
+          weaponType: combat.enemyWeaponType,
+          weaponName: combat.enemyWeaponName,
+          anim: 'charge',
+          hit: false,
+          crit: false,
+          dodged: false,
+          damage: 0,
+          healed: 0,
+          text: waitText,
+          charging: true,
+        });
+        appendCombatLog(combat, nextTurn, waitText, 'important');
+      }
+    } else {
+      const picked = pickEnemyMove(npcCombat.moves, ctx);
+      if ((picked.chargeTurns ?? 0) > 0) {
+        enemyCharging = true;
+        const threshold = picked.interruptThreshold ?? 18;
+        combat.enemyCharge = {
+          moveId: picked.id,
+          moveName: picked.name,
+          anim: picked.anim,
+          turnsLeft: picked.chargeTurns!,
+          totalTurns: picked.chargeTurns!,
+          interruptThreshold: threshold,
+          damageTaken: 0,
+        };
+        const warnText = `${combat.enemyName}沉腰蓄势，准备发动大招「${picked.name}」（累计打出 ${threshold} 点伤害可破招打断）！`;
+        combat.lastExchange.push({
+          side: 'enemy',
+          actorName: combat.enemyName,
+          moveName: picked.name,
+          weaponType: combat.enemyWeaponType,
+          weaponName: combat.enemyWeaponName,
+          anim: 'charge',
+          hit: false,
+          crit: false,
+          dodged: false,
+          damage: 0,
+          healed: 0,
+          text: warnText,
+          charging: true,
+        });
+        appendCombatLog(combat, nextTurn, warnText, 'important');
+      } else {
+        enemyMove = picked;
+      }
     }
 
-    if (chosenMove.power > 0) {
+    if (!enemyCharging && enemyMove) {
       const strike = resolveStrike(
-        res.attack,
-        combat.enemyDefense,
-        res.dodge,
+        combat.enemyAttack,
+        res.defense,
         combat.enemyDodge,
-        chosenMove,
-        false,
-        levelBonus,
+        res.dodge,
+        enemyMove,
+        combat.playerDefending,
+        0,
+        0.14,
         ctx,
       );
-      const minEnemyHp = combat.mode === 'spar' ? 1 : 0;
       const dmg = strike.hit ? strike.damage : 0;
-      const rawNext = combat.enemyHp - dmg;
-      const sparBeat = combat.mode === 'spar' && rawNext <= 1;
-      combat.enemyHp = sparBeat ? 1 : Math.max(minEnemyHp, rawNext);
+      const rawPlayerNext = playerHpAfter - dmg;
+      const sparLost = combat.mode === 'spar' && rawPlayerNext <= 1;
+      const nextHp =
+        combat.mode === 'spar'
+          ? Math.max(1, rawPlayerNext)
+          : Math.max(0, rawPlayerNext);
 
-      const moveDesc = formatMoveText(chosenMove.text, {
-        attacker: player.name,
-        defender: combat.enemyName,
-        weapon: activeSkill.weaponName,
-        move: chosenMove.name,
+      if (dmg > 0) {
+        ctx.emit({
+          type: 'statSet',
+          playerId: ctx.playerId,
+          stat: res.hpStat,
+          value: nextHp,
+        });
+      }
+
+      let brokePlayerCharge = false;
+      let brokenPlayerMoveName = '';
+      if (dmg > 0 && combat.playerCharge) {
+        combat.playerCharge.damageTaken += dmg;
+        if (
+          combat.playerCharge.damageTaken >=
+          combat.playerCharge.interruptThreshold
+        ) {
+          brokePlayerCharge = true;
+          brokenPlayerMoveName = combat.playerCharge.moveName;
+          const brokenDef = activeSkill.skill?.moves.find(
+            (m) => m.id === combat.playerCharge!.moveId,
+          );
+          if (brokenDef && (brokenDef.cooldown ?? 0) > 0) {
+            combat.cooldowns[brokenDef.id] = brokenDef.cooldown!;
+          }
+          combat.playerCharge = null;
+        }
+      }
+
+      const moveDesc = formatMoveText(enemyMove.text, {
+        attacker: combat.enemyName,
+        defender: player.name,
+        weapon: combat.enemyWeaponName,
+        move: enemyMove.name,
         damage: dmg,
       });
-      const stepText = strike.dodged
-        ? `${moveDesc} 然而${combat.enemyName}身法一晃闪过此招！`
-        : `${moveDesc}${strike.crit ? '（会心一击！）' : ''}造成 ${dmg} 点伤害。`;
+      const enemyStepText = strike.dodged
+        ? `${moveDesc} 你侧身闪过这一击！`
+        : `${moveDesc}${strike.crit ? '（重击！）' : ''}对你造成 ${dmg} 点伤害${
+            combat.playerDefending ? '（格挡减半）' : ''
+          }。`;
 
       combat.lastExchange.push({
-        side: 'player',
-        actorName: player.name,
-        moveName: chosenMove.name,
-        weaponType: activeSkill.weaponType,
-        weaponName: activeSkill.weaponName,
-        anim: chosenMove.anim,
+        side: 'enemy',
+        actorName: combat.enemyName,
+        moveName: enemyMove.name,
+        weaponType: combat.enemyWeaponType,
+        weaponName: combat.enemyWeaponName,
+        anim: enemyMove.anim,
         hit: strike.hit,
         crit: strike.crit,
         dodged: strike.dodged,
         damage: dmg,
-        healed,
-        text: stepText,
+        healed: 0,
+        text: enemyStepText,
+        ...(brokePlayerCharge ? { interrupted: true } : {}),
       });
-      appendCombatLog(
-        combat,
-        nextTurn,
-        stepText,
-        strike.crit ? 'important' : 'normal',
-      );
+      appendCombatLog(combat, nextTurn, enemyStepText, 'normal');
 
-      if (combat.enemyHp <= 0 || sparBeat) {
-        combat.outcome = 'victory';
+      if (brokePlayerCharge) {
+        appendCombatLog(
+          combat,
+          nextTurn,
+          `守势被破！${combat.enemyName}的一击正中空门，打断了你蓄力中的「${brokenPlayerMoveName}」！`,
+          'error',
+        );
       }
-    } else {
-      const stepText = formatMoveText(chosenMove.text, {
-        attacker: player.name,
-        defender: combat.enemyName,
-        weapon: activeSkill.weaponName,
-        move: chosenMove.name,
-        damage: 0,
-      });
-      combat.lastExchange.push({
-        side: 'player',
-        actorName: player.name,
-        moveName: chosenMove.name,
-        weaponType: activeSkill.weaponType,
-        weaponName: activeSkill.weaponName,
-        anim: chosenMove.anim,
-        hit: false,
-        crit: false,
-        dodged: false,
-        damage: 0,
-        healed,
-        text: stepText,
-      });
-      appendCombatLog(combat, nextTurn, stepText, 'important');
-    }
-  }
 
-  // 2. 若未分胜负，敌方还招
-  if (combat.outcome === 'ongoing') {
-    const enemyMove = pickRandomMove(npcCombat.moves, 99, ctx);
-    const strike = resolveStrike(
-      combat.enemyAttack,
-      res.defense,
-      combat.enemyDodge,
-      res.dodge,
-      enemyMove,
-      combat.playerDefending,
-      0,
-      ctx,
-    );
-    const dmg = strike.hit ? strike.damage : 0;
-    const rawPlayerNext = playerHpAfter - dmg;
-    const sparLost = combat.mode === 'spar' && rawPlayerNext <= 1;
-    const nextHp =
-      combat.mode === 'spar'
-        ? Math.max(1, rawPlayerNext)
-        : Math.max(0, rawPlayerNext);
-
-    if (dmg > 0) {
-      ctx.emit({
-        type: 'statSet',
-        playerId: ctx.playerId,
-        stat: res.hpStat,
-        value: nextHp,
-      });
-    }
-
-    const moveDesc = formatMoveText(enemyMove.text, {
-      attacker: combat.enemyName,
-      defender: player.name,
-      weapon: combat.enemyWeaponName,
-      move: enemyMove.name,
-      damage: dmg,
-    });
-    const enemyStepText = strike.dodged
-      ? `${moveDesc} 你侧身闪过这一击！`
-      : `${moveDesc}${strike.crit ? '（重击！）' : ''}对你造成 ${dmg} 点伤害${
-          combat.playerDefending ? '（格挡减半）' : ''
-        }。`;
-
-    combat.lastExchange.push({
-      side: 'enemy',
-      actorName: combat.enemyName,
-      moveName: enemyMove.name,
-      weaponType: combat.enemyWeaponType,
-      weaponName: combat.enemyWeaponName,
-      anim: enemyMove.anim,
-      hit: strike.hit,
-      crit: strike.crit,
-      dodged: strike.dodged,
-      damage: dmg,
-      healed: 0,
-      text: enemyStepText,
-    });
-    appendCombatLog(combat, nextTurn, enemyStepText, 'normal');
-
-    if (nextHp <= 0 || sparLost) {
-      combat.outcome = 'defeat';
+      if (nextHp <= 0 || sparLost) {
+        combat.outcome = 'defeat';
+      }
     }
   }
 

@@ -23,6 +23,7 @@ export const authorItemSchema = z
     tags: z.array(z.string().min(1)).default([]),
     rarity: z.string().min(1).optional(),
     weaponType: z.string().min(1).optional(),
+    castMs: z.number().int().min(0).optional(),
   })
   .transform((item) => ({
     ...item,

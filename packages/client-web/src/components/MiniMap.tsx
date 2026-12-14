@@ -143,11 +143,11 @@ export function MiniMap({
           </span>
           <span className="legend-item">
             <i className="legend-dot legend-dot-visited" />
-            已探明
+            已探访
           </span>
           <span className="legend-item">
             <i className="legend-dot legend-dot-unknown" />
-            未探明
+            未踏足
           </span>
         </div>
       )}
@@ -187,7 +187,9 @@ function MapNodeBadge({
     top: `${topPct}%`,
   };
 
-  if (variant === 'full' && node.visited && onSelect) {
+  const isKnown = node.name !== '未知地点';
+
+  if (variant === 'full' && isKnown && onSelect) {
     return (
       <button
         type="button"
@@ -205,9 +207,9 @@ function MapNodeBadge({
     <span
       className={classes.join(' ')}
       style={style}
-      title={node.visited ? node.name : '未知地点'}
+      title={isKnown ? node.name : '未知地点'}
     >
-      {node.visited ? node.name : '？'}
+      {isKnown ? node.name : '？'}
     </span>
   );
 }

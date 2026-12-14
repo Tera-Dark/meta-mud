@@ -141,9 +141,9 @@ describe('M2 纯按钮化交互、右侧侧边栏、脚本预设与系统页签'
     await user.click(screen.getByRole('button', { name: '用 麻绳井绳' }));
     expect(screen.getByText(/青龙 → 白虎 → 朱雀/)).toBeInTheDocument();
 
-    // 东南回广场，点特殊入口「下」，点击「四象暗格」芯片依序解谜完成任务
+    // 东南回广场，点特殊入口「下·地窖」，点击「四象暗格」芯片依序解谜完成任务
     await user.click(screen.getByRole('button', { name: /^东南\s/ }));
-    await user.click(screen.getByRole('button', { name: '下' }));
+    await user.click(screen.getByRole('button', { name: /^下/ }));
     await user.click(screen.getByRole('button', { name: /四象暗格/ }));
     await user.click(screen.getByRole('button', { name: '青龙' }));
     await user.click(screen.getByRole('button', { name: '白虎' }));

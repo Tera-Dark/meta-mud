@@ -25,30 +25,139 @@ stats:
     name: 臂力
     kind: base
     default: 5
+    group: primary
+    groupLabel: 基础禀赋
+    order: 1
+    description: 决定外功劲道与兵器挥击杀伤的基础膂力，也是举重若轻的根本。
   - id: 根骨
     name: 根骨
     kind: base
     default: 4
+    group: primary
+    groupLabel: 基础禀赋
+    order: 2
+    description: 决定气血上限、内息浑厚度与经脉抗击打能力的先天体魄。
   - id: 身法
     name: 身法
     kind: base
     default: 3
-  - id: 攻击
-    name: 攻击
-    kind: derived
-    formula: 臂力 * 2 + 身法
+    group: primary
+    groupLabel: 基础禀赋
+    order: 3
+    description: 决定闪避身形、攻速先机与轻功腾挪敏捷度的核心素养。
+  - id: 悟性
+    name: 悟性
+    kind: base
+    default: 5
+    group: primary
+    groupLabel: 基础禀赋
+    order: 4
+    description: 影响参研典籍秘诀效率与精力浑厚程度的心智灵光。
+  - id: 福缘
+    name: 福缘
+    kind: base
+    default: 4
+    group: primary
+    groupLabel: 基础禀赋
+    order: 5
+    description: 江湖行事的气运所在，微幅提升临敌会心一击与逢凶化吉的契机。
   - id: 气血
     name: 气血
     kind: resource
     max: 根骨 * 10 + 50
+    group: vital
+    groupLabel: 气血精元
+    order: 6
+    description: 肉身生机与承受伤害的根本，切磋耗尽认输，实战耗尽则会重伤送回起始点。
   - id: 内力
     name: 内力
     kind: resource
     max: 根骨 * 15 + 40
+    group: vital
+    groupLabel: 气血精元
+    order: 7
+    description: 施展高阶武学绝招与运功疗伤所需的丹田真气，可在战斗中通过调息恢复。
+  - id: 精力
+    name: 精力
+    kind: resource
+    max: 悟性 * 10 + 60
+    group: vital
+    groupLabel: 气血精元
+    order: 8
+    description: 长途游历与昼夜参悟时维持神思清明的精神体力。
+  - id: 攻击
+    name: 攻击
+    kind: derived
+    formula: 臂力 * 2 + 身法
+    group: combat
+    groupLabel: 战斗攻防
+    order: 9
+    min: 1
+    description: 综合臂力、身法、兵刃锋锐与武学造诣的临敌破敌之力。
+  - id: 防御
+    name: 防御
+    kind: derived
+    formula: 根骨 * 1.5 + 臂力 * 0.5
+    group: combat
+    groupLabel: 战斗攻防
+    order: 10
+    min: 0
+    description: 卸力护体减免外伤的根基，配合格挡守御可大幅压低来袭伤害。
+  - id: 闪避
+    name: 闪避
+    kind: derived
+    formula: 身法 * 2 + 福缘
+    group: combat
+    groupLabel: 战斗攻防
+    order: 11
+    min: 0
+    description: 依仗身法步法侧身避开敌方实招的闪躲能力。
+  - id: 暴击
+    name: 暴击
+    kind: derived
+    formula: 身法 * 1 + 福缘 * 1.5
+    group: combat
+    groupLabel: 战斗攻防
+    format: percent
+    order: 12
+    min: 0
+    maxValue: 95
+    description: 出手正中对手破绽打出 1.45 倍会心一击的概率。
+  - id: 实战
+    name: 实战
+    kind: base
+    default: 0
+    group: progression
+    groupLabel: 成长历练
+    order: 13
+    min: 0
+    description: 历经江湖风波与比武切磋沉淀下来的临敌经验。
+  - id: 潜能
+    name: 潜能
+    kind: base
+    default: 50
+    group: progression
+    groupLabel: 成长历练
+    order: 14
+    min: 0
+    description: 尚未转化为各路武学修为的内在悟性积蓄。
+  - id: 声望
+    name: 声望
+    kind: base
+    default: 0
+    group: progression
+    groupLabel: 成长历练
+    order: 15
+    description: 在各方乡邻与江湖豪杰之间口耳相传的侠名。
   - id: 银两
     name: 银两
     kind: base
     default: 0
+    group: economy
+    groupLabel: 随身财货
+    order: 16
+    min: 0
+    description: 江湖通行的纹银盘缠，可用于购置兵刃、药丸、美酒与秘籍。
 equipmentSlots:
   - id: weapon
     name: 兵器
@@ -58,8 +167,9 @@ combat:
   hpStat: 气血
   energyStat: 内力
   attackStat: 攻击
-  dodgeStat: 身法
-  defenseStat: 根骨
+  dodgeStat: 闪避
+  defenseStat: 防御
+  critStat: 暴击
   weaponSlot: weapon
   defaultWeaponType: unarmed
 skillSlots:

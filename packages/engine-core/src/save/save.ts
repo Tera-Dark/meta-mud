@@ -7,6 +7,7 @@ import type {
 import { fillMissingPlayerStats, seedMissingPropStates } from '../state/newGame';
 import type {
   ActiveDialogueState,
+  CombatChargeState,
   CombatState,
   GameState,
   LogEntry,
@@ -599,7 +600,14 @@ function cleanCombat(
   if (!Object.hasOwn(bundle.npcs, npcId)) {
     return null;
   }
-  return structuredClone(rawCombat) as unknown as CombatState;
+  const cloned = structuredClone(rawCombat) as unknown as CombatState;
+  cloned.playerCharge = isRecord(rawCombat.playerCharge)
+    ? (structuredClone(rawCombat.playerCharge) as unknown as CombatChargeState)
+    : null;
+  cloned.enemyCharge = isRecord(rawCombat.enemyCharge)
+    ? (structuredClone(rawCombat.enemyCharge) as unknown as CombatChargeState)
+    : null;
+  return cloned;
 }
 
 function cleanPlayer(

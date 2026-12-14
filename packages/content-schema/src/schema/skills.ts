@@ -12,6 +12,7 @@ export const moveAnimSchema = z.enum([
   'dodge',
   'guard',
   'heal',
+  'charge',
 ]);
 
 export const skillMoveSchema = z.object({
@@ -23,6 +24,9 @@ export const skillMoveSchema = z.object({
   hitBonus: z.number().finite().optional(),
   cost: z.number().finite().min(0).optional(),
   cooldown: z.number().int().min(0).optional(),
+  chargeTurns: z.number().int().min(1).optional(),
+  interruptThreshold: z.number().finite().min(1).optional(),
+  castMs: z.number().int().min(0).optional(),
   anim: moveAnimSchema.default('palm'),
   text: z.string(),
   healRatio: z.number().finite().min(0).max(1).optional(),

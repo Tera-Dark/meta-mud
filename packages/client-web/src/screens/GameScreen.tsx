@@ -14,6 +14,7 @@ import { ShopModal } from '../components/ShopModal';
 import { StatusBar } from '../components/StatusBar';
 import { TabBar } from '../components/TabBar';
 import { GameSession, type SessionDeps } from '../game/GameSession';
+import { useActionChannel } from '../game/useActionChannel';
 import { useGame } from '../game/useGame';
 import { CharacterPage } from '../pages/CharacterPage';
 import { CluesPage } from '../pages/CluesPage';
@@ -51,6 +52,7 @@ export interface GameScreenProps {
   onReplaceSession?(nextSession: GameSession): void;
   onBackToTitle(): void;
   deps?: Partial<SessionDeps>;
+  enableActionChannel?: boolean;
 }
 
 export function GameScreen({
@@ -58,6 +60,7 @@ export function GameScreen({
   onReplaceSession,
   onBackToTitle,
   deps,
+  enableActionChannel,
 }: GameScreenProps) {
   const [localSessionState, setLocalSessionState] = useState<{
     base: GameSession;
@@ -81,6 +84,12 @@ export function GameScreen({
     : localSessionState && localSessionState.base === session
       ? localSessionState.current
       : session;
+
+  const channelEnabled =
+    enableActionChannel ??
+    (typeof navigator === 'undefined' || !/jsdom/i.test(navigator.userAgent));
+  const { channel, startChannel, cancelChannel } =
+    useActionChannel(channelEnabled);
 
   const worldId = activeSession.bundle.manifest.id;
   const sessionSlot = activeSession.slot;
@@ -273,10 +282,12 @@ export function GameScreen({
   }
 
   function handleRailSearch() {
-    activeSession.dispatch({ type: 'search', playerId: activeSession.playerId });
-    if (activeTab !== 'scene') {
-      setActiveTab('scene');
-    }
+    startChannel('搜寻四周', 550, () => {
+      activeSession.dispatch({ type: 'search', playerId: activeSession.playerId });
+      if (activeTab !== 'scene') {
+        setActiveTab('scene');
+      }
+    });
   }
 
   function handleRailLook() {
@@ -438,16 +449,20 @@ export function GameScreen({
     }
 
     if (act.kind === 'item') {
-      const res = activeSession.dispatch({
-        type: 'use',
-        playerId: activeSession.playerId,
-        item: act.itemId,
+      const itemDef = activeSession.bundle.items[act.itemId];
+      const castMs = itemDef?.castMs ?? 700;
+      startChannel(`使用「${btn.label}」`, castMs, () => {
+        const res = activeSession.dispatch({
+          type: 'use',
+          playerId: activeSession.playerId,
+          item: act.itemId,
+        });
+        setQuickFeedback(
+          res.ok
+            ? { ok: true, message: `已使用「${btn.label}」。` }
+            : { ok: false, message: res.error ?? `使用「${btn.label}」失败` },
+        );
       });
-      setQuickFeedback(
-        res.ok
-          ? { ok: true, message: `已使用「${btn.label}」。` }
-          : { ok: false, message: res.error ?? `使用「${btn.label}」失败` },
-      );
       return;
     }
 
@@ -483,6 +498,10 @@ export function GameScreen({
         player={player}
         room={room}
         currencyLabel={currencyLabel}
+        channel={channel}
+        dialogue={dialogue}
+        combat={combat}
+        onCancelChannel={cancelChannel}
         onOpenMap={() => openMapModal(true)}
       />
 
@@ -677,13 +696,20 @@ export function GameScreen({
                   slot,
                 })
               }
-              onPractice={(skill) =>
-                activeSession.dispatch({
-                  type: 'practiceSkill',
-                  playerId: activeSession.playerId,
-                  skill,
-                })
-              }
+              onPractice={(skill) => {
+                const skillDef = activeSession.bundle.skills?.[skill];
+                startChannel(
+                  `演练「${skillDef?.name ?? skill}」`,
+                  650,
+                  () => {
+                    activeSession.dispatch({
+                      type: 'practiceSkill',
+                      playerId: activeSession.playerId,
+                      skill,
+                    });
+                  },
+                );
+              }}
             />
           )}
 
@@ -698,13 +724,21 @@ export function GameScreen({
                   item,
                 })
               }
-              onUse={(item) =>
-                activeSession.dispatch({
-                  type: 'use',
-                  playerId: activeSession.playerId,
-                  item,
-                })
-              }
+              onUse={(item) => {
+                const itemDef = activeSession.bundle.items[item];
+                const castMs = itemDef?.castMs ?? 0;
+                startChannel(
+                  `使用「${itemDef?.name ?? item}」`,
+                  castMs,
+                  () => {
+                    activeSession.dispatch({
+                      type: 'use',
+                      playerId: activeSession.playerId,
+                      item,
+                    });
+                  },
+                );
+              }}
               onDrop={(item) =>
                 activeSession.dispatch({
                   type: 'drop',

@@ -1,6 +1,7 @@
 import type { Id, MoveAnimKind, WeaponType, WorldBundle } from '../content/types';
 import { requirePlayer } from '../engine/events';
 import type {
+  CombatChargeState,
   CombatExchangeStep,
   CombatLogEntry,
   CombatState,
@@ -19,6 +20,8 @@ export interface CombatActiveMoveView {
   minLevel: number;
   affordable: boolean;
   anim: MoveAnimKind;
+  chargeTurns?: number;
+  interruptThreshold?: number;
 }
 
 export interface CombatConsumableView {
@@ -47,6 +50,8 @@ export interface CombatView {
   turn: number;
   outcome: CombatState['outcome'];
   playerDefending: boolean;
+  playerCharge: CombatChargeState | null;
+  enemyCharge: CombatChargeState | null;
   player: CombatFighterView;
   enemy: CombatFighterView;
   activeMoves: CombatActiveMoveView[];
@@ -101,6 +106,10 @@ export function getCombatView(
         minLevel: move.minLevel,
         affordable: !cfg.energyStat || pEnergy >= cost,
         anim: move.anim,
+        ...(move.chargeTurns !== undefined ? { chargeTurns: move.chargeTurns } : {}),
+        ...(move.interruptThreshold !== undefined
+          ? { interruptThreshold: move.interruptThreshold }
+          : {}),
       });
     }
   }
@@ -119,6 +128,8 @@ export function getCombatView(
     turn: combat.turn,
     outcome: combat.outcome,
     playerDefending: combat.playerDefending,
+    playerCharge: combat.playerCharge,
+    enemyCharge: combat.enemyCharge,
     player: {
       name: player.name,
       hp: pHp,

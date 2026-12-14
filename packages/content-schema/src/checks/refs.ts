@@ -194,6 +194,9 @@ export function checkCrossRefs(input: CrossRefInput): {
       if (data.combat.defenseStat !== undefined) {
         checkRef(file, 'combat.defenseStat', 'stat', data.combat.defenseStat);
       }
+      if (data.combat.critStat !== undefined) {
+        checkRef(file, 'combat.critStat', 'stat', data.combat.critStat);
+      }
       if (data.combat.weaponSlot !== undefined) {
         checkRef(file, 'combat.weaponSlot', 'slot', data.combat.weaponSlot);
       }

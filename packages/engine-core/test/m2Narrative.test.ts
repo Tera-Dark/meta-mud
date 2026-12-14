@@ -500,21 +500,33 @@ describe('M2 叙事、探索、解谜、任务与命令行', () => {
   });
 
   test('findPathToRoom 仅在已探明且未受阻的道路上做 BFS 最短路径寻路', () => {
-    const bundle = createM2World();
-    const state = createNewGame(bundle, { playerId: 'p1', playerName: '张无忌', seed: 1 });
-    const engine = new Engine(bundle, state);
+    const fogBundle = createM2World();
+    fogBundle.manifest.mapReveal = 'fog';
+    const fogState = createNewGame(fogBundle, { playerId: 'p1', playerName: '张无忌', seed: 1 });
+    const fogEngine = new Engine(fogBundle, fogState);
 
-    // 未探明客栈时不可寻路
-    expect(findPathToRoom(engine, 'p1', 'room.inn').ok).toBe(false);
+    // 迷雾模式下未探明客栈时不可寻路
+    expect(findPathToRoom(fogEngine, 'p1', 'room.inn').ok).toBe(false);
 
     // 探明客栈并回广场后可寻路前往客栈，但受阻城门仍不可达
-    engine.dispatch({ type: 'move', playerId: 'p1', dir: '北' });
-    engine.dispatch({ type: 'move', playerId: 'p1', dir: '南' });
-    expect(findPathToRoom(engine, 'p1', 'room.inn')).toEqual({
+    fogEngine.dispatch({ type: 'move', playerId: 'p1', dir: '北' });
+    fogEngine.dispatch({ type: 'move', playerId: 'p1', dir: '南' });
+    expect(findPathToRoom(fogEngine, 'p1', 'room.inn')).toEqual({
       ok: true,
       dirs: ['北'],
       roomIds: ['room.square', 'room.inn'],
     });
-    expect(findPathToRoom(engine, 'p1', 'room.gate').ok).toBe(false);
+    expect(findPathToRoom(fogEngine, 'p1', 'room.gate').ok).toBe(false);
+
+    // 默认 mapReveal ('all') 允许沿未锁定可见出口直达未踏足房间，仍拦阻锁定路口
+    const openBundle = createM2World();
+    const openState = createNewGame(openBundle, { playerId: 'p1', playerName: '张无忌', seed: 1 });
+    const openEngine = new Engine(openBundle, openState);
+    expect(findPathToRoom(openEngine, 'p1', 'room.inn')).toEqual({
+      ok: true,
+      dirs: ['北'],
+      roomIds: ['room.square', 'room.inn'],
+    });
+    expect(findPathToRoom(openEngine, 'p1', 'room.gate').ok).toBe(false);
   });
 });

@@ -31,18 +31,16 @@ export function MapPage({
       ? currentMap
       : getAreaMapView(session.engine, session.playerId, activeAreaId);
 
-  const visitedNodes = displayedMap.nodes.filter((n) => n.visited);
+  const knownNodes = displayedMap.nodes.filter((n) => n.name !== '未知地点');
   const selectedNode =
     (selectedRoomId
-      ? visitedNodes.find((n) => n.id === selectedRoomId)
+      ? knownNodes.find((n) => n.id === selectedRoomId)
       : undefined) ??
-    visitedNodes.find((n) => n.current) ??
-    visitedNodes[0];
+    knownNodes.find((n) => n.current) ??
+    knownNodes[0];
 
   const roomNameLookup = new Map(
-    displayedMap.nodes
-      .filter((n) => n.visited)
-      .map((n) => [n.id, n.name] as const),
+    knownNodes.map((n) => [n.id, n.name] as const),
   );
 
   function handleSelectArea(areaId: string) {

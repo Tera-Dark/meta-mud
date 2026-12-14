@@ -74,7 +74,7 @@ describe('八方向罗盘与区域缩略地图', () => {
     expect(m1.totalCount).toBe(4);
     expect(m1.explorationPercent).toBe(25);
 
-    // 仅广场已访问；北(客栈)与东(城门)作为相邻未访节点显示为“未知地点”且无描述；地窖隐藏不可见
+    // 默认 mapReveal: 'all' 下，未踏足的客栈/城门已解锁真实地名与 exits（但 visited: false）；地窖隐藏不可见
     const byId1 = new Map(m1.nodes.map((n) => [n.id, n]));
     expect(byId1.get('room.square')).toMatchObject({
       name: '广场',
@@ -82,22 +82,27 @@ describe('八方向罗盘与区域缩略地图', () => {
       current: true,
       description: '小镇中央的青石广场。',
     });
-    expect(byId1.get('room.inn')).toEqual({
+    expect(byId1.get('room.inn')).toMatchObject({
       id: 'room.inn',
-      name: '未知地点',
+      name: '客栈',
       x: 0,
       y: -1,
       visited: false,
       current: false,
-      exits: [],
     });
     expect(byId1.get('room.gate')).toMatchObject({
       id: 'room.gate',
-      name: '未知地点',
+      name: '城门',
       visited: false,
       current: false,
     });
     expect(byId1.has('room.cellar')).toBe(false);
+
+    // 显式开启 mapReveal: 'fog' 时恢复未访节点遮罩为“未知地点”
+    bundle.manifest.mapReveal = 'fog';
+    const mFog = getAreaMapView(engine, 'p1');
+    expect(mFog.nodes.find((n) => n.id === 'room.inn')?.name).toBe('未知地点');
+    delete bundle.manifest.mapReveal;
 
     // 去客栈并发现地窖后重新获取地图视图
     engine.dispatch({ type: 'move', playerId: 'p1', dir: '北' });
@@ -117,9 +122,9 @@ describe('八方向罗盘与区域缩略地图', () => {
       visited: true,
       current: false,
     });
-    // 从已访问的广场出现隐藏出口，地窖作为相邻未知节点浮现
+    // 从已访问的广场出现隐藏出口，地窖作为未踏足但已解锁真实名节点浮现
     expect(byId2.get('room.cellar')).toMatchObject({
-      name: '未知地点',
+      name: '地窖',
       visited: false,
     });
     // 广场到城门需要钥匙但尚未持有，出口显示 locked: true
@@ -172,17 +177,17 @@ describe('八方向罗盘与区域缩略地图', () => {
     const m = getAreaMapView({ bundle, state }, 'p1');
     const byId = new Map(m.nodes.map((n) => [n.id, n]));
 
-    // 从广场出发，两步外的后院也出现在全图总览中（但名称遮罩为未知地点）
+    // 从广场出发，两步外的后院也直接显示真实名称（visited: false）
     expect(byId.get('room.garden')).toMatchObject({
-      name: '未知地点',
+      name: '后院',
       visited: false,
     });
     // 隐藏地窖及其深处密室在未解锁前绝不出现在全图
     expect(byId.has('room.cellar')).toBe(false);
     expect(byId.has('room.vault')).toBe(false);
-    // 客栈到后院的边在全图上可见（未探明，discovered: false）
+    // 客栈到后院的边在全图上可见（默认全部解锁）
     expect(
-      m.edges.some((e) => e.from === 'room.inn' && e.to === 'room.garden' && !e.discovered),
+      m.edges.some((e) => e.from === 'room.inn' && e.to === 'room.garden' && e.discovered),
     ).toBe(true);
   });
 });

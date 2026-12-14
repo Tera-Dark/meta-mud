@@ -3851,3 +3851,278 @@ button.minimap-node-current {
   font-size: 12px;
   color: var(--ink);
 }
+
+/* M5：顶部全局活动状态栏 + 动作读条 + 通用人物属性分组拆解 + 蓄力破招 + FLIP 挤位拖动幽灵 */
+.activity-banner {
+  padding: 4px 10px;
+  margin-bottom: 4px;
+  border-radius: 3px;
+  border: 1px solid rgba(182, 169, 146, 0.55);
+  background-color: rgba(255, 250, 240, 0.72);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.activity-banner-channel {
+  border-color: var(--gold);
+  background-color: color-mix(in srgb, var(--gold) 14%, var(--paper));
+}
+
+.activity-banner-combat {
+  border-color: var(--accent);
+  background-color: color-mix(in srgb, var(--accent) 8%, var(--paper));
+}
+
+.activity-banner-charge {
+  border-color: var(--accent);
+  background-color: color-mix(in srgb, var(--accent) 14%, var(--paper));
+}
+
+.activity-banner-dialogue {
+  border-color: #2f6f4e;
+  background-color: color-mix(in srgb, #2f6f4e 8%, var(--paper));
+}
+
+.activity-banner-main {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--ink);
+}
+
+.activity-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  flex-shrink: 0;
+  background-color: #2f6f4e;
+}
+
+.activity-banner-channel .activity-dot {
+  background-color: var(--gold);
+}
+
+.activity-banner-combat .activity-dot,
+.activity-banner-charge .activity-dot {
+  background-color: var(--accent);
+}
+
+.activity-text {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.activity-channel-box {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin-left: auto;
+}
+
+.activity-channel-track {
+  width: 86px;
+  height: 7px;
+  border-radius: 999px;
+  background-color: rgba(43, 38, 34, 0.14);
+  overflow: hidden;
+}
+
+.activity-channel-fill {
+  height: 100%;
+  background-color: var(--accent);
+  transition: width 40ms linear;
+}
+
+.activity-channel-time {
+  font-size: 11px;
+  color: var(--ink-light);
+  font-variant-numeric: tabular-nums;
+}
+
+/* 通用人物属性分组与来源拆解 */
+.stat-groups-stack {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.stat-group-block {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.stat-group-title {
+  margin: 0;
+  font-size: 12px;
+  color: var(--ink-light);
+  border-left: 2px solid var(--gold);
+  padding-left: 6px;
+}
+
+.stat-row-wrap {
+  display: flex;
+  flex-direction: column;
+}
+
+.stat-row-btn {
+  width: 100%;
+  text-align: left;
+  background: rgba(255, 250, 240, 0.45);
+  border: 1px solid var(--line);
+  border-radius: 2px;
+  padding: 6px 10px;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  font: inherit;
+  transition: border-color 140ms ease, background-color 140ms ease;
+}
+
+.stat-row-btn:hover,
+.stat-row-open {
+  border-color: var(--gold);
+  background-color: rgba(230, 217, 188, 0.35);
+}
+
+.stat-row-btn .stat-name {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.stat-bonus-chip {
+  font-size: 11px;
+  padding: 0 5px;
+  border-radius: 2px;
+  border: 1px solid #2f6f4e;
+  color: #2f6f4e;
+  background-color: color-mix(in srgb, #2f6f4e 8%, var(--paper));
+}
+
+.stat-breakdown-card {
+  padding: 8px 10px;
+  margin-top: 2px;
+  border: 1px dashed var(--line);
+  border-left: 2px solid var(--accent);
+  border-radius: 2px;
+  background-color: rgba(246, 240, 226, 0.65);
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  font-size: 12px;
+}
+
+.stat-breakdown-desc {
+  margin: 0;
+  color: var(--ink);
+  line-height: 1.45;
+}
+
+.stat-breakdown-math {
+  color: #7d5d22;
+  font-weight: 700;
+}
+
+.stat-source-list {
+  margin: 2px 0 0;
+  padding: 0;
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.stat-source-item {
+  display: flex;
+  justify-content: space-between;
+  color: var(--ink-light);
+}
+
+.stat-no-sources {
+  color: var(--ink-light);
+}
+
+/* 罗盘未踏足房间柔和标识（已显示真实地名） */
+.compass-room-unvisited {
+  color: var(--ink-light);
+  font-weight: 400;
+}
+
+/* 比斗蓄力进度与破招阈值 */
+.combat-charge-pill {
+  margin-top: 2px;
+  padding: 4px 6px;
+  border-radius: 2px;
+  border: 1px solid var(--accent);
+  background-color: color-mix(in srgb, var(--accent) 8%, var(--paper));
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.combat-charge-head {
+  display: flex;
+  justify-content: space-between;
+  gap: 6px;
+  font-size: 10px;
+  font-weight: 700;
+  color: var(--accent);
+}
+
+.combat-charge-track {
+  height: 5px;
+  border-radius: 999px;
+  background-color: rgba(31, 26, 22, 0.14);
+  overflow: hidden;
+}
+
+.combat-charge-fill {
+  height: 100%;
+  background-color: var(--gold);
+  transition: width 200ms ease;
+}
+
+/* FLIP 实时挤位拖动预留槽 & 随指针浮空幽灵瓷砖 */
+.dock-tile-placeholder {
+  border: 1.5px dashed var(--accent);
+  background-color: color-mix(in srgb, var(--accent) 8%, var(--paper));
+  box-shadow: inset 0 0 0 1px rgba(168, 50, 45, 0.12);
+  animation: none;
+}
+
+.dock-tile-placeholder-inner {
+  min-height: 54px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 11px;
+  color: var(--accent);
+  opacity: 0.85;
+}
+
+.dock-drag-ghost {
+  position: fixed;
+  z-index: 60;
+  pointer-events: none;
+  border: 1px solid var(--accent);
+  border-radius: 4px;
+  background-color: rgba(255, 250, 240, 0.96);
+  box-shadow: 0 10px 24px rgba(24, 19, 15, 0.34);
+  transform: scale(1.07);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 3px;
+  padding: 6px 4px;
+}

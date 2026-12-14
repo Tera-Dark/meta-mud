@@ -1,9 +1,11 @@
 import {
   ExprEvalError,
   LOG_LIMIT,
+  collectModifierSources,
   collectModifiers,
   createNewGame,
   getStat,
+  getStatBreakdown,
   getStatMax,
 } from '../src';
 import { miniWorld } from './fixtures/miniWorld';
@@ -177,4 +179,52 @@ test('未知属性、非资源取上限、未知变量与循环公式抛出清�
   q2.stats['身法'] = -5;
   q2.equipment.body = 'item.curse';
   expect(Object.is(getStat(negZeroBundle, q2, '身法'), 0)).toBe(true);
+});
+
+test('通用属性支持 min/maxValue 上下限钳制与 getStatBreakdown 来源拆解', () => {
+  const b = miniWorld();
+  b.manifest.stats.push({
+    id: '暴击',
+    name: '暴击',
+    kind: 'derived',
+    formula: '身法 * 30',
+    format: 'percent',
+    min: 5,
+    maxValue: 95,
+  });
+  b.items['item.ring'] = {
+    id: 'item.ring',
+    name: '锐目戒',
+    description: '提升敏锐度。',
+    stackable: false,
+    maxStack: 1,
+    slot: 'body',
+    modifiers: [{ stat: '暴击', add: 20 }],
+    consumable: false,
+    value: 0,
+    tags: [],
+  };
+
+  const s = createNewGame(b, { playerId: 'p1', playerName: '张三', seed: 1 });
+  const p = structuredClone(s.players.p1!);
+  p.stats['身法'] = 4; // 4 * 30 = 120 -> 钳制到 maxValue 95
+  expect(getStat(b, p, '暴击')).toBe(95);
+
+  p.stats['身法'] = 0; // 0 * 30 = 0 -> 钳制到 min 5
+  expect(getStat(b, p, '暴击')).toBe(5);
+
+  p.stats['身法'] = 1; // 基础 30
+  p.equipment.weapon = 'item.sword';
+  p.equipment.body = 'item.ring';
+  const sources = collectModifierSources(b, p);
+  expect(sources.some((src) => src.sourceName === '锐目戒' && src.stat === '暴击')).toBe(
+    true,
+  );
+
+  const critBreak = getStatBreakdown(b, p, '暴击');
+  expect(critBreak.baseValue).toBe(30);
+  expect(critBreak.finalValue).toBe(50);
+  expect(critBreak.bonusValue).toBe(20);
+  expect(critBreak.sources).toHaveLength(1);
+  expect(critBreak.sources[0]?.sourceKind).toBe('equipment');
 });

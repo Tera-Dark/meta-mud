@@ -21,10 +21,10 @@ function setup(opts?: { plugins?: EnginePlugin[]; debug?: boolean; seed?: number
   return { bundle, state, engine };
 }
 
-test('getRoomView：只含可见出口、toName 仅对去过的房间给出、包含物品与 NPC', () => {
+test('getRoomView：默认解锁可见出口真实地名与 visited 标识；显式 fog 时隐藏未访出口', () => {
   const { bundle, state, engine } = setup({ debug: true });
 
-  // 初始广场：北(未去过，toName undefined)、东(可见)、下(不可见)
+  // 默认 mapReveal: 'all'：广场北(未踏足，但已显示真实名称「客栈」与 visited: false)、东(锁住「城门」)、下(不可见)
   const v1 = getRoomView({ bundle, state }, 'p1');
   expect(v1.id).toBe('room.square');
   expect(v1.name).toBe('广场');
@@ -32,19 +32,23 @@ test('getRoomView：只含可见出口、toName 仅对去过的房间给出、�
   expect(v1.areaName).toBe('小镇');
   expect(v1.description).toBe('小镇中央的青石广场。');
   expect(v1.exits).toEqual([
-    { dir: '北', to: 'room.inn' },
-    { dir: '东', to: 'room.gate', locked: true },
+    { dir: '北', to: 'room.inn', toName: '客栈', visited: false, hasItems: true },
+    { dir: '东', to: 'room.gate', toName: '城门', visited: false, locked: true },
   ]);
-  expect(v1.exits[0]!.toName).toBeUndefined();
   expect(v1.items).toEqual([]);
   expect(v1.npcs).toEqual([]);
 
-  // 设置 cellar_found 后可见“下”
+  // 设置 cellar_found 后可见“下”，显式启用 fog 后未访出口不返回 toName
   engine.dispatch({
     type: 'debug.setFlag',
     playerId: 'p1',
     flag: 'cellar_found',
   });
+  bundle.manifest.mapReveal = 'fog';
+  const vFog = getRoomView({ bundle, state }, 'p1');
+  expect(vFog.exits[0]!.toName).toBeUndefined();
+  delete bundle.manifest.mapReveal;
+
   // 去客栈后再回来
   engine.dispatch({ type: 'move', playerId: 'p1', dir: '北' });
   const innView = getRoomView(engine, 'p1');
@@ -81,15 +85,15 @@ test('getRoomView：只含可见出口、toName 仅对去过的房间给出、�
     },
   ]);
   expect(innView.exits).toEqual([
-    { dir: '南', to: 'room.square', toName: '广场' },
+    { dir: '南', to: 'room.square', toName: '广场', visited: true },
   ]);
 
   engine.dispatch({ type: 'move', playerId: 'p1', dir: '南' });
   const v2 = getRoomView(engine, 'p1');
   expect(v2.exits).toEqual([
-    { dir: '北', to: 'room.inn', toName: '客栈', hasItems: true },
-    { dir: '东', to: 'room.gate', locked: true },
-    { dir: '下', to: 'room.cellar' },
+    { dir: '北', to: 'room.inn', toName: '客栈', visited: true, hasItems: true },
+    { dir: '东', to: 'room.gate', toName: '城门', visited: false, locked: true },
+    { dir: '下', to: 'room.cellar', toName: '地窖', visited: false },
   ]);
   expect(v2.exits[0]!.toName).toBe('客栈');
 });
@@ -158,12 +162,22 @@ test('getPlayerView：money、time、非 hidden 属性及 max、背包标记与�
     kind: 'resource',
     value: 90,
     max: 90,
+    group: 'vital',
+    format: 'integer',
+    baseValue: 90,
+    bonusValue: 0,
+    sources: [],
   });
   expect(pv1.stats.find((s) => s.id === '攻击')).toEqual({
     id: '攻击',
     name: '攻击',
     kind: 'derived',
     value: 13,
+    group: 'combat',
+    format: 'integer',
+    baseValue: 13,
+    bonusValue: 0,
+    sources: [],
   });
   expect(pv1.inventory).toEqual([
     {

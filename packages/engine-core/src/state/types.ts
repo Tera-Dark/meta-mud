@@ -43,6 +43,18 @@ export interface CombatExchangeStep {
   damage: number;
   healed: number;
   text: string;
+  charging?: boolean;
+  interrupted?: boolean;
+}
+
+export interface CombatChargeState {
+  moveId: Id;
+  moveName: string;
+  anim: MoveAnimKind;
+  turnsLeft: number;
+  totalTurns: number;
+  interruptThreshold: number;
+  damageTaken: number;
 }
 
 export interface CombatLogEntry {
@@ -69,6 +81,8 @@ export interface CombatState {
   turn: number;
   cooldowns: Record<Id, number>;
   playerDefending: boolean;
+  playerCharge: CombatChargeState | null;
+  enemyCharge: CombatChargeState | null;
   outcome: 'ongoing' | 'victory' | 'defeat' | 'fled';
   lastExchange: CombatExchangeStep[];
   log: CombatLogEntry[];
