@@ -1,4 +1,4 @@
-import type { ItemStack, WorldBundle } from '../content/types';
+import type { FlagValue, ItemStack, WorldBundle } from '../content/types';
 import { getStatMax } from '../systems/stats';
 import type { GameState, PlayerState, WorldState } from './types';
 
@@ -50,6 +50,34 @@ export function fillMissingPlayerStats(
 }
 
 /**
+ * 为世界状态补齐物件初始状态字典（不覆盖已有键）。
+ */
+export function seedMissingPropStates(
+  bundle: WorldBundle,
+  propStates: Record<string, Record<string, FlagValue>>,
+): void {
+  for (const room of Object.values(bundle.rooms)) {
+    if (!room.props) {
+      continue;
+    }
+    for (const prop of room.props) {
+      if (!prop.initialState) {
+        continue;
+      }
+      if (!Object.hasOwn(propStates, prop.id) || !propStates[prop.id]) {
+        propStates[prop.id] = {};
+      }
+      const target = propStates[prop.id]!;
+      for (const [key, val] of Object.entries(prop.initialState)) {
+        if (!Object.hasOwn(target, key)) {
+          target[key] = val;
+        }
+      }
+    }
+  }
+}
+
+/**
  * 基于世界包与玩家初始选项创建可 JSON 序列化的全新游戏状态。
  */
 export function createNewGame(
@@ -77,6 +105,11 @@ export function createNewGame(
       [startRoom]: true,
     },
     log: [],
+    clues: {},
+    quests: {},
+    triggeredEvents: {},
+    activeDialogue: null,
+    puzzleProgress: {},
   };
 
   fillMissingPlayerStats(bundle, player, manifest.start.stats);
@@ -86,10 +119,14 @@ export function createNewGame(
     roomItems[roomId] = cloneItemStacks(room.items);
   }
 
+  const propStates: WorldState['propStates'] = {};
+  seedMissingPropStates(bundle, propStates);
+
   const world: WorldState = {
     tick: manifest.time.startHour * manifest.time.ticksPerHour,
     flags: {},
     roomItems,
+    propStates,
   };
 
   return {

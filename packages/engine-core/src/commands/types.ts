@@ -9,6 +9,20 @@ export type Command =
   | { type: 'equip'; playerId: Id; item: Id }
   | { type: 'unequip'; playerId: Id; slot: Id }
   | { type: 'use'; playerId: Id; item: Id }
+  | { type: 'search'; playerId: Id }
+  | { type: 'interact'; playerId: Id; prop: Id; action: Id }
+  | {
+      type: 'useOn';
+      playerId: Id;
+      item: Id;
+      target: Id;
+      targetKind?: 'prop' | 'npc';
+    }
+  | { type: 'puzzleStep'; playerId: Id; prop: Id; step: string }
+  | { type: 'puzzleAnswer'; playerId: Id; prop: Id; answer: string }
+  | { type: 'talk'; playerId: Id; npc: Id }
+  | { type: 'choose'; playerId: Id; choice: Id }
+  | { type: 'closeDialogue'; playerId: Id }
   | { type: 'tick'; ticks: number }
   | { type: 'debug.goto'; playerId: Id; room: Id }
   | { type: 'debug.give'; playerId: Id; item: Id; count?: number }

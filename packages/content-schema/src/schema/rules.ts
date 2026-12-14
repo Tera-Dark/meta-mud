@@ -11,7 +11,17 @@ import { z } from 'zod';
 import { formatPath, zodIssuesToErrors, type WorldError } from '../errors';
 
 export interface RefCheck {
-  kind: 'item' | 'room' | 'stat' | 'npc' | 'area' | 'slot';
+  kind:
+    | 'item'
+    | 'room'
+    | 'stat'
+    | 'npc'
+    | 'area'
+    | 'slot'
+    | 'clue'
+    | 'quest'
+    | 'dialogue'
+    | 'prop';
   id: string;
   path: string;
 }
@@ -111,6 +121,29 @@ export const builtinConditionSpecs: Record<string, RuleSpec> = {
     }),
     refs: (p) => [{ kind: 'room', id: p.room as string, path: 'room' }],
   },
+  hasClue: {
+    primary: 'clue',
+    params: z.strictObject({
+      clue: z.string().min(1),
+    }),
+    refs: (p) => [{ kind: 'clue', id: p.clue as string, path: 'clue' }],
+  },
+  questStatus: {
+    params: z.strictObject({
+      quest: z.string().min(1),
+      status: z.enum(['not_started', 'active', 'completed']),
+      stage: z.string().min(1).optional(),
+    }),
+    refs: (p) => [{ kind: 'quest', id: p.quest as string, path: 'quest' }],
+  },
+  propState: {
+    params: z.strictObject({
+      prop: z.string().min(1),
+      key: z.string().min(1),
+      equals: flagValueSchema.optional(),
+    }),
+    refs: (p) => [{ kind: 'prop', id: p.prop as string, path: 'prop' }],
+  },
 };
 
 export const builtinEffectSpecs: Record<string, RuleSpec> = {
@@ -170,6 +203,78 @@ export const builtinEffectSpecs: Record<string, RuleSpec> = {
       cond: z.unknown(),
       then: z.array(z.unknown()),
       else: z.array(z.unknown()).optional(),
+    }),
+  },
+  addClue: {
+    primary: 'clue',
+    params: z.strictObject({
+      clue: z.string().min(1),
+    }),
+    refs: (p) => [{ kind: 'clue', id: p.clue as string, path: 'clue' }],
+  },
+  startQuest: {
+    primary: 'quest',
+    params: z.strictObject({
+      quest: z.string().min(1),
+    }),
+    refs: (p) => [{ kind: 'quest', id: p.quest as string, path: 'quest' }],
+  },
+  advanceQuest: {
+    primary: 'quest',
+    params: z.strictObject({
+      quest: z.string().min(1),
+      stage: z.string().min(1).optional(),
+    }),
+    refs: (p) => [{ kind: 'quest', id: p.quest as string, path: 'quest' }],
+  },
+  completeQuest: {
+    primary: 'quest',
+    params: z.strictObject({
+      quest: z.string().min(1),
+    }),
+    refs: (p) => [{ kind: 'quest', id: p.quest as string, path: 'quest' }],
+  },
+  startDialogue: {
+    primary: 'dialogue',
+    params: z.strictObject({
+      dialogue: z.string().min(1),
+      node: z.string().min(1).optional(),
+    }),
+    refs: (p) => [{ kind: 'dialogue', id: p.dialogue as string, path: 'dialogue' }],
+  },
+  setPropState: {
+    params: z.strictObject({
+      prop: z.string().min(1),
+      key: z.string().min(1),
+      value: flagValueSchema,
+    }),
+    refs: (p) => [{ kind: 'prop', id: p.prop as string, path: 'prop' }],
+  },
+  incPropState: {
+    params: z.strictObject({
+      prop: z.string().min(1),
+      key: z.string().min(1),
+      delta: z.number().finite().optional(),
+    }),
+    refs: (p) => [{ kind: 'prop', id: p.prop as string, path: 'prop' }],
+  },
+  randomBranch: {
+    primary: 'branches',
+    params: z.strictObject({
+      branches: z
+        .array(
+          z.strictObject({
+            weight: z.number().positive().optional(),
+            effects: z.array(z.unknown()),
+          }),
+        )
+        .min(1),
+    }),
+  },
+  waitHours: {
+    primary: 'hours',
+    params: z.strictObject({
+      hours: z.number().positive(),
     }),
   },
 };
@@ -495,6 +600,57 @@ function normalizeSingleEffect(
       value.else = elseRes.value;
     }
     return { value, errors, refs, exprs };
+  }
+
+  if (type === 'randomBranch') {
+    const parsed = parseSpecParams(spec, rawVal, file, rulePath, false);
+    if (parsed.errors.length > 0 || !parsed.params) {
+      return { errors: parsed.errors, refs: [], exprs: [] };
+    }
+    const rawBranches = parsed.params.branches as Array<{
+      weight?: number;
+      effects: unknown[];
+    }>;
+    const branchesBasePath = parsed.wrapped
+      ? rulePath
+      : formatPath(['branches'], rulePath);
+    const errors: WorldError[] = [];
+    const refs: RefCheck[] = [];
+    const exprs: ExprCheck[] = [];
+    const branches: Array<{ weight?: number; effects: Effect[] }> = [];
+
+    rawBranches.forEach((rawBranch, branchIdx) => {
+      const branchPath = formatPath([branchIdx, 'effects'], branchesBasePath);
+      const effRes = normalizeEffects(
+        rawBranch.effects,
+        file,
+        branchPath,
+        effectSpecs,
+        conditionSpecs,
+      );
+      errors.push(...effRes.errors);
+      refs.push(...effRes.refs);
+      exprs.push(...effRes.exprs);
+      if (effRes.value) {
+        const entry: { weight?: number; effects: Effect[] } = {
+          effects: effRes.value,
+        };
+        if (rawBranch.weight !== undefined) {
+          entry.weight = rawBranch.weight;
+        }
+        branches.push(entry);
+      }
+    });
+
+    if (errors.length > 0) {
+      return { errors, refs, exprs };
+    }
+    return {
+      value: { type: 'randomBranch', branches },
+      errors,
+      refs,
+      exprs,
+    };
   }
 
   const parsed = parseSpecParams(spec, rawVal, file, rulePath, false);

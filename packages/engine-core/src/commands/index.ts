@@ -5,6 +5,18 @@ import {
   debugSetFlagCommand,
 } from './debug';
 import {
+  chooseCommand,
+  closeDialogueCommand,
+  talkCommand,
+} from './dialogue';
+import {
+  interactCommand,
+  puzzleAnswerCommand,
+  puzzleStepCommand,
+  searchCommand,
+  useOnCommand,
+} from './explore';
+import {
   dropCommand,
   equipCommand,
   takeCommand,
@@ -24,6 +36,14 @@ export const builtinCommands: Record<string, CommandHandler> = {
   equip: equipCommand,
   unequip: unequipCommand,
   use: useCommand,
+  search: searchCommand,
+  interact: interactCommand,
+  useOn: useOnCommand,
+  puzzleStep: puzzleStepCommand,
+  puzzleAnswer: puzzleAnswerCommand,
+  talk: talkCommand,
+  choose: chooseCommand,
+  closeDialogue: closeDialogueCommand,
   tick: tickCommand,
   'debug.goto': debugGotoCommand,
   'debug.give': debugGiveCommand,

@@ -63,3 +63,15 @@ items:
           stat: 气血
           amount: 15
       - text: 你端起清茶慢饮一口，顿觉气息平顺了些。
+  - id: item.rope
+    name: 麻绳井绳
+    rarity: uncommon
+    description: 一捆结实的浸蜡麻绳，足有数丈长，最合往深井暗处垂吊打捞物件。
+    tags:
+      - 工具
+  - id: item.medallion
+    name: 松风旧令
+    rarity: legendary
+    description: 一块紫檀木雕琢而成的旧年令符，正面阳刻“松风”二字，背面暗嵌四象星纹，似与昔年镇外侠客遗事干系甚深。
+    tags:
+      - 信物

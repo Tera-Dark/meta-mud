@@ -86,6 +86,14 @@ export class GameSession {
     return this._version;
   }
 
+  get debug(): boolean {
+    return this.engine.debug;
+  }
+
+  setDebug(enabled: boolean): void {
+    this.engine.setDebug(enabled);
+  }
+
   start(): void {
     if (this.started) {
       return;

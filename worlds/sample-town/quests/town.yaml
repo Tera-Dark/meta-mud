@@ -1,0 +1,57 @@
+quests:
+  - id: quest.old_secret
+    title: 旧镇秘闻
+    description: 试炼小镇平静的街巷之下藏着昔年松风门旧迹。顺着乡邻口耳相传的线索，解开古碑、古井与地窖的三重谜局。
+    stages:
+      - id: inquire
+        title: 寻访旧闻
+        description: 向客栈店小二与长街说书先生打听古镇怪事及石碑密语。
+        objectives:
+          - id: talk_waiter
+            text: 向店小二打听镇上传闻
+            doneIf:
+              hasClue: clue.waiter_rumor
+          - id: learn_cipher
+            text: 探明石碑“松风”密语
+            doneIf:
+              hasClue: clue.stele_cipher
+        next: explore_clues
+      - id: explore_clues
+        title: 破碑探井
+        description: 在广场解开青石古碑口令，取麻绳去古井打捞机关顺序，再用火折子探明广场地窖入口。
+        objectives:
+          - id: solve_stele
+            text: 解开广场青石古碑口令
+            doneIf:
+              flag: stele_solved
+          - id: dredge_well
+            text: 在古井院落用麻绳打捞井底线索
+            doneIf:
+              hasClue: clue.well_inscription
+          - id: enter_cellar
+            text: 点亮火折子并在广场找到地窖入口
+            doneIf:
+              flag: cellar_found
+        next: solve_cellar
+      - id: solve_cellar
+        title: 四象暗格
+        description: 下入地窖，按井底铜牌所记顺序拨动青砖四象暗格，取出“松风旧令”。
+        objectives:
+          - id: solve_mechanism
+            text: 破译地窖四象顺序机关
+            doneIf:
+              flag: mechanism_solved
+          - id: get_medallion
+            text: 获得传世信物「松风旧令」
+            doneIf:
+              hasItem: item.medallion
+    onComplete:
+      - addStat:
+          stat: 银两
+          amount: 80
+      - addStat:
+          stat: 臂力
+          amount: 1
+      - text:
+          text: 【旧镇秘闻】已圆满水落石出！你臂力增进 1 点，并获赠盘缠银两 80 两。
+          style: important

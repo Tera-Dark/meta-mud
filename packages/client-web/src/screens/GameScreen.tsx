@@ -1,12 +1,14 @@
 import { useEffect, useState } from 'react';
-import type { GameState } from '@mud/engine-core';
+import { type GameState, parseTextCommand } from '@mud/engine-core';
 import { StatusBar } from '../components/StatusBar';
 import { TabBar } from '../components/TabBar';
 import { GameSession, type SessionDeps } from '../game/GameSession';
 import { useGame } from '../game/useGame';
 import { CharacterPage } from '../pages/CharacterPage';
+import { CluesPage } from '../pages/CluesPage';
 import { InventoryPage } from '../pages/InventoryPage';
 import { MapPage } from '../pages/MapPage';
+import { QuestsPage } from '../pages/QuestsPage';
 import { ScenePage } from '../pages/ScenePage';
 import { SystemPage } from '../pages/SystemPage';
 import {
@@ -33,6 +35,8 @@ export function GameScreen({
     current: GameSession;
   } | null>(null);
   const [activeTab, setActiveTab] = useState<SystemPageId>('scene');
+  const [showCommandBar, setShowCommandBar] = useState(true);
+  const [debugEnabled, setDebugEnabled] = useState(() => session.debug);
 
   const activeSession = onReplaceSession
     ? session
@@ -56,7 +60,7 @@ export function GameScreen({
     };
   }, [activeSession]);
 
-  const { room, player, map, log } = useGame(activeSession);
+  const { room, player, map, quests, clues, dialogue, log } = useGame(activeSession);
   const { manifest } = activeSession.bundle;
   const terms = manifest.terms;
 
@@ -86,6 +90,28 @@ export function GameScreen({
     setActiveTab('scene');
   }
 
+  function handleToggleDebug(enabled: boolean) {
+    activeSession.setDebug(enabled);
+    setDebugEnabled(enabled);
+  }
+
+  function handleExecuteCommand(input: string): string | null {
+    const parsed = parseTextCommand(input, {
+      bundle: activeSession.bundle,
+      state: activeSession.engine.state,
+      playerId: activeSession.playerId,
+      debug: debugEnabled,
+    });
+    if (!parsed.ok) {
+      return parsed.error;
+    }
+    const res = activeSession.dispatch(parsed.command);
+    if (!res.ok) {
+      return res.error ?? '指令执行失败';
+    }
+    return null;
+  }
+
   async function handleExitToTitle() {
     await activeSession.saveNow().catch(() => {});
     activeSession.stop();
@@ -108,6 +134,10 @@ export function GameScreen({
             room={room}
             map={map}
             log={log}
+            inventory={player.inventory}
+            dialogue={dialogue}
+            showCommandBar={showCommandBar}
+            debugEnabled={debugEnabled}
             terms={terms}
             onMove={(dir) =>
               activeSession.dispatch({
@@ -137,6 +167,66 @@ export function GameScreen({
               })
             }
             onOpenFullMap={() => setActiveTab('map')}
+            onSearch={() =>
+              activeSession.dispatch({
+                type: 'search',
+                playerId: activeSession.playerId,
+              })
+            }
+            onTalk={(npc) =>
+              activeSession.dispatch({
+                type: 'talk',
+                playerId: activeSession.playerId,
+                npc,
+              })
+            }
+            onChooseDialogue={(choice) =>
+              activeSession.dispatch({
+                type: 'choose',
+                playerId: activeSession.playerId,
+                choice,
+              })
+            }
+            onCloseDialogue={() =>
+              activeSession.dispatch({
+                type: 'closeDialogue',
+                playerId: activeSession.playerId,
+              })
+            }
+            onInteract={(prop, action) =>
+              activeSession.dispatch({
+                type: 'interact',
+                playerId: activeSession.playerId,
+                prop,
+                action,
+              })
+            }
+            onUseOn={(item, target, targetKind) =>
+              activeSession.dispatch({
+                type: 'useOn',
+                playerId: activeSession.playerId,
+                item,
+                target,
+                targetKind,
+              })
+            }
+            onPuzzleStep={(prop, step) =>
+              activeSession.dispatch({
+                type: 'puzzleStep',
+                playerId: activeSession.playerId,
+                prop,
+                step,
+              })
+            }
+            onPuzzleAnswer={(prop, answer) =>
+              activeSession.dispatch({
+                type: 'puzzleAnswer',
+                playerId: activeSession.playerId,
+                prop,
+                answer,
+              })
+            }
+            onExecuteCommand={handleExecuteCommand}
           />
         )}
 
@@ -198,17 +288,37 @@ export function GameScreen({
           />
         )}
 
+        {activeTab === 'quests' && (
+          <QuestsPage quests={quests} title={labelOf('quests')} />
+        )}
+
+        {activeTab === 'clues' && (
+          <CluesPage clues={clues} title={labelOf('clues')} />
+        )}
+
         {activeTab === 'system' && (
           <SystemPage
             session={activeSession}
             title={labelOf('system')}
+            showCommandBar={showCommandBar}
+            onToggleCommandBar={setShowCommandBar}
+            debugEnabled={debugEnabled}
+            onToggleDebug={handleToggleDebug}
             onImportState={handleImportState}
             onBackToTitle={handleExitToTitle}
           />
         )}
       </div>
 
-      <TabBar activeTab={activeTab} onChange={setActiveTab} pages={pages} />
+      <TabBar
+        activeTab={activeTab}
+        onChange={setActiveTab}
+        pages={pages}
+        badges={{
+          quests: quests.active.length,
+          clues: clues.clues.length,
+        }}
+      />
     </main>
   );
 }

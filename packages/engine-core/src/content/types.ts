@@ -57,6 +57,135 @@ export interface ItemStack {
   count: number;
 }
 
+export interface ConditionalText {
+  when?: Condition;
+  text: string;
+}
+
+export interface PropActionDef {
+  id: Id;
+  label: string;
+  visibleIf?: Condition;
+  requires?: Condition;
+  blockedText?: string;
+  effects: Effect[];
+}
+
+export interface UseItemReactionDef {
+  item: Id;
+  consume?: boolean;
+  requires?: Condition;
+  blockedText?: string;
+  effects: Effect[];
+}
+
+export type PropPuzzleDef =
+  | {
+      kind: 'sequence';
+      steps: string[];
+      options: string[];
+      prompt?: string;
+      resetOnWrong?: boolean;
+      wrongEffects?: Effect[];
+      solvedFlag?: Id;
+      solvedEffects: Effect[];
+    }
+  | {
+      kind: 'code';
+      answers: string[];
+      prompt?: string;
+      caseSensitive?: boolean;
+      wrongEffects?: Effect[];
+      solvedFlag?: Id;
+      solvedEffects: Effect[];
+    };
+
+export interface PropDef {
+  id: Id;
+  name: string;
+  description: string;
+  visibleIf?: Condition;
+  actions: PropActionDef[];
+  useItem?: UseItemReactionDef[];
+  puzzle?: PropPuzzleDef;
+  initialState?: Record<string, FlagValue>;
+}
+
+export interface NpcScheduleDef {
+  hours: number[];
+  room: Id;
+}
+
+export interface DialogueChoiceDef {
+  id: Id;
+  text: string;
+  visibleIf?: Condition;
+  requires?: Condition;
+  blockedText?: string;
+  effects?: Effect[];
+  next?: Id;
+}
+
+export interface DialogueNodeDef {
+  id: Id;
+  speaker?: string;
+  text: string;
+  effects?: Effect[];
+  choices: DialogueChoiceDef[];
+}
+
+export interface DialogueDef {
+  id: Id;
+  start: Id;
+  nodes: Record<Id, DialogueNodeDef>;
+}
+
+export type EventTrigger =
+  | { type: 'enterRoom'; room?: Id }
+  | { type: 'takeItem'; item?: Id }
+  | { type: 'flagChanged'; flag: Id }
+  | { type: 'talk'; npc?: Id }
+  | { type: 'search'; room?: Id }
+  | { type: 'timeHour'; hours: number[] };
+
+export interface WorldEventDef {
+  id: Id;
+  trigger: EventTrigger;
+  once?: boolean;
+  cond?: Condition;
+  effects: Effect[];
+}
+
+export interface QuestObjectiveDef {
+  id: Id;
+  text: string;
+  doneIf: Condition;
+}
+
+export interface QuestStageDef {
+  id: Id;
+  title: string;
+  description: string;
+  objectives?: QuestObjectiveDef[];
+  next?: Id;
+  onComplete?: Effect[];
+}
+
+export interface QuestDef {
+  id: Id;
+  title: string;
+  description: string;
+  stages: QuestStageDef[];
+  onComplete?: Effect[];
+}
+
+export interface ClueDef {
+  id: Id;
+  title: string;
+  content: string;
+  category?: string;
+}
+
 export interface WorldManifest {
   id: Id;
   name: string;
@@ -104,10 +233,13 @@ export interface RoomDef {
   area: Id;
   name: string;
   description: string;
+  descriptions?: ConditionalText[];
   pos?: { x: number; y: number };
   exits: ExitDef[];
   items: ItemStack[];
   npcs: Id[];
+  props?: PropDef[];
+  searchEffects?: Effect[];
 }
 
 export interface ItemDef {
@@ -129,6 +261,10 @@ export interface NpcDef {
   id: Id;
   name: string;
   description: string;
+  dialogue?: Id;
+  visibleIf?: Condition;
+  schedule?: NpcScheduleDef[];
+  useItem?: UseItemReactionDef[];
 }
 
 export interface WorldBundle {
@@ -137,4 +273,8 @@ export interface WorldBundle {
   rooms: Record<Id, RoomDef>;
   items: Record<Id, ItemDef>;
   npcs: Record<Id, NpcDef>;
+  dialogues?: Record<Id, DialogueDef>;
+  events?: Record<Id, WorldEventDef>;
+  quests?: Record<Id, QuestDef>;
+  clues?: Record<Id, ClueDef>;
 }

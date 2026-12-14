@@ -1,0 +1,105 @@
+dialogues:
+  - id: dlg.waiter
+    start: root
+    nodes:
+      - id: root
+        speaker: 店小二
+        text: 客官请了！今儿个想打尖还是打听些镇上的江湖消息？
+        choices:
+          - id: ask_rumor
+            text: 听说这镇上藏着一桩旧年秘闻？
+            effects:
+              - startQuest: quest.old_secret
+              - addClue: clue.waiter_rumor
+            next: rumor_detail
+          - id: ask_gear
+            text: 镇上哪里能备齐火折子与长绳？
+            next: gear_tip
+          - id: leave
+            text: 先忙着，待会儿再聊
+      - id: rumor_detail
+        speaker: 店小二
+        text: 嘘——客官小声些。老住客说西北古井里掉过一块刻字的铜牌，铁匠铺那头正巧有结实麻绳；广场青石碑也暗藏玄机，不妨去长街听听书先生怎么讲。
+        choices:
+          - id: back_gear
+            text: 还有何物用得上？
+            next: gear_tip
+          - id: end_talk
+            text: 多谢告知，我这便去瞧瞧
+      - id: gear_tip
+        speaker: 店小二
+        text: 柜台旁摆着一柄木剑和一只火折子，若在青石广场点亮火折子仔细照照，保准能瞧出些旁人看不见的门道。
+        choices:
+          - id: end_gear
+            text: 记下了，告辞
+
+  - id: dlg.storyteller
+    start: root
+    nodes:
+      - id: root
+        speaker: 说书先生
+        text: 醒木一拍，清风徐来！少侠，可是为那青石广场的古石碑而来？
+        choices:
+          - id: ask_stele
+            text: 正要向先生请教碑上口令
+            effects:
+              - addClue: clue.stele_cipher
+            next: stele_hint
+          - id: ask_lore
+            text: 讲讲这小镇昔年的江湖掌故吧
+            next: lore
+          - id: bye
+            text: 先生慢讲，晚辈先行一步
+      - id: stele_hint
+        speaker: 说书先生
+        text: 当年松风门那位前辈最爱在东南茶寮听风饮茶，“听松之处，风声作答”，古碑所等的那两个字，便是「松风」。
+        choices:
+          - id: bye2
+            text: 豁然开朗，多谢先生指点！
+      - id: lore
+        speaker: 说书先生
+        text: 数十年前小镇乃南北要冲，松风门弟子曾在此暂驻，留下一枚松风旧令藏于地下暗格，只待有缘江湖客依序开启。
+        choices:
+          - id: back_stele
+            text: 再请教石碑口令
+            effects:
+              - addClue: clue.stele_cipher
+            next: stele_hint
+          - id: bye3
+            text: 果然曲折动人
+
+  - id: dlg.blacksmith
+    start: root
+    nodes:
+      - id: root
+        speaker: 老铁匠
+        text: 炉火正旺，少侠莫站太近！可是来寻顺手的家伙事儿？
+        choices:
+          - id: ask_rope
+            text: 请问这铺子里的麻绳井绳可用得？
+            next: rope_tip
+          - id: bye
+            text: 劳烦师傅忙吧
+      - id: rope_tip
+        speaker: 老铁匠
+        text: 地上那捆浸蜡麻绳本就是替古井打捞备的，拿去用便是。若捡到什么带着旧纹的玉石铁牌，也可拿来给老朽瞧瞧。
+        choices:
+          - id: ok
+            text: 谢过老师傅
+
+  - id: dlg.doctor
+    start: root
+    nodes:
+      - id: root
+        speaker: 坐堂郎中
+        text: 少侠气色尚可，行走江湖切莫仗着年轻耗损元气，药铺里粗布衣衫与草药尽可取用。
+        choices:
+          - id: pulse
+            text: 请郎中顺便替我调理一下气息
+            effects:
+              - addStat:
+                  stat: 气血
+                  amount: 10
+              - text: 老郎中替你搭脉理气，你顿觉神清气爽，气血恢复了少许。
+          - id: bye
+            text: 晚辈记下了

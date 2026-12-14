@@ -1,12 +1,27 @@
 import type {
   AreaDef,
+  ClueDef,
+  Condition,
+  ConditionalText,
+  DialogueChoiceDef,
+  DialogueDef,
+  DialogueNodeDef,
+  Effect,
   ExitDef,
   ItemDef,
   NpcDef,
+  PropActionDef,
+  PropDef,
+  PropPuzzleDef,
+  QuestDef,
+  QuestObjectiveDef,
+  QuestStageDef,
   RoomDef,
   SlotDef,
   StatDef,
+  UseItemReactionDef,
   WorldBundle,
+  WorldEventDef,
   WorldManifest,
 } from '@mud/engine-core';
 import {
@@ -22,10 +37,19 @@ import {
 import { formatPath, zodIssuesToErrors, type WorldError } from './errors';
 import type { WorldFiles } from './files';
 import { parseYamlFile } from './parse';
+import { cluesFileSchema } from './schema/clues';
+import { dialoguesFileSchema } from './schema/dialogues';
+import { eventsFileSchema } from './schema/events';
 import { itemsFileSchema, type AuthorItemsFile } from './schema/items';
 import { manifestSchema } from './schema/manifest';
-import { mapFileSchema, type AuthorMapFile } from './schema/map';
-import { npcsFileSchema } from './schema/npcs';
+import {
+  mapFileSchema,
+  type AuthorMapFile,
+  type AuthorProp,
+  type AuthorUseItemReaction,
+} from './schema/map';
+import { npcsFileSchema, type AuthorNpcsFile } from './schema/npcs';
+import { questsFileSchema } from './schema/quests';
 import {
   mergeRuleSpecs,
   normalizeCondition,
@@ -157,6 +181,176 @@ function normalizeExit(
   return exit;
 }
 
+interface RuleCollector {
+  file: string;
+  ruleSpecs: {
+    conditions: Record<string, RuleSpec>;
+    effects: Record<string, RuleSpec>;
+  };
+  errors: WorldError[];
+  ruleRefs: FileRefCheck[];
+  ruleExprs: FileExprCheck[];
+}
+
+function normCond(
+  raw: unknown,
+  path: string,
+  col: RuleCollector,
+): Condition | undefined {
+  return collectNormalizeDiagnostics(
+    normalizeCondition(raw, col.file, path, col.ruleSpecs.conditions),
+    col.file,
+    col.errors,
+    col.ruleRefs,
+    col.ruleExprs,
+  );
+}
+
+function normEffects(
+  raw: unknown,
+  path: string,
+  col: RuleCollector,
+): Effect[] | undefined {
+  return collectNormalizeDiagnostics(
+    normalizeEffects(
+      raw,
+      col.file,
+      path,
+      col.ruleSpecs.effects,
+      col.ruleSpecs.conditions,
+    ),
+    col.file,
+    col.errors,
+    col.ruleRefs,
+    col.ruleExprs,
+  );
+}
+
+function normalizeUseItemList(
+  rawList: readonly AuthorUseItemReaction[],
+  basePath: string,
+  col: RuleCollector,
+): UseItemReactionDef[] {
+  return rawList.map((raw, idx) => {
+    const itemPath = formatPath([idx], basePath);
+    const out: UseItemReactionDef = {
+      item: raw.item,
+      effects: normEffects(raw.effects, formatPath(['effects'], itemPath), col) ?? [],
+    };
+    if (raw.consume !== undefined) {
+      out.consume = raw.consume;
+    }
+    if (raw.requires !== undefined) {
+      const cond = normCond(raw.requires, formatPath(['requires'], itemPath), col);
+      if (cond !== undefined) {
+        out.requires = cond;
+      }
+    }
+    if (raw.blockedText !== undefined) {
+      out.blockedText = raw.blockedText;
+    }
+    return out;
+  });
+}
+
+function normalizeProp(
+  rawProp: AuthorProp,
+  propPath: string,
+  col: RuleCollector,
+): PropDef {
+  const actions: PropActionDef[] = rawProp.actions.map((rawAction, actIdx) => {
+    const actPath = formatPath(['actions', actIdx], propPath);
+    const act: PropActionDef = {
+      id: rawAction.id,
+      label: rawAction.label,
+      effects:
+        normEffects(rawAction.effects, formatPath(['effects'], actPath), col) ?? [],
+    };
+    if (rawAction.visibleIf !== undefined) {
+      const cond = normCond(rawAction.visibleIf, formatPath(['visibleIf'], actPath), col);
+      if (cond !== undefined) {
+        act.visibleIf = cond;
+      }
+    }
+    if (rawAction.requires !== undefined) {
+      const cond = normCond(rawAction.requires, formatPath(['requires'], actPath), col);
+      if (cond !== undefined) {
+        act.requires = cond;
+      }
+    }
+    if (rawAction.blockedText !== undefined) {
+      act.blockedText = rawAction.blockedText;
+    }
+    return act;
+  });
+
+  const prop: PropDef = {
+    id: rawProp.id,
+    name: rawProp.name,
+    description: rawProp.description,
+    actions,
+  };
+  if (rawProp.visibleIf !== undefined) {
+    const cond = normCond(rawProp.visibleIf, formatPath(['visibleIf'], propPath), col);
+    if (cond !== undefined) {
+      prop.visibleIf = cond;
+    }
+  }
+  if (rawProp.useItem !== undefined) {
+    prop.useItem = normalizeUseItemList(
+      rawProp.useItem,
+      formatPath(['useItem'], propPath),
+      col,
+    );
+  }
+  if (rawProp.initialState !== undefined) {
+    prop.initialState = rawProp.initialState;
+  }
+  if (rawProp.puzzle !== undefined) {
+    const pzPath = formatPath(['puzzle'], propPath);
+    const solvedEffects =
+      normEffects(rawProp.puzzle.solvedEffects, formatPath(['solvedEffects'], pzPath), col) ??
+      [];
+    const wrongEffects =
+      rawProp.puzzle.wrongEffects !== undefined
+        ? normEffects(rawProp.puzzle.wrongEffects, formatPath(['wrongEffects'], pzPath), col)
+        : undefined;
+
+    let puzzle: PropPuzzleDef;
+    if (rawProp.puzzle.kind === 'sequence') {
+      puzzle = {
+        kind: 'sequence',
+        steps: rawProp.puzzle.steps,
+        options: rawProp.puzzle.options,
+        solvedEffects,
+      };
+      if (rawProp.puzzle.resetOnWrong !== undefined) {
+        puzzle.resetOnWrong = rawProp.puzzle.resetOnWrong;
+      }
+    } else {
+      puzzle = {
+        kind: 'code',
+        answers: rawProp.puzzle.answers,
+        solvedEffects,
+      };
+      if (rawProp.puzzle.caseSensitive !== undefined) {
+        puzzle.caseSensitive = rawProp.puzzle.caseSensitive;
+      }
+    }
+    if (rawProp.puzzle.prompt !== undefined) {
+      puzzle.prompt = rawProp.puzzle.prompt;
+    }
+    if (rawProp.puzzle.solvedFlag !== undefined) {
+      puzzle.solvedFlag = rawProp.puzzle.solvedFlag;
+    }
+    if (wrongEffects !== undefined) {
+      puzzle.wrongEffects = wrongEffects;
+    }
+    prop.puzzle = puzzle;
+  }
+  return prop;
+}
+
 /**
  * 将世界包原始 YAML 文件集合解析、规范化并交叉校验为可运行的 `WorldBundle`。
  */
@@ -172,6 +366,10 @@ export function compileWorld(
   const mapEntries: Array<[string, string]> = [];
   const itemEntries: Array<[string, string]> = [];
   const npcEntries: Array<[string, string]> = [];
+  const dialogueEntries: Array<[string, string]> = [];
+  const eventEntries: Array<[string, string]> = [];
+  const questEntries: Array<[string, string]> = [];
+  const clueEntries: Array<[string, string]> = [];
 
   for (const [file, content] of Object.entries(files)) {
     if (file === 'world.yaml' || file === 'world.yml') {
@@ -182,6 +380,14 @@ export function compileWorld(
       itemEntries.push([file, content]);
     } else if (file.startsWith('npcs/')) {
       npcEntries.push([file, content]);
+    } else if (file.startsWith('dialogues/')) {
+      dialogueEntries.push([file, content]);
+    } else if (file.startsWith('events/')) {
+      eventEntries.push([file, content]);
+    } else if (file.startsWith('quests/')) {
+      questEntries.push([file, content]);
+    } else if (file.startsWith('clues/')) {
+      clueEntries.push([file, content]);
     } else {
       warnings.push({
         file,
@@ -203,6 +409,11 @@ export function compileWorld(
   const npcs = new Map<string, NpcDef>();
   const stats = new Map<string, StatDef>();
   const slots = new Map<string, SlotDef>();
+  const props = new Map<string, PropDef>();
+  const dialogues = new Map<string, DialogueDef>();
+  const events = new Map<string, WorldEventDef>();
+  const quests = new Map<string, QuestDef>();
+  const clues = new Map<string, ClueDef>();
 
   const seenAreas = new Map<string, string>();
   const seenRooms = new Map<string, string>();
@@ -210,6 +421,11 @@ export function compileWorld(
   const seenNpcs = new Map<string, string>();
   const seenStats = new Map<string, string>();
   const seenSlots = new Map<string, string>();
+  const seenProps = new Map<string, string>();
+  const seenDialogues = new Map<string, string>();
+  const seenEvents = new Map<string, string>();
+  const seenQuests = new Map<string, string>();
+  const seenClues = new Map<string, string>();
 
   let manifest: { file: string; data: WorldManifest } | undefined;
 
@@ -269,6 +485,10 @@ export function compileWorld(
 
   const parsedMaps: Array<{ file: string; data: AuthorMapFile }> = [];
   const parsedItems: Array<{ file: string; data: AuthorItemsFile }> = [];
+  const parsedNpcs: Array<{ file: string; data: AuthorNpcsFile }> = [];
+  const parsedDialogues: Array<{ file: string; pathPrefix: string; data: DialogueDef }> = [];
+  const parsedEvents: Array<{ file: string; pathPrefix: string; data: WorldEventDef }> = [];
+  const parsedQuests: Array<{ file: string; pathPrefix: string; data: QuestDef }> = [];
   const ruleRefs: FileRefCheck[] = [];
   const ruleExprs: FileExprCheck[] = [];
 
@@ -308,6 +528,7 @@ export function compileWorld(
         ),
       );
 
+      const col: RuleCollector = { file, ruleSpecs, errors, ruleRefs, ruleExprs };
       const roomDef: RoomDef = {
         id: rawRoom.id,
         area: rawRoom.area,
@@ -319,6 +540,51 @@ export function compileWorld(
       };
       if (rawRoom.pos !== undefined) {
         roomDef.pos = rawRoom.pos;
+      }
+      if (rawRoom.descriptions !== undefined) {
+        const descriptions: ConditionalText[] = rawRoom.descriptions.map((ct, ctIdx) => {
+          const out: ConditionalText = { text: ct.text };
+          if (ct.when !== undefined) {
+            const cond = normCond(
+              ct.when,
+              formatPath([roomIdx, 'descriptions', ctIdx, 'when'], 'rooms'),
+              col,
+            );
+            if (cond !== undefined) {
+              out.when = cond;
+            }
+          }
+          return out;
+        });
+        roomDef.descriptions = descriptions;
+      }
+      if (rawRoom.props !== undefined) {
+        const normalizedProps: PropDef[] = [];
+        rawRoom.props.forEach((rawProp, propIdx) => {
+          const propPath = formatPath([roomIdx, 'props', propIdx], 'rooms');
+          const propDef = normalizeProp(rawProp, propPath, col);
+          registerUnique(
+            props,
+            seenProps,
+            propDef.id,
+            propDef,
+            file,
+            formatPath(['id'], propPath),
+            errors,
+          );
+          normalizedProps.push(propDef);
+        });
+        roomDef.props = normalizedProps;
+      }
+      if (rawRoom.searchEffects !== undefined) {
+        const se = normEffects(
+          rawRoom.searchEffects,
+          formatPath([roomIdx, 'searchEffects'], 'rooms'),
+          col,
+        );
+        if (se !== undefined) {
+          roomDef.searchEffects = se;
+        }
       }
       registerUnique(
         rooms,
@@ -408,14 +674,297 @@ export function compileWorld(
       continue;
     }
 
-    parsed.data.npcs.forEach((npc, npcIdx) => {
+    parsedNpcs.push({ file, data: parsed.data });
+    const col: RuleCollector = { file, ruleSpecs, errors, ruleRefs, ruleExprs };
+    parsed.data.npcs.forEach((rawNpc, npcIdx) => {
+      const npcDef: NpcDef = {
+        id: rawNpc.id,
+        name: rawNpc.name,
+        description: rawNpc.description,
+      };
+      if (rawNpc.dialogue !== undefined) {
+        npcDef.dialogue = rawNpc.dialogue;
+      }
+      if (rawNpc.visibleIf !== undefined) {
+        const cond = normCond(
+          rawNpc.visibleIf,
+          formatPath([npcIdx, 'visibleIf'], 'npcs'),
+          col,
+        );
+        if (cond !== undefined) {
+          npcDef.visibleIf = cond;
+        }
+      }
+      if (rawNpc.schedule !== undefined) {
+        npcDef.schedule = rawNpc.schedule;
+      }
+      if (rawNpc.useItem !== undefined) {
+        npcDef.useItem = normalizeUseItemList(
+          rawNpc.useItem,
+          formatPath([npcIdx, 'useItem'], 'npcs'),
+          col,
+        );
+      }
       registerUnique(
         npcs,
         seenNpcs,
-        npc.id,
-        npc,
+        npcDef.id,
+        npcDef,
         file,
         formatPath([npcIdx, 'id'], 'npcs'),
+        errors,
+      );
+    });
+  }
+
+  for (const [file, text] of dialogueEntries) {
+    const yamlRes = parseYamlFile(file, text);
+    if (yamlRes.errors.length > 0) {
+      errors.push(...yamlRes.errors);
+      continue;
+    }
+    const parsed = dialoguesFileSchema.safeParse(yamlRes.data);
+    if (!parsed.success) {
+      errors.push(...zodIssuesToErrors(file, parsed.error));
+      continue;
+    }
+    const col: RuleCollector = { file, ruleSpecs, errors, ruleRefs, ruleExprs };
+    parsed.data.dialogues.forEach((rawDlg, dlgIdx) => {
+      const nodes: Record<string, DialogueNodeDef> = {};
+      rawDlg.nodes.forEach((rawNode, nodeIdx) => {
+        const nodePath = formatPath([dlgIdx, 'nodes', nodeIdx], 'dialogues');
+        if (Object.hasOwn(nodes, rawNode.id)) {
+          errors.push({
+            file,
+            path: formatPath(['id'], nodePath),
+            message: `对话「${rawDlg.id}」节点 ID「${rawNode.id}」重复`,
+            severity: 'error',
+          });
+          return;
+        }
+        const choices: DialogueChoiceDef[] = rawNode.choices.map((rawChoice, cIdx) => {
+          const cPath = formatPath(['choices', cIdx], nodePath);
+          const choice: DialogueChoiceDef = {
+            id: rawChoice.id,
+            text: rawChoice.text,
+          };
+          if (rawChoice.visibleIf !== undefined) {
+            const cond = normCond(rawChoice.visibleIf, formatPath(['visibleIf'], cPath), col);
+            if (cond !== undefined) {
+              choice.visibleIf = cond;
+            }
+          }
+          if (rawChoice.requires !== undefined) {
+            const cond = normCond(rawChoice.requires, formatPath(['requires'], cPath), col);
+            if (cond !== undefined) {
+              choice.requires = cond;
+            }
+          }
+          if (rawChoice.blockedText !== undefined) {
+            choice.blockedText = rawChoice.blockedText;
+          }
+          if (rawChoice.effects !== undefined) {
+            const effs = normEffects(rawChoice.effects, formatPath(['effects'], cPath), col);
+            if (effs !== undefined) {
+              choice.effects = effs;
+            }
+          }
+          if (rawChoice.next !== undefined) {
+            choice.next = rawChoice.next;
+          }
+          return choice;
+        });
+
+        const node: DialogueNodeDef = {
+          id: rawNode.id,
+          text: rawNode.text,
+          choices,
+        };
+        if (rawNode.speaker !== undefined) {
+          node.speaker = rawNode.speaker;
+        }
+        if (rawNode.effects !== undefined) {
+          const effs = normEffects(rawNode.effects, formatPath(['effects'], nodePath), col);
+          if (effs !== undefined) {
+            node.effects = effs;
+          }
+        }
+        Object.defineProperty(nodes, node.id, {
+          value: node,
+          enumerable: true,
+          writable: true,
+          configurable: true,
+        });
+      });
+
+      const dlgDef: DialogueDef = {
+        id: rawDlg.id,
+        start: rawDlg.start,
+        nodes,
+      };
+      const dlgPath = formatPath([dlgIdx], 'dialogues');
+      parsedDialogues.push({ file, pathPrefix: dlgPath, data: dlgDef });
+      registerUnique(
+        dialogues,
+        seenDialogues,
+        dlgDef.id,
+        dlgDef,
+        file,
+        formatPath(['id'], dlgPath),
+        errors,
+      );
+    });
+  }
+
+  for (const [file, text] of eventEntries) {
+    const yamlRes = parseYamlFile(file, text);
+    if (yamlRes.errors.length > 0) {
+      errors.push(...yamlRes.errors);
+      continue;
+    }
+    const parsed = eventsFileSchema.safeParse(yamlRes.data);
+    if (!parsed.success) {
+      errors.push(...zodIssuesToErrors(file, parsed.error));
+      continue;
+    }
+    const col: RuleCollector = { file, ruleSpecs, errors, ruleRefs, ruleExprs };
+    parsed.data.events.forEach((rawEvt, evtIdx) => {
+      const evtPath = formatPath([evtIdx], 'events');
+      const evtDef: WorldEventDef = {
+        id: rawEvt.id,
+        trigger: rawEvt.trigger,
+        effects:
+          normEffects(rawEvt.effects, formatPath(['effects'], evtPath), col) ?? [],
+      };
+      if (rawEvt.once !== undefined) {
+        evtDef.once = rawEvt.once;
+      }
+      if (rawEvt.cond !== undefined) {
+        const cond = normCond(rawEvt.cond, formatPath(['cond'], evtPath), col);
+        if (cond !== undefined) {
+          evtDef.cond = cond;
+        }
+      }
+      parsedEvents.push({ file, pathPrefix: evtPath, data: evtDef });
+      registerUnique(
+        events,
+        seenEvents,
+        evtDef.id,
+        evtDef,
+        file,
+        formatPath(['id'], evtPath),
+        errors,
+      );
+    });
+  }
+
+  for (const [file, text] of questEntries) {
+    const yamlRes = parseYamlFile(file, text);
+    if (yamlRes.errors.length > 0) {
+      errors.push(...yamlRes.errors);
+      continue;
+    }
+    const parsed = questsFileSchema.safeParse(yamlRes.data);
+    if (!parsed.success) {
+      errors.push(...zodIssuesToErrors(file, parsed.error));
+      continue;
+    }
+    const col: RuleCollector = { file, ruleSpecs, errors, ruleRefs, ruleExprs };
+    parsed.data.quests.forEach((rawQuest, qIdx) => {
+      const qPath = formatPath([qIdx], 'quests');
+      const stages: QuestStageDef[] = rawQuest.stages.map((rawStage, sIdx) => {
+        const sPath = formatPath(['stages', sIdx], qPath);
+        const stage: QuestStageDef = {
+          id: rawStage.id,
+          title: rawStage.title,
+          description: rawStage.description,
+        };
+        if (rawStage.objectives !== undefined) {
+          const objectives: QuestObjectiveDef[] = [];
+          rawStage.objectives.forEach((rawObj, objIdx) => {
+            const cond = normCond(
+              rawObj.doneIf,
+              formatPath(['objectives', objIdx, 'doneIf'], sPath),
+              col,
+            );
+            if (cond !== undefined) {
+              objectives.push({ id: rawObj.id, text: rawObj.text, doneIf: cond });
+            }
+          });
+          stage.objectives = objectives;
+        }
+        if (rawStage.next !== undefined) {
+          stage.next = rawStage.next;
+        }
+        if (rawStage.onComplete !== undefined) {
+          const effs = normEffects(
+            rawStage.onComplete,
+            formatPath(['onComplete'], sPath),
+            col,
+          );
+          if (effs !== undefined) {
+            stage.onComplete = effs;
+          }
+        }
+        return stage;
+      });
+
+      const questDef: QuestDef = {
+        id: rawQuest.id,
+        title: rawQuest.title,
+        description: rawQuest.description,
+        stages,
+      };
+      if (rawQuest.onComplete !== undefined) {
+        const effs = normEffects(
+          rawQuest.onComplete,
+          formatPath(['onComplete'], qPath),
+          col,
+        );
+        if (effs !== undefined) {
+          questDef.onComplete = effs;
+        }
+      }
+      parsedQuests.push({ file, pathPrefix: qPath, data: questDef });
+      registerUnique(
+        quests,
+        seenQuests,
+        questDef.id,
+        questDef,
+        file,
+        formatPath(['id'], qPath),
+        errors,
+      );
+    });
+  }
+
+  for (const [file, text] of clueEntries) {
+    const yamlRes = parseYamlFile(file, text);
+    if (yamlRes.errors.length > 0) {
+      errors.push(...yamlRes.errors);
+      continue;
+    }
+    const parsed = cluesFileSchema.safeParse(yamlRes.data);
+    if (!parsed.success) {
+      errors.push(...zodIssuesToErrors(file, parsed.error));
+      continue;
+    }
+    parsed.data.clues.forEach((rawClue, cIdx) => {
+      const clueDef: ClueDef = {
+        id: rawClue.id,
+        title: rawClue.title,
+        content: rawClue.content,
+      };
+      if (rawClue.category !== undefined) {
+        clueDef.category = rawClue.category;
+      }
+      registerUnique(
+        clues,
+        seenClues,
+        clueDef.id,
+        clueDef,
+        file,
+        formatPath([cIdx, 'id'], 'clues'),
         errors,
       );
     });
@@ -428,12 +977,21 @@ export function compileWorld(
     npcs,
     stats,
     slots,
+    dialogues,
+    events,
+    quests,
+    clues,
+    props,
   };
 
   const crossRefRes = checkCrossRefs({
     manifest,
     maps: parsedMaps,
     items: parsedItems,
+    npcs: parsedNpcs,
+    dialogues: parsedDialogues,
+    events: parsedEvents,
+    quests: parsedQuests,
     ruleRefs,
     registries,
   });
@@ -459,6 +1017,18 @@ export function compileWorld(
     items: mapToRecord(items),
     npcs: mapToRecord(npcs),
   };
+  if (dialogues.size > 0) {
+    bundle.dialogues = mapToRecord(dialogues);
+  }
+  if (events.size > 0) {
+    bundle.events = mapToRecord(events);
+  }
+  if (quests.size > 0) {
+    bundle.quests = mapToRecord(quests);
+  }
+  if (clues.size > 0) {
+    bundle.clues = mapToRecord(clues);
+  }
 
   return { ok: true, bundle, warnings };
 }

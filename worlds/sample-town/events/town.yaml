@@ -1,0 +1,35 @@
+events:
+  - id: evt.well_whisper
+    trigger:
+      type: enterRoom
+      room: room.well
+    once: true
+    effects:
+      - text:
+          text: 刚踏入古井院落，便听见六角古井深处隐隐传来水声回响，井壁似乎悬着旧痕。
+          style: important
+  - id: evt.cellar_revealed
+    trigger:
+      type: flagChanged
+      flag: cellar_found
+    once: true
+    effects:
+      - text:
+          text: 广场地砖缓缓移开，一条幽深石阶通向「下·地窖」。
+          style: important
+  - id: evt.medallion_echo
+    trigger:
+      type: takeItem
+      item: item.medallion
+    once: true
+    effects:
+      - text:
+          text: 掌心握住温润紫檀的「松风旧令」，仿佛听见松涛掠过旧年江湖。
+          style: important
+  - id: evt.night_watch
+    trigger:
+      type: timeHour
+      hours: [10]
+    once: true
+    effects:
+      - text: 镇外打更声随风传入街巷：“天干物燥，小心火烛——”

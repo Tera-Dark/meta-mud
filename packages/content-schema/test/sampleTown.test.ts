@@ -3,7 +3,11 @@ import {
   Engine,
   createNewGame,
   getAreaMapView,
+  getClueView,
+  getDialogueView,
+  getQuestView,
   getRoomView,
+  parseTextCommand,
 } from '@mud/engine-core';
 import { compileWorld } from '../src/index';
 import { readWorldDir } from '../src/node/index';
@@ -29,6 +33,8 @@ describe('试炼小镇世界包端到端测试', () => {
       character: '人物',
       scene: '场景',
       map: '地图',
+      quests: '任务',
+      clues: '线索',
       system: '系统',
     });
 
@@ -87,5 +93,116 @@ describe('试炼小镇世界包端到端测试', () => {
         count: 3,
       }),
     );
+  });
+
+  test('M2 完整叙事探索闭环：对话、多阶段任务、线索本、古碑口令、古井用绳、地窖顺序机关与 NPC 日程', async () => {
+    const worldDir = path.resolve(__dirname, '../../../worlds/sample-town');
+    const files = await readWorldDir(worldDir);
+    const compiled = compileWorld(files);
+    expect(compiled.ok).toBe(true);
+    if (!compiled.ok) {
+      throw new Error('编译失败');
+    }
+    const { bundle } = compiled;
+    const state = createNewGame(bundle, {
+      playerId: 'p1',
+      playerName: '少侠',
+      seed: 7,
+    });
+    const engine = new Engine(bundle, state);
+
+    // 1. 广场搜寻与命令行解析
+    const searchParsed = parseTextCommand('搜寻', {
+      bundle,
+      state: engine.state,
+      playerId: 'p1',
+    });
+    expect(searchParsed.ok).toBe(true);
+    if (searchParsed.ok) {
+      expect(engine.dispatch(searchParsed.command).ok).toBe(true);
+    }
+
+    // 2. 去客栈与店小二对话接取任务与第一条线索，顺便取火折子
+    expect(engine.dispatch({ type: 'move', playerId: 'p1', dir: '北' }).ok).toBe(true);
+    expect(engine.dispatch({ type: 'talk', playerId: 'p1', npc: 'npc.waiter' }).ok).toBe(true);
+    const dlgWaiter = getDialogueView(engine, 'p1');
+    expect(dlgWaiter?.speaker).toBe('店小二');
+    expect(engine.dispatch({ type: 'choose', playerId: 'p1', choice: 'ask_rumor' }).ok).toBe(true);
+    expect(engine.dispatch({ type: 'closeDialogue', playerId: 'p1' }).ok).toBe(true);
+    expect(engine.dispatch({ type: 'take', playerId: 'p1', item: 'item.torch' }).ok).toBe(true);
+
+    let questView = getQuestView(engine, 'p1');
+    expect(questView.active).toHaveLength(1);
+    expect(questView.active[0]?.stageId).toBe('inquire');
+
+    // 3. 返回广场再到长街找说书先生询问石碑口令（阶段一自动推进到阶段二）
+    expect(engine.dispatch({ type: 'move', playerId: 'p1', dir: '南' }).ok).toBe(true);
+    expect(engine.dispatch({ type: 'move', playerId: 'p1', dir: '南' }).ok).toBe(true);
+    expect(engine.dispatch({ type: 'talk', playerId: 'p1', npc: 'npc.storyteller' }).ok).toBe(true);
+    expect(engine.dispatch({ type: 'choose', playerId: 'p1', choice: 'ask_stele' }).ok).toBe(true);
+    expect(engine.dispatch({ type: 'closeDialogue', playerId: 'p1' }).ok).toBe(true);
+
+    questView = getQuestView(engine, 'p1');
+    expect(questView.active[0]?.stageId).toBe('explore_clues');
+
+    // 4. 回广场：石碑输入口令「松风」并用火折子发现地窖
+    expect(engine.dispatch({ type: 'move', playerId: 'p1', dir: '北' }).ok).toBe(true);
+    expect(
+      engine.dispatch({
+        type: 'puzzleAnswer',
+        playerId: 'p1',
+        prop: 'prop.square.stele',
+        answer: '松风',
+      }).ok,
+    ).toBe(true);
+    expect(engine.dispatch({ type: 'use', playerId: 'p1', item: 'item.torch' }).ok).toBe(true);
+
+    // 5. 东北去铁匠铺取麻绳井绳，西到客栈再西到古井用绳打捞
+    expect(engine.dispatch({ type: 'move', playerId: 'p1', dir: '东北' }).ok).toBe(true);
+    expect(engine.dispatch({ type: 'take', playerId: 'p1', item: 'item.rope' }).ok).toBe(true);
+    expect(engine.dispatch({ type: 'move', playerId: 'p1', dir: '西' }).ok).toBe(true);
+    expect(engine.dispatch({ type: 'move', playerId: 'p1', dir: '西' }).ok).toBe(true);
+    expect(
+      engine.dispatch({
+        type: 'useOn',
+        playerId: 'p1',
+        item: 'item.rope',
+        target: 'prop.well.ancient_well',
+        targetKind: 'prop',
+      }).ok,
+    ).toBe(true);
+
+    questView = getQuestView(engine, 'p1');
+    expect(questView.active[0]?.stageId).toBe('solve_cellar');
+
+    // 6. 东南回广场，下地窖依序按下「青龙 -> 白虎 -> 朱雀」完成任务
+    expect(engine.dispatch({ type: 'move', playerId: 'p1', dir: '东南' }).ok).toBe(true);
+    expect(engine.dispatch({ type: 'move', playerId: 'p1', dir: '下' }).ok).toBe(true);
+    for (const step of ['青龙', '白虎', '朱雀']) {
+      expect(
+        engine.dispatch({
+          type: 'puzzleStep',
+          playerId: 'p1',
+          prop: 'prop.cellar.mechanism',
+          step,
+        }).ok,
+      ).toBe(true);
+    }
+
+    questView = getQuestView(engine, 'p1');
+    expect(questView.active).toHaveLength(0);
+    expect(questView.completed).toHaveLength(1);
+    expect(questView.completed[0]?.id).toBe('quest.old_secret');
+
+    const clueView = getClueView(engine, 'p1');
+    expect(clueView.clues.length).toBeGreaterThanOrEqual(3);
+
+    // 7. NPC 时辰日程切换：从 startHour=4 推进 4 小时到 8 时（申时），说书先生迁往松风茶寮
+    const moveRes = engine.dispatch({ type: 'move', playerId: 'p1', dir: '上' });
+    expect(moveRes.ok).toBe(true);
+    engine.dispatch({ type: 'tick', ticks: 4 * bundle.manifest.time.ticksPerHour });
+    expect(engine.dispatch({ type: 'move', playerId: 'p1', dir: '东南' }).ok).toBe(true);
+    const teaView = getRoomView(engine, 'p1');
+    expect(teaView.npcs.some((n) => n.id === 'npc.storyteller')).toBe(true);
   });
 });

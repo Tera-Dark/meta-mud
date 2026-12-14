@@ -1,15 +1,21 @@
 import type {
   AreaDef,
+  ClueDef,
+  DialogueDef,
   ItemDef,
   NpcDef,
+  PropDef,
+  QuestDef,
   RoomDef,
   SlotDef,
   StatDef,
+  WorldEventDef,
   WorldManifest,
 } from '@mud/engine-core';
 import { formatPath, type WorldError } from '../errors';
 import type { AuthorItemsFile } from '../schema/items';
 import type { AuthorMapFile } from '../schema/map';
+import type { AuthorNpcsFile } from '../schema/npcs';
 import type { RefCheck } from '../schema/rules';
 
 const KIND_LABELS: Record<RefCheck['kind'], string> = {
@@ -19,6 +25,10 @@ const KIND_LABELS: Record<RefCheck['kind'], string> = {
   npc: 'NPC',
   area: '区域',
   slot: '装备槽',
+  clue: '线索',
+  quest: '任务',
+  dialogue: '对话',
+  prop: '物件',
 };
 
 export interface WorldRegistries {
@@ -28,6 +38,11 @@ export interface WorldRegistries {
   npcs: ReadonlyMap<string, NpcDef>;
   stats: ReadonlyMap<string, StatDef>;
   slots: ReadonlyMap<string, SlotDef>;
+  dialogues?: ReadonlyMap<string, DialogueDef>;
+  events?: ReadonlyMap<string, WorldEventDef>;
+  quests?: ReadonlyMap<string, QuestDef>;
+  clues?: ReadonlyMap<string, ClueDef>;
+  props?: ReadonlyMap<string, PropDef>;
 }
 
 export interface FileRefCheck extends RefCheck {
@@ -38,6 +53,10 @@ export interface CrossRefInput {
   manifest?: { file: string; data: WorldManifest };
   maps: readonly { file: string; data: AuthorMapFile }[];
   items: readonly { file: string; data: AuthorItemsFile }[];
+  npcs?: readonly { file: string; data: AuthorNpcsFile }[];
+  dialogues?: readonly { file: string; pathPrefix: string; data: DialogueDef }[];
+  events?: readonly { file: string; pathPrefix: string; data: WorldEventDef }[];
+  quests?: readonly { file: string; pathPrefix: string; data: QuestDef }[];
   ruleRefs: readonly FileRefCheck[];
   registries: WorldRegistries;
 }
@@ -60,6 +79,14 @@ function hasId(
       return registries.areas.has(id);
     case 'slot':
       return registries.slots.has(id);
+    case 'clue':
+      return registries.clues?.has(id) ?? false;
+    case 'quest':
+      return registries.quests?.has(id) ?? false;
+    case 'dialogue':
+      return registries.dialogues?.has(id) ?? false;
+    case 'prop':
+      return registries.props?.has(id) ?? false;
   }
 }
 
@@ -70,7 +97,11 @@ function hasAnyKnownId(registries: WorldRegistries, id: string): boolean {
     registries.stats.has(id) ||
     registries.areas.has(id) ||
     registries.npcs.has(id) ||
-    registries.slots.has(id)
+    registries.slots.has(id) ||
+    (registries.clues?.has(id) ?? false) ||
+    (registries.quests?.has(id) ?? false) ||
+    (registries.dialogues?.has(id) ?? false) ||
+    (registries.props?.has(id) ?? false)
   );
 }
 
@@ -83,7 +114,17 @@ export function checkCrossRefs(input: CrossRefInput): {
 } {
   const errors: WorldError[] = [];
   const warnings: WorldError[] = [];
-  const { manifest, maps, items, ruleRefs, registries } = input;
+  const {
+    manifest,
+    maps,
+    items,
+    npcs = [],
+    dialogues = [],
+    events = [],
+    quests = [],
+    ruleRefs,
+    registries,
+  } = input;
   const hasManifest = manifest !== undefined;
 
   const checkRef = (
@@ -221,6 +262,141 @@ export function checkCrossRefs(input: CrossRefInput): {
           npcId,
         );
       });
+
+      room.props?.forEach((prop, propIdx) => {
+        prop.useItem?.forEach((reaction, useIdx) => {
+          checkRef(
+            file,
+            formatPath([roomIdx, 'props', propIdx, 'useItem', useIdx, 'item'], 'rooms'),
+            'item',
+            reaction.item,
+          );
+        });
+      });
+    });
+  }
+
+  for (const npcsEntry of npcs) {
+    const { file, data } = npcsEntry;
+    data.npcs.forEach((npc, npcIdx) => {
+      if (npc.dialogue !== undefined) {
+        checkRef(
+          file,
+          formatPath([npcIdx, 'dialogue'], 'npcs'),
+          'dialogue',
+          npc.dialogue,
+        );
+      }
+      npc.schedule?.forEach((entry, schedIdx) => {
+        checkRef(
+          file,
+          formatPath([npcIdx, 'schedule', schedIdx, 'room'], 'npcs'),
+          'room',
+          entry.room,
+        );
+        if (manifest && manifest.data.time.hourNames.length > 0) {
+          const maxHour = manifest.data.time.hourNames.length - 1;
+          for (const h of entry.hours) {
+            if (h < 0 || h > maxHour) {
+              errors.push({
+                file,
+                path: formatPath([npcIdx, 'schedule', schedIdx, 'hours'], 'npcs'),
+                message: `时辰索引 ${h} 超出 hourNames 范围（0～${maxHour}）`,
+                severity: 'error',
+              });
+            }
+          }
+        }
+      });
+      npc.useItem?.forEach((reaction, useIdx) => {
+        checkRef(
+          file,
+          formatPath([npcIdx, 'useItem', useIdx, 'item'], 'npcs'),
+          'item',
+          reaction.item,
+        );
+      });
+    });
+  }
+
+  for (const dlgEntry of dialogues) {
+    const { file, pathPrefix, data } = dlgEntry;
+    if (!Object.hasOwn(data.nodes, data.start)) {
+      errors.push({
+        file,
+        path: formatPath(['start'], pathPrefix),
+        message: `对话「${data.id}」的起始节点「${data.start}」不存在`,
+        severity: 'error',
+      });
+    }
+    for (const node of Object.values(data.nodes)) {
+      node.choices.forEach((choice, choiceIdx) => {
+        if (choice.next !== undefined && !Object.hasOwn(data.nodes, choice.next)) {
+          errors.push({
+            file,
+            path: formatPath(['nodes', node.id, 'choices', choiceIdx, 'next'], pathPrefix),
+            message: `对话「${data.id}」选项指向的节点「${choice.next}」不存在`,
+            severity: 'error',
+          });
+        }
+      });
+    }
+  }
+
+  for (const evtEntry of events) {
+    const { file, pathPrefix, data } = evtEntry;
+    const tr = data.trigger;
+    if (tr.type === 'enterRoom' && tr.room !== undefined) {
+      checkRef(file, formatPath(['trigger', 'room'], pathPrefix), 'room', tr.room);
+    } else if (tr.type === 'takeItem' && tr.item !== undefined) {
+      checkRef(file, formatPath(['trigger', 'item'], pathPrefix), 'item', tr.item);
+    } else if (tr.type === 'talk' && tr.npc !== undefined) {
+      checkRef(file, formatPath(['trigger', 'npc'], pathPrefix), 'npc', tr.npc);
+    } else if (tr.type === 'search' && tr.room !== undefined) {
+      checkRef(file, formatPath(['trigger', 'room'], pathPrefix), 'room', tr.room);
+    } else if (
+      tr.type === 'timeHour' &&
+      manifest &&
+      manifest.data.time.hourNames.length > 0
+    ) {
+      const maxHour = manifest.data.time.hourNames.length - 1;
+      for (const h of tr.hours) {
+        if (h < 0 || h > maxHour) {
+          errors.push({
+            file,
+            path: formatPath(['trigger', 'hours'], pathPrefix),
+            message: `事件时辰 ${h} 超出 hourNames 范围（0～${maxHour}）`,
+            severity: 'error',
+          });
+        }
+      }
+    }
+  }
+
+  for (const qEntry of quests) {
+    const { file, pathPrefix, data } = qEntry;
+    const stageIds = new Set<string>();
+    data.stages.forEach((stage, stageIdx) => {
+      if (stageIds.has(stage.id)) {
+        errors.push({
+          file,
+          path: formatPath(['stages', stageIdx, 'id'], pathPrefix),
+          message: `任务「${data.id}」阶段 ID「${stage.id}」重复`,
+          severity: 'error',
+        });
+      } else {
+        stageIds.add(stage.id);
+      }
+    });
+    data.stages.forEach((stage, stageIdx) => {
+      if (stage.next !== undefined && !stageIds.has(stage.next)) {
+        errors.push({
+          file,
+          path: formatPath(['stages', stageIdx, 'next'], pathPrefix),
+          message: `任务「${data.id}」阶段「${stage.id}」的 next 指向不存在的阶段「${stage.next}」`,
+          severity: 'error',
+        });
+      }
     });
   }
 

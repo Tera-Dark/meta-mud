@@ -56,6 +56,8 @@ terms:
   character: 人物
   scene: 场景
   map: 地图
+  quests: 任务
+  clues: 线索
   system: 系统
 rarities:
   common:

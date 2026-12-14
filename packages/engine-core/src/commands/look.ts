@@ -5,6 +5,8 @@ import {
   requireRoom,
 } from '../engine/events';
 import { countItem } from '../systems/inventory';
+import { getRoomVisibleNpcs } from '../systems/npcs';
+import { renderTemplate, resolveRoomDescription } from '../systems/template';
 import { requireCommandPlayer } from './helpers';
 
 export const lookCommand: CommandHandler = (_cmd, ctx) => {
@@ -23,7 +25,7 @@ export const lookCommand: CommandHandler = (_cmd, ctx) => {
   ctx.emit({
     type: 'log',
     playerId: ctx.playerId,
-    text: room.description,
+    text: resolveRoomDescription(room, ctx.check, ctx),
     style: 'normal',
   });
 };
@@ -40,17 +42,34 @@ export const examineCommand: CommandHandler = (cmd, ctx) => {
   }
 
   const room = requireRoom(ctx.bundle, player.room);
-  if (room.npcs.includes(target) && Object.hasOwn(ctx.bundle.npcs, target)) {
-    const npc = ctx.bundle.npcs[target];
-    if (npc) {
-      ctx.emit({
-        type: 'log',
-        playerId: ctx.playerId,
-        text: npc.description,
-        style: 'normal',
-      });
-      return;
-    }
+
+  const visibleNpc = getRoomVisibleNpcs(
+    ctx.bundle,
+    ctx.state,
+    room.id,
+    ctx.check,
+  ).find((n) => n.id === target);
+  if (visibleNpc) {
+    ctx.emit({
+      type: 'log',
+      playerId: ctx.playerId,
+      text: renderTemplate(visibleNpc.description, ctx),
+      style: 'normal',
+    });
+    return;
+  }
+
+  const visibleProp = room.props?.find(
+    (p) => p.id === target && (!p.visibleIf || ctx.check(p.visibleIf)),
+  );
+  if (visibleProp) {
+    ctx.emit({
+      type: 'log',
+      playerId: ctx.playerId,
+      text: renderTemplate(visibleProp.description, ctx),
+      style: 'normal',
+    });
+    return;
   }
 
   const roomStacks = getRoomStacks(ctx.state, player.room);
@@ -63,7 +82,7 @@ export const examineCommand: CommandHandler = (cmd, ctx) => {
     ctx.emit({
       type: 'log',
       playerId: ctx.playerId,
-      text: itemDef.description,
+      text: renderTemplate(itemDef.description, ctx),
       style: 'normal',
     });
     return;

@@ -18,10 +18,17 @@ export {
   areaSchema,
   authorExitSchema,
   authorRoomSchema,
+  conditionalTextSchema,
   mapFileSchema,
+  propActionSchema,
+  propPuzzleSchema,
+  propSchema,
+  useItemReactionSchema,
   type AuthorExit,
   type AuthorMapFile,
+  type AuthorProp,
   type AuthorRoom,
+  type AuthorUseItemReaction,
 } from './schema/map';
 export {
   authorItemSchema,
@@ -31,10 +38,46 @@ export {
   type AuthorItemsFile,
 } from './schema/items';
 export {
+  npcScheduleSchema,
   npcSchema,
   npcsFileSchema,
+  type AuthorNpc,
   type AuthorNpcsFile,
 } from './schema/npcs';
+export {
+  dialogueChoiceSchema,
+  dialogueNodeSchema,
+  dialogueSchema,
+  dialoguesFileSchema,
+  type AuthorDialogue,
+  type AuthorDialogueChoice,
+  type AuthorDialogueNode,
+  type AuthorDialoguesFile,
+} from './schema/dialogues';
+export {
+  eventTriggerSchema,
+  eventsFileSchema,
+  worldEventSchema,
+  type AuthorEventsFile,
+  type AuthorEventTrigger,
+  type AuthorWorldEvent,
+} from './schema/events';
+export {
+  questObjectiveSchema,
+  questsFileSchema,
+  questSchema,
+  questStageSchema,
+  type AuthorQuest,
+  type AuthorQuestObjective,
+  type AuthorQuestsFile,
+  type AuthorQuestStage,
+} from './schema/quests';
+export {
+  clueSchema,
+  cluesFileSchema,
+  type AuthorClue,
+  type AuthorCluesFile,
+} from './schema/clues';
 export {
   builtinConditionSpecs,
   builtinEffectSpecs,

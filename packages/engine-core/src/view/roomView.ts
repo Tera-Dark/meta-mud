@@ -5,8 +5,11 @@ import {
   requirePlayer,
   requireRoom,
 } from '../engine/events';
+import { readFlag } from '../rules/exprScope';
 import type { GameState } from '../state/types';
 import { groupStacksByItem } from '../systems/inventory';
+import { getRoomVisibleNpcs } from '../systems/npcs';
+import { renderTemplate, resolveRoomDescription } from '../systems/template';
 import {
   type StatModifierView,
   createReadonlyChecker,
@@ -38,6 +41,31 @@ export interface RoomNpcView {
   id: Id;
   name: string;
   description: string;
+  hasDialogue: boolean;
+  acceptsItems: boolean;
+}
+
+export interface RoomPropActionView {
+  id: Id;
+  label: string;
+  locked?: boolean;
+}
+
+export interface RoomPropPuzzleView {
+  kind: 'sequence' | 'code';
+  prompt?: string;
+  options?: string[];
+  progress: string[];
+  solved: boolean;
+}
+
+export interface RoomPropView {
+  id: Id;
+  name: string;
+  description: string;
+  actions: RoomPropActionView[];
+  acceptsItems: boolean;
+  puzzle?: RoomPropPuzzleView;
 }
 
 export interface RoomView {
@@ -50,6 +78,8 @@ export interface RoomView {
   exits: RoomExitView[];
   items: RoomItemView[];
   npcs: RoomNpcView[];
+  props: RoomPropView[];
+  searchable: boolean;
 }
 
 /**
@@ -70,6 +100,7 @@ export function getRoomView(
 
   const check = createReadonlyChecker(src, playerId);
   const slotIds = new Set(src.bundle.manifest.equipmentSlots.map((s) => s.id));
+  const templateCtx = { bundle: src.bundle, state: src.state, playerId };
 
   const exits: RoomExitView[] = [];
   for (const exit of room.exits) {
@@ -97,7 +128,7 @@ export function getRoomView(
       item: def.id,
       name: def.name,
       count: stack.count,
-      description: def.description,
+      description: renderTemplate(def.description, templateCtx),
       equippable: Boolean(def.slot && slotIds.has(def.slot)),
       usable: Boolean(def.use && def.use.length > 0),
       modifiers: resolveModifierViews(src.bundle, def.modifiers),
@@ -105,29 +136,93 @@ export function getRoomView(
     };
   });
 
-  const npcs: RoomNpcView[] = room.npcs.map((npcId) => {
-    const npc = Object.hasOwn(src.bundle.npcs, npcId)
-      ? src.bundle.npcs[npcId]
-      : undefined;
-    if (!npc) {
-      throw new Error(`未知 NPC：${npcId}`);
+  const npcs: RoomNpcView[] = getRoomVisibleNpcs(
+    src.bundle,
+    src.state,
+    room.id,
+    check,
+  ).map((npc) => ({
+    id: npc.id,
+    name: npc.name,
+    description: renderTemplate(npc.description, templateCtx),
+    hasDialogue: Boolean(npc.dialogue),
+    acceptsItems: Boolean(npc.useItem && npc.useItem.length > 0),
+  }));
+
+  const props: RoomPropView[] = [];
+  for (const prop of room.props ?? []) {
+    if (prop.visibleIf && !check(prop.visibleIf)) {
+      continue;
     }
-    return {
-      id: npc.id,
-      name: npc.name,
-      description: npc.description,
+    const actions: RoomPropActionView[] = [];
+    for (const action of prop.actions) {
+      if (action.visibleIf && !check(action.visibleIf)) {
+        continue;
+      }
+      const actionView: RoomPropActionView = {
+        id: action.id,
+        label: action.label,
+      };
+      if (action.requires && !check(action.requires)) {
+        actionView.locked = true;
+      }
+      actions.push(actionView);
+    }
+
+    const propView: RoomPropView = {
+      id: prop.id,
+      name: prop.name,
+      description: renderTemplate(prop.description, templateCtx),
+      actions,
+      acceptsItems: Boolean(prop.useItem && prop.useItem.length > 0),
     };
-  });
+
+    if (prop.puzzle) {
+      const solved = prop.puzzle.solvedFlag
+        ? Boolean(
+            readFlag(src.bundle, src.state, playerId, prop.puzzle.solvedFlag),
+          )
+        : false;
+      const progress = Object.hasOwn(player.puzzleProgress, prop.id)
+        ? [...(player.puzzleProgress[prop.id] ?? [])]
+        : [];
+      const puzzleView: RoomPropPuzzleView = {
+        kind: prop.puzzle.kind,
+        progress,
+        solved,
+      };
+      if (prop.puzzle.prompt !== undefined) {
+        puzzleView.prompt = renderTemplate(prop.puzzle.prompt, templateCtx);
+      }
+      if (prop.puzzle.kind === 'sequence') {
+        puzzleView.options = [...prop.puzzle.options];
+      }
+      propView.puzzle = puzzleView;
+    }
+
+    props.push(propView);
+  }
+
+  const hasSearchEvent = Object.values(src.bundle.events ?? {}).some(
+    (ev) =>
+      ev.trigger.type === 'search' &&
+      (ev.trigger.room === undefined || ev.trigger.room === room.id),
+  );
+  const searchable = Boolean(
+    (room.searchEffects && room.searchEffects.length > 0) || hasSearchEvent,
+  );
 
   const view: RoomView = {
     id: room.id,
     name: room.name,
     areaId: area.id,
     areaName: area.name,
-    description: room.description,
+    description: resolveRoomDescription(room, check, templateCtx),
     exits,
     items,
     npcs,
+    props,
+    searchable,
   };
   if (area.description !== undefined) {
     view.areaDescription = area.description;

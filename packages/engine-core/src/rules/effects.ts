@@ -6,11 +6,19 @@ import type {
   StatDef,
   WorldBundle,
 } from '../content/types';
-import type { EffectHandler } from '../engine/context';
-import { requirePlayer } from '../engine/events';
+import type { EffectContext, EffectHandler } from '../engine/context';
+import {
+  getPropStateValue,
+  requireClueDef,
+  requireDialogueDef,
+  requirePlayer,
+  requireQuestDef,
+} from '../engine/events';
+import { nextRandom } from '../rng';
 import type { LogStyle } from '../state/types';
 import { countItem } from '../systems/inventory';
 import { getStat, getStatMax } from '../systems/stats';
+import { renderTemplate } from '../systems/template';
 import { isGlobalFlag } from './exprScope';
 
 function requireMutableStatDef(bundle: WorldBundle, statId: Id): StatDef {
@@ -24,16 +32,95 @@ function requireMutableStatDef(bundle: WorldBundle, statId: Id): StatDef {
   return def;
 }
 
+export function completeQuestWithEffects(
+  questId: Id,
+  ctx: EffectContext,
+): void {
+  const player = requirePlayer(ctx.state, ctx.playerId);
+  const record = Object.hasOwn(player.quests, questId)
+    ? player.quests[questId]
+    : undefined;
+  if (!record || record.status !== 'active') {
+    return;
+  }
+  const quest = requireQuestDef(ctx.bundle, questId);
+  ctx.emit({
+    type: 'questCompleted',
+    playerId: ctx.playerId,
+    quest: questId,
+  });
+  ctx.emit({
+    type: 'log',
+    playerId: ctx.playerId,
+    text: `完成任务：${quest.title}`,
+    style: 'important',
+  });
+  if (quest.onComplete && quest.onComplete.length > 0) {
+    ctx.run(quest.onComplete);
+  }
+}
+
+export function advanceQuestStageWithEffects(
+  questId: Id,
+  targetStageId: Id | undefined,
+  ctx: EffectContext,
+): void {
+  const player = requirePlayer(ctx.state, ctx.playerId);
+  const record = Object.hasOwn(player.quests, questId)
+    ? player.quests[questId]
+    : undefined;
+  if (!record || record.status !== 'active') {
+    return;
+  }
+  const quest = requireQuestDef(ctx.bundle, questId);
+  const currentStage = quest.stages.find((s) => s.id === record.stageId);
+
+  let nextStageId = targetStageId;
+  if (!nextStageId) {
+    if (currentStage?.next) {
+      nextStageId = currentStage.next;
+    } else if (currentStage) {
+      const idx = quest.stages.indexOf(currentStage);
+      if (idx >= 0 && idx + 1 < quest.stages.length) {
+        nextStageId = quest.stages[idx + 1]!.id;
+      }
+    }
+  }
+
+  if (!nextStageId) {
+    completeQuestWithEffects(questId, ctx);
+    return;
+  }
+
+  const nextStage = quest.stages.find((s) => s.id === nextStageId);
+  if (!nextStage) {
+    throw new Error(`任务「${questId}」不存在阶段：${nextStageId}`);
+  }
+  ctx.emit({
+    type: 'questAdvanced',
+    playerId: ctx.playerId,
+    quest: questId,
+    stageId: nextStage.id,
+  });
+  ctx.emit({
+    type: 'log',
+    playerId: ctx.playerId,
+    text: `任务进展：${quest.title} — ${nextStage.title}`,
+    style: 'system',
+  });
+}
+
 export const builtinEffects: Record<string, EffectHandler> = {
   text(params, ctx) {
     if (typeof params.text !== 'string') {
       throw new Error('效果 text 缺少 text 字符串');
     }
     const style = (params.style as LogStyle | undefined) ?? 'normal';
+    const rendered = renderTemplate(params.text, ctx);
     ctx.emit({
       type: 'log',
       playerId: ctx.playerId,
-      text: params.text,
+      text: rendered,
       style,
     });
   },
@@ -104,7 +191,11 @@ export const builtinEffects: Record<string, EffectHandler> = {
   },
 
   addStat(params, ctx) {
-    if (typeof params.stat !== 'string' || typeof params.amount !== 'number') {
+    if (
+      typeof params.stat !== 'string' ||
+      typeof params.amount !== 'number' ||
+      !Number.isFinite(params.amount)
+    ) {
       throw new Error('效果 addStat 参数无效');
     }
     const statDef = requireMutableStatDef(ctx.bundle, params.stat);
@@ -131,7 +222,11 @@ export const builtinEffects: Record<string, EffectHandler> = {
   },
 
   setStat(params, ctx) {
-    if (typeof params.stat !== 'string' || typeof params.value !== 'number') {
+    if (
+      typeof params.stat !== 'string' ||
+      typeof params.value !== 'number' ||
+      !Number.isFinite(params.value)
+    ) {
       throw new Error('效果 setStat 参数无效');
     }
     requireMutableStatDef(ctx.bundle, params.stat);
@@ -180,5 +275,169 @@ export const builtinEffects: Record<string, EffectHandler> = {
     } else if (Array.isArray(params.else)) {
       ctx.run(params.else as Effect[]);
     }
+  },
+
+  addClue(params, ctx) {
+    if (typeof params.clue !== 'string') {
+      throw new Error('效果 addClue 缺少 clue 字段');
+    }
+    const player = requirePlayer(ctx.state, ctx.playerId);
+    if (Object.hasOwn(player.clues, params.clue)) {
+      return;
+    }
+    const clueDef = requireClueDef(ctx.bundle, params.clue);
+    ctx.emit({
+      type: 'clueAdded',
+      playerId: ctx.playerId,
+      clue: clueDef.id,
+    });
+    ctx.emit({
+      type: 'log',
+      playerId: ctx.playerId,
+      text: `发现线索：${clueDef.title}`,
+      style: 'important',
+    });
+  },
+
+  startQuest(params, ctx) {
+    if (typeof params.quest !== 'string') {
+      throw new Error('效果 startQuest 缺少 quest 字段');
+    }
+    const player = requirePlayer(ctx.state, ctx.playerId);
+    if (Object.hasOwn(player.quests, params.quest)) {
+      return;
+    }
+    const quest = requireQuestDef(ctx.bundle, params.quest);
+    const firstStage = quest.stages[0];
+    if (!firstStage) {
+      throw new Error(`任务「${quest.id}」缺少阶段定义`);
+    }
+    ctx.emit({
+      type: 'questStarted',
+      playerId: ctx.playerId,
+      quest: quest.id,
+      stageId: firstStage.id,
+    });
+    ctx.emit({
+      type: 'log',
+      playerId: ctx.playerId,
+      text: `接取任务：${quest.title}`,
+      style: 'important',
+    });
+  },
+
+  advanceQuest(params, ctx) {
+    if (typeof params.quest !== 'string') {
+      throw new Error('效果 advanceQuest 缺少 quest 字段');
+    }
+    const stageId = typeof params.stage === 'string' ? params.stage : undefined;
+    advanceQuestStageWithEffects(params.quest, stageId, ctx);
+  },
+
+  completeQuest(params, ctx) {
+    if (typeof params.quest !== 'string') {
+      throw new Error('效果 completeQuest 缺少 quest 字段');
+    }
+    completeQuestWithEffects(params.quest, ctx);
+  },
+
+  startDialogue(params, ctx) {
+    if (typeof params.dialogue !== 'string') {
+      throw new Error('效果 startDialogue 缺少 dialogue 字段');
+    }
+    const dlg = requireDialogueDef(ctx.bundle, params.dialogue);
+    const nodeId = typeof params.node === 'string' ? params.node : dlg.start;
+    const node = Object.hasOwn(dlg.nodes, nodeId) ? dlg.nodes[nodeId] : undefined;
+    if (!node) {
+      throw new Error(`对话「${dlg.id}」缺少节点：${nodeId}`);
+    }
+    ctx.emit({
+      type: 'dialogueStarted',
+      playerId: ctx.playerId,
+      dialogueId: dlg.id,
+      nodeId: node.id,
+    });
+    if (node.effects && node.effects.length > 0) {
+      ctx.run(node.effects);
+    }
+  },
+
+  setPropState(params, ctx) {
+    if (
+      typeof params.prop !== 'string' ||
+      typeof params.key !== 'string' ||
+      params.value === undefined
+    ) {
+      throw new Error('效果 setPropState 参数无效');
+    }
+    ctx.emit({
+      type: 'propStateSet',
+      prop: params.prop,
+      key: params.key,
+      value: params.value as FlagValue,
+    });
+  },
+
+  incPropState(params, ctx) {
+    if (typeof params.prop !== 'string' || typeof params.key !== 'string') {
+      throw new Error('效果 incPropState 参数无效');
+    }
+    const delta =
+      typeof params.delta === 'number' && Number.isFinite(params.delta)
+        ? params.delta
+        : 1;
+    const prev = getPropStateValue(ctx.state, params.prop, params.key);
+    const base = typeof prev === 'number' && Number.isFinite(prev) ? prev : 0;
+    ctx.emit({
+      type: 'propStateSet',
+      prop: params.prop,
+      key: params.key,
+      value: base + delta,
+    });
+  },
+
+  randomBranch(params, ctx) {
+    if (!Array.isArray(params.branches) || params.branches.length === 0) {
+      throw new Error('效果 randomBranch 缺少 branches 数组');
+    }
+    const branches = params.branches as Array<{
+      weight?: number;
+      effects: Effect[];
+    }>;
+    const weights = branches.map((b) =>
+      typeof b.weight === 'number' && Number.isFinite(b.weight) && b.weight > 0
+        ? b.weight
+        : 1,
+    );
+    const total = weights.reduce((sum, w) => sum + w, 0);
+    if (total <= 0) {
+      return;
+    }
+    let roll = nextRandom(ctx.rng) * total;
+    for (let i = 0; i < branches.length; i += 1) {
+      roll -= weights[i]!;
+      if (roll <= 0 || i === branches.length - 1) {
+        const chosen = branches[i]!;
+        if (Array.isArray(chosen.effects) && chosen.effects.length > 0) {
+          ctx.run(chosen.effects);
+        }
+        return;
+      }
+    }
+  },
+
+  waitHours(params, ctx) {
+    if (
+      typeof params.hours !== 'number' ||
+      !Number.isFinite(params.hours) ||
+      params.hours <= 0
+    ) {
+      throw new Error('效果 waitHours 参数无效');
+    }
+    const ticks = Math.max(
+      1,
+      Math.round(params.hours * ctx.bundle.manifest.time.ticksPerHour),
+    );
+    ctx.emit({ type: 'timeAdvanced', ticks });
   },
 };

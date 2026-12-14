@@ -8,6 +8,23 @@ export interface LogEntry {
   style: LogStyle;
 }
 
+export interface PlayerClueRecord {
+  discoveredAt: number;
+}
+
+export interface PlayerQuestRecord {
+  status: 'active' | 'completed';
+  stageId: Id;
+  startedAt: number;
+  completedAt?: number;
+}
+
+export interface ActiveDialogueState {
+  dialogueId: Id;
+  nodeId: Id;
+  npcId?: Id;
+}
+
 export interface PlayerState {
   id: Id;
   name: string;
@@ -19,12 +36,18 @@ export interface PlayerState {
   flags: Record<Id, FlagValue>;
   visitedRooms: Record<Id, true>;
   log: LogEntry[];
+  clues: Record<Id, PlayerClueRecord>;
+  quests: Record<Id, PlayerQuestRecord>;
+  triggeredEvents: Record<Id, true>;
+  activeDialogue: ActiveDialogueState | null;
+  puzzleProgress: Record<Id, string[]>;
 }
 
 export interface WorldState {
   tick: number;
   flags: Record<Id, FlagValue>;
   roomItems: Record<Id, ItemStack[]>;
+  propStates: Record<Id, Record<string, FlagValue>>;
 }
 
 export interface GameState {

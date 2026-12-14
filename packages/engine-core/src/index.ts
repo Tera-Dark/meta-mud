@@ -10,8 +10,14 @@ export {
 export type { BinaryOp, CompiledExpr, ExprNode, UnaryOp } from './expr';
 export type {
   AreaDef,
+  ClueDef,
   Condition,
+  ConditionalText,
+  DialogueChoiceDef,
+  DialogueDef,
+  DialogueNodeDef,
   Effect,
+  EventTrigger,
   ExitDef,
   FlagValue,
   Id,
@@ -19,19 +25,31 @@ export type {
   ItemStack,
   ModifierDef,
   NpcDef,
+  NpcScheduleDef,
+  PropActionDef,
+  PropDef,
+  PropPuzzleDef,
+  QuestDef,
+  QuestObjectiveDef,
+  QuestStageDef,
   RarityDef,
   RoomDef,
   SlotDef,
   StatDef,
   ThemeDef,
+  UseItemReactionDef,
   WorldBundle,
+  WorldEventDef,
   WorldManifest,
 } from './content/types';
 export { LOG_LIMIT } from './state/types';
 export type {
+  ActiveDialogueState,
   GameState,
   LogEntry,
   LogStyle,
+  PlayerClueRecord,
+  PlayerQuestRecord,
   PlayerState,
   WorldState,
 } from './state/types';
@@ -48,8 +66,12 @@ export {
   isCompassDir,
 } from './systems/mapLayout';
 export type { CompassDir } from './systems/mapLayout';
+export { renderTemplate, resolveRoomDescription } from './systems/template';
+export { getRoomVisibleNpcs } from './systems/npcs';
 export { builtinCommands } from './commands';
 export type { Command } from './commands/types';
+export { parseTextCommand } from './commands/parseText';
+export type { ParseTextResult } from './commands/parseText';
 export type { RarityView, StatModifierView } from './view/helpers';
 export { getAreaMapView } from './view/mapView';
 export type {
@@ -64,6 +86,9 @@ export type {
   RoomExitView,
   RoomItemView,
   RoomNpcView,
+  RoomPropActionView,
+  RoomPropPuzzleView,
+  RoomPropView,
   RoomView,
 } from './view/roomView';
 export { getPlayerView } from './view/playerView';
@@ -73,6 +98,19 @@ export type {
   PlayerStatView,
   PlayerView,
 } from './view/playerView';
+export { getQuestView } from './view/questView';
+export type {
+  QuestItemView,
+  QuestObjectiveView,
+  QuestView,
+} from './view/questView';
+export { getClueView } from './view/clueView';
+export type { ClueItemView, ClueView } from './view/clueView';
+export { getDialogueView } from './view/dialogueView';
+export type {
+  ActiveDialogueView,
+  DialogueChoiceView,
+} from './view/dialogueView';
 export { applyEvent } from './engine/events';
 export type { GameEvent } from './engine/events';
 export type {

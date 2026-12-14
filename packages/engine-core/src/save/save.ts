@@ -4,11 +4,14 @@ import type {
   ItemStack,
   WorldBundle,
 } from '../content/types';
-import { fillMissingPlayerStats } from '../state/newGame';
+import { fillMissingPlayerStats, seedMissingPropStates } from '../state/newGame';
 import type {
+  ActiveDialogueState,
   GameState,
   LogEntry,
   LogStyle,
+  PlayerClueRecord,
+  PlayerQuestRecord,
   PlayerState,
   WorldState,
 } from '../state/types';
@@ -271,6 +274,199 @@ function cleanEquipment(
   return equipment;
 }
 
+function cleanClues(
+  rawClues: unknown,
+  bundle: WorldBundle,
+  warnings: string[],
+): Record<Id, PlayerClueRecord> {
+  if (rawClues === undefined) {
+    return {};
+  }
+  if (!isRecord(rawClues)) {
+    throw new SaveLoadError('不是有效的存档文件');
+  }
+  const result: Record<Id, PlayerClueRecord> = {};
+  const clueDefs = bundle.clues ?? {};
+  const idRenames = bundle.manifest.idRenames;
+  for (const [rawId, val] of Object.entries(rawClues)) {
+    if (!isRecord(val) || typeof val.discoveredAt !== 'number' || !Number.isFinite(val.discoveredAt)) {
+      throw new SaveLoadError('不是有效的存档文件');
+    }
+    const clueId = applyRename(rawId, idRenames);
+    if (!Object.hasOwn(clueDefs, clueId)) {
+      warnings.push(`线索「${clueId}」已不存在，已移除`);
+      continue;
+    }
+    setOwnProp(result, clueId, { discoveredAt: val.discoveredAt });
+  }
+  return result;
+}
+
+function cleanQuests(
+  rawQuests: unknown,
+  bundle: WorldBundle,
+  warnings: string[],
+): Record<Id, PlayerQuestRecord> {
+  if (rawQuests === undefined) {
+    return {};
+  }
+  if (!isRecord(rawQuests)) {
+    throw new SaveLoadError('不是有效的存档文件');
+  }
+  const result: Record<Id, PlayerQuestRecord> = {};
+  const questDefs = bundle.quests ?? {};
+  const idRenames = bundle.manifest.idRenames;
+  for (const [rawId, val] of Object.entries(rawQuests)) {
+    if (
+      !isRecord(val) ||
+      (val.status !== 'active' && val.status !== 'completed') ||
+      typeof val.stageId !== 'string' ||
+      typeof val.startedAt !== 'number' ||
+      !Number.isFinite(val.startedAt) ||
+      (val.completedAt !== undefined &&
+        (typeof val.completedAt !== 'number' || !Number.isFinite(val.completedAt)))
+    ) {
+      throw new SaveLoadError('不是有效的存档文件');
+    }
+    const questId = applyRename(rawId, idRenames);
+    const def = Object.hasOwn(questDefs, questId) ? questDefs[questId] : undefined;
+    if (!def || def.stages.length === 0) {
+      warnings.push(`任务「${questId}」已不存在，已移除`);
+      continue;
+    }
+    const validStage = def.stages.some((s) => s.id === val.stageId)
+      ? val.stageId
+      : def.stages[0]!.id;
+    const rec: PlayerQuestRecord = {
+      status: val.status,
+      stageId: validStage,
+      startedAt: val.startedAt,
+    };
+    if (val.completedAt !== undefined) {
+      rec.completedAt = val.completedAt;
+    }
+    setOwnProp(result, questId, rec);
+  }
+  return result;
+}
+
+function cleanTriggeredEvents(
+  rawTriggered: unknown,
+  bundle: WorldBundle,
+): Record<Id, true> {
+  if (rawTriggered === undefined) {
+    return {};
+  }
+  if (!isRecord(rawTriggered)) {
+    throw new SaveLoadError('不是有效的存档文件');
+  }
+  const result: Record<Id, true> = {};
+  const eventDefs = bundle.events ?? {};
+  const idRenames = bundle.manifest.idRenames;
+  for (const [rawId, val] of Object.entries(rawTriggered)) {
+    if (val !== true) {
+      throw new SaveLoadError('不是有效的存档文件');
+    }
+    const eventId = applyRename(rawId, idRenames);
+    if (Object.hasOwn(eventDefs, eventId)) {
+      setOwnProp(result, eventId, true);
+    }
+  }
+  return result;
+}
+
+function cleanActiveDialogue(
+  rawDialogue: unknown,
+  bundle: WorldBundle,
+): ActiveDialogueState | null {
+  if (rawDialogue === undefined || rawDialogue === null) {
+    return null;
+  }
+  if (
+    !isRecord(rawDialogue) ||
+    typeof rawDialogue.dialogueId !== 'string' ||
+    typeof rawDialogue.nodeId !== 'string' ||
+    (rawDialogue.npcId !== undefined && typeof rawDialogue.npcId !== 'string')
+  ) {
+    throw new SaveLoadError('不是有效的存档文件');
+  }
+  const idRenames = bundle.manifest.idRenames;
+  const dialogueId = applyRename(rawDialogue.dialogueId, idRenames);
+  const dialogues = bundle.dialogues ?? {};
+  const def = Object.hasOwn(dialogues, dialogueId) ? dialogues[dialogueId] : undefined;
+  if (!def || !Object.hasOwn(def.nodes, rawDialogue.nodeId)) {
+    return null;
+  }
+  const next: ActiveDialogueState = {
+    dialogueId,
+    nodeId: rawDialogue.nodeId,
+  };
+  if (rawDialogue.npcId !== undefined) {
+    next.npcId = applyRename(rawDialogue.npcId, idRenames);
+  }
+  return next;
+}
+
+function cleanPuzzleProgress(
+  rawProgress: unknown,
+  bundle: WorldBundle,
+): Record<Id, string[]> {
+  if (rawProgress === undefined) {
+    return {};
+  }
+  if (!isRecord(rawProgress)) {
+    throw new SaveLoadError('不是有效的存档文件');
+  }
+  const validPropIds = new Set<Id>();
+  for (const room of Object.values(bundle.rooms)) {
+    for (const prop of room.props ?? []) {
+      validPropIds.add(prop.id);
+    }
+  }
+  const result: Record<Id, string[]> = {};
+  const idRenames = bundle.manifest.idRenames;
+  for (const [rawId, steps] of Object.entries(rawProgress)) {
+    if (!Array.isArray(steps) || !steps.every((s) => typeof s === 'string')) {
+      throw new SaveLoadError('不是有效的存档文件');
+    }
+    const propId = applyRename(rawId, idRenames);
+    if (validPropIds.has(propId)) {
+      setOwnProp(result, propId, [...steps]);
+    }
+  }
+  return result;
+}
+
+function cleanPropStates(
+  rawPropStates: unknown,
+  bundle: WorldBundle,
+): Record<Id, Record<string, FlagValue>> {
+  const result: Record<Id, Record<string, FlagValue>> = {};
+  if (rawPropStates !== undefined) {
+    if (!isRecord(rawPropStates)) {
+      throw new SaveLoadError('不是有效的存档文件');
+    }
+    const validPropIds = new Set<Id>();
+    for (const room of Object.values(bundle.rooms)) {
+      for (const prop of room.props ?? []) {
+        validPropIds.add(prop.id);
+      }
+    }
+    const idRenames = bundle.manifest.idRenames;
+    for (const [rawId, rawStateMap] of Object.entries(rawPropStates)) {
+      if (!isRecord(rawStateMap)) {
+        throw new SaveLoadError('不是有效的存档文件');
+      }
+      const propId = applyRename(rawId, idRenames);
+      if (validPropIds.has(propId)) {
+        setOwnProp(result, propId, cloneFlags(rawStateMap));
+      }
+    }
+  }
+  seedMissingPropStates(bundle, result);
+  return result;
+}
+
 function cleanPlayer(
   rawPlayer: unknown,
   bundle: WorldBundle,
@@ -338,6 +534,11 @@ function cleanPlayer(
     flags: cloneFlags(rawPlayer.flags),
     visitedRooms,
     log: cleanLog(rawPlayer.log),
+    clues: cleanClues(rawPlayer.clues, bundle, warnings),
+    quests: cleanQuests(rawPlayer.quests, bundle, warnings),
+    triggeredEvents: cleanTriggeredEvents(rawPlayer.triggeredEvents, bundle),
+    activeDialogue: cleanActiveDialogue(rawPlayer.activeDialogue, bundle),
+    puzzleProgress: cleanPuzzleProgress(rawPlayer.puzzleProgress, bundle),
   };
 
   // 在清理完装备之后补默认属性，确保 resource 上限能读取有效装备修正器
@@ -498,6 +699,7 @@ export function loadSave(json: string, bundle: WorldBundle): LoadSaveResult {
       bundle,
       warnRemovedItem,
     ),
+    propStates: cleanPropStates(rawState.world.propStates, bundle),
   };
 
   const oldWorldVersion =

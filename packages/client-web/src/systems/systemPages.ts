@@ -3,6 +3,8 @@ export type SystemPageId =
   | 'map'
   | 'character'
   | 'inventory'
+  | 'quests'
+  | 'clues'
   | 'system';
 
 export interface SystemPageDef {
@@ -19,6 +21,8 @@ export const SYSTEM_PAGES: readonly SystemPageDef[] = [
   { id: 'map', defaultLabel: '地图', termKey: 'map' },
   { id: 'character', defaultLabel: '人物', termKey: 'character' },
   { id: 'inventory', defaultLabel: '行囊', termKey: 'inventory' },
+  { id: 'quests', defaultLabel: '任务', termKey: 'quests' },
+  { id: 'clues', defaultLabel: '线索', termKey: 'clues' },
   { id: 'system', defaultLabel: '系统', termKey: 'system' },
 ];
 

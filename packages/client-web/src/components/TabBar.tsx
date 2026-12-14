@@ -9,9 +9,10 @@ export interface TabBarProps {
   activeTab: SystemPageId;
   onChange(tab: SystemPageId): void;
   pages: readonly ResolvedSystemPage[];
+  badges?: Partial<Record<SystemPageId, number>>;
 }
 
-export function TabBar({ activeTab, onChange, pages }: TabBarProps) {
+export function TabBar({ activeTab, onChange, pages, badges }: TabBarProps) {
   return (
     <nav
       className="tab-bar"
@@ -20,6 +21,7 @@ export function TabBar({ activeTab, onChange, pages }: TabBarProps) {
     >
       {pages.map((page) => {
         const active = activeTab === page.id;
+        const badge = badges?.[page.id];
         return (
           <button
             key={page.id}
@@ -28,7 +30,12 @@ export function TabBar({ activeTab, onChange, pages }: TabBarProps) {
             aria-pressed={active}
             onClick={() => onChange(page.id)}
           >
-            {page.label}
+            <span className="tab-btn-label">{page.label}</span>
+            {badge !== undefined && badge > 0 && (
+              <span className="tab-badge" aria-label={`${page.label} ${badge} 项`}>
+                {badge}
+              </span>
+            )}
           </button>
         );
       })}

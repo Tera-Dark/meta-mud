@@ -7,6 +7,50 @@ rooms:
     name: 广场
     pos: { x: 0, y: 0 }
     description: 镇心是一片被岁月磨得发亮的青石广场，几株老槐树在微风里沙沙作响。北面客栈挑出的酒旗半卷半舒，东望则能看见斑驳的镇东城门，四方街巷由此向八方延展。
+    descriptions:
+      - when:
+          all:
+            - flag: stele_solved
+            - flag: cellar_found
+        text: 青石广场上古碑暗纹微亮，角落那块松动的石板也已掀开，露出一条幽暗向下的石阶。
+      - when:
+          flag: cellar_found
+        text: 青石广场四通八达，角落里那块松动的石板已被照破掀开，露出一道通向「下·地窖」的幽暗台阶。
+      - when:
+          flag: stele_solved
+        text: 青石广场中央的古石碑已然开启凹槽，微风拂过老槐树梢，似乎仍有暗门待人以火光寻觅。
+    searchEffects:
+      - if:
+          cond:
+            flag: square_searched
+          then:
+            - text: 你沿着青石板与槐树根又巡视了一遍，广场四周再无新的暗记。
+          else:
+            - setFlag: square_searched
+            - text:
+                text: 你蹲身擦去青石碑底座青苔，见其上刻着一行细字：“听松之处，风声作答；若求地窖，当以火照。”
+                style: important
+    props:
+      - id: prop.square.stele
+        name: 青石古碑
+        description: 立在广场老槐树下的一方风化青石碑，碑身中央留着一道两字大小的浅凹槽，似在等待某句口令。
+        actions:
+          - id: inspect
+            label: 拂尘细看
+            effects:
+              - text: 碑额刻着“听松之处，风声作答”八字；若不知晓典故，可去南街寻说书先生打听。
+        puzzle:
+          kind: code
+          prompt: 对准青石碑凹槽输入两字口令
+          answers: [松风, songfeng]
+          solvedFlag: stele_solved
+          wrongEffects:
+            - text: 青石古碑毫无动静，似乎所言并非此二字。
+          solvedEffects:
+            - addClue: clue.stele_cipher
+            - text:
+                text: 古碑轻鸣一声，浅凹槽中缓缓浮现出“松风”二字真印！
+                style: important
     exits:
       - dir: 北
         to: room.inn
@@ -91,6 +135,9 @@ rooms:
         to: room.square
       - dir: 西
         to: room.inn
+    items:
+      - item: item.rope
+        count: 1
     npcs:
       - npc.blacksmith
   - id: room.well
@@ -107,6 +154,23 @@ rooms:
     items:
       - item: item.jade
         count: 1
+    props:
+      - id: prop.well.ancient_well
+        name: 六角古井
+        description: 一口井沿被麻绳勒出深痕的青石六角古井，幽暗水面下隐约似有金属反光。
+        actions:
+          - id: peer
+            label: 俯身探看
+            effects:
+              - text: 井底石台上压着一面铜牌，隔着两丈深水，须用结实的麻绳方能垂吊勾起。
+        useItem:
+          - item: item.rope
+            consume: false
+            effects:
+              - addClue: clue.well_inscription
+              - text:
+                  text: 你将麻绳井绳垂入井底套住铜牌拉起，牌面清晰铭刻着地窖暗格顺序：「青龙 → 白虎 → 朱雀」。
+                  style: important
   - id: room.teahouse
     name: 松风茶寮
     pos: { x: 1, y: 1 }
@@ -129,3 +193,26 @@ rooms:
     items:
       - item: item.key
         count: 1
+    props:
+      - id: prop.cellar.mechanism
+        name: 四象暗格
+        description: 砌在青砖墙腰里的一处方形暗格，正中并列嵌着青龙、白虎、朱雀、玄武四枚石钮。
+        actions:
+          - id: check_slots
+            label: 查验刻纹
+            effects:
+              - text: 暗格旁的石壁斑驳，依稀辨得须按特定顺序依次按下前三枚石钮方能启锁。
+        puzzle:
+          kind: sequence
+          prompt: 依循井底铜牌线索，依次按下四象石钮
+          options: [青龙, 白虎, 朱雀, 玄武]
+          steps: [青龙, 白虎, 朱雀]
+          resetOnWrong: true
+          wrongEffects:
+            - text: 一声机括脆响，石钮弹回原位，顺序似乎有误。
+          solvedFlag: mechanism_solved
+          solvedEffects:
+            - giveItem: item.medallion
+            - text:
+                text: 随着“青龙、白虎、朱雀”次第沉下，青砖暗格轰然弹开，你取得了一枚「松风旧令」！
+                style: important

@@ -2,12 +2,29 @@ npcs:
   - id: npc.waiter
     name: 店小二
     description: 肩搭白巾、眉眼精明的客栈店小二，整日里招呼南来北往的江湖客，对镇上的风吹草动最是留心。
+    dialogue: dlg.waiter
   - id: npc.doctor
     name: 坐堂郎中
     description: 须发斑白的回春药铺老郎中，正低头分拣晒干的三七与白芷，说话慢条斯理却极有见识。
+    dialogue: dlg.doctor
   - id: npc.storyteller
     name: 说书先生
-    description: 手持醒木与折扇的青衫说书人，常在长街树荫下开讲各路门派轶事，引得路人驻足聆听。
+    description: 手持醒木与折扇的青衫说书人，常在长街树荫与茶寮间开讲各路门派轶事，引得路人驻足聆听。
+    dialogue: dlg.storyteller
+    schedule:
+      - hours: [0, 1, 2, 3, 4, 5, 6, 7]
+        room: room.street
+      - hours: [8, 9, 10, 11]
+        room: room.teahouse
   - id: npc.blacksmith
     name: 老铁匠
     description: 袒露半肩古铜臂膀的老铁匠，虎口布满厚茧，眼神沉静地盯着炉火，随手一锤便能震出火星四溅。
+    dialogue: dlg.blacksmith
+    useItem:
+      - item: item.jade
+        consume: false
+        effects:
+          - addClue: clue.jade_origin
+          - text:
+              text: 老铁匠接过旧玉佩对着炉火仔细端详：“好成色！这云纹分明是松风门故物，地窖里的旧令或许正与它相配。”
+              style: important

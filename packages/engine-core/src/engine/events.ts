@@ -1,8 +1,11 @@
 import type {
+  ClueDef,
+  DialogueDef,
   FlagValue,
   Id,
   ItemDef,
   ItemStack,
+  QuestDef,
   RoomDef,
   WorldBundle,
 } from '../content/types';
@@ -32,7 +35,24 @@ export type GameEvent =
       flag: Id;
       value: FlagValue;
     }
-  | { type: 'timeAdvanced'; ticks: number };
+  | { type: 'timeAdvanced'; ticks: number }
+  | { type: 'clueAdded'; playerId: Id; clue: Id }
+  | { type: 'questStarted'; playerId: Id; quest: Id; stageId: Id }
+  | { type: 'questAdvanced'; playerId: Id; quest: Id; stageId: Id }
+  | { type: 'questCompleted'; playerId: Id; quest: Id }
+  | { type: 'eventTriggered'; playerId: Id; eventId: Id }
+  | {
+      type: 'dialogueStarted';
+      playerId: Id;
+      dialogueId: Id;
+      nodeId: Id;
+      npcId?: Id;
+    }
+  | { type: 'dialogueMoved'; playerId: Id; nodeId: Id }
+  | { type: 'dialogueEnded'; playerId: Id }
+  | { type: 'propStateSet'; prop: Id; key: string; value: FlagValue }
+  | { type: 'puzzleProgressed'; playerId: Id; prop: Id; steps: string[] }
+  | { type: 'roomSearched'; playerId: Id; room: Id };
 
 export function findPlayer(
   state: GameState,
@@ -74,6 +94,37 @@ export function requireRoom(bundle: WorldBundle, roomId: Id): RoomDef {
   return room;
 }
 
+export function requireClueDef(bundle: WorldBundle, clueId: Id): ClueDef {
+  const clues = bundle.clues;
+  if (!clues || !Object.hasOwn(clues, clueId) || !clues[clueId]) {
+    throw new Error(`未知线索：${clueId}`);
+  }
+  return clues[clueId]!;
+}
+
+export function requireQuestDef(bundle: WorldBundle, questId: Id): QuestDef {
+  const quests = bundle.quests;
+  if (!quests || !Object.hasOwn(quests, questId) || !quests[questId]) {
+    throw new Error(`未知任务：${questId}`);
+  }
+  return quests[questId]!;
+}
+
+export function requireDialogueDef(
+  bundle: WorldBundle,
+  dialogueId: Id,
+): DialogueDef {
+  const dialogues = bundle.dialogues;
+  if (
+    !dialogues ||
+    !Object.hasOwn(dialogues, dialogueId) ||
+    !dialogues[dialogueId]
+  ) {
+    throw new Error(`未知对话：${dialogueId}`);
+  }
+  return dialogues[dialogueId]!;
+}
+
 export function getRoomStacks(
   state: GameState,
   roomId: Id,
@@ -81,6 +132,21 @@ export function getRoomStacks(
   return Object.hasOwn(state.world.roomItems, roomId)
     ? state.world.roomItems[roomId]
     : undefined;
+}
+
+export function getPropStateValue(
+  state: GameState,
+  propId: Id,
+  key: string,
+): FlagValue | undefined {
+  if (!Object.hasOwn(state.world.propStates, propId)) {
+    return undefined;
+  }
+  const propMap = state.world.propStates[propId];
+  if (!propMap || !Object.hasOwn(propMap, key)) {
+    return undefined;
+  }
+  return propMap[key];
 }
 
 /**
@@ -189,6 +255,116 @@ export function applyEvent(
 
     case 'timeAdvanced': {
       state.world.tick += ev.ticks;
+      return;
+    }
+
+    case 'clueAdded': {
+      const player = requirePlayer(state, ev.playerId);
+      requireClueDef(bundle, ev.clue);
+      if (!Object.hasOwn(player.clues, ev.clue)) {
+        player.clues[ev.clue] = { discoveredAt: state.world.tick };
+      }
+      return;
+    }
+
+    case 'questStarted': {
+      const player = requirePlayer(state, ev.playerId);
+      requireQuestDef(bundle, ev.quest);
+      player.quests[ev.quest] = {
+        status: 'active',
+        stageId: ev.stageId,
+        startedAt: state.world.tick,
+      };
+      return;
+    }
+
+    case 'questAdvanced': {
+      const player = requirePlayer(state, ev.playerId);
+      requireQuestDef(bundle, ev.quest);
+      const current = Object.hasOwn(player.quests, ev.quest)
+        ? player.quests[ev.quest]
+        : undefined;
+      if (current) {
+        current.stageId = ev.stageId;
+      }
+      return;
+    }
+
+    case 'questCompleted': {
+      const player = requirePlayer(state, ev.playerId);
+      requireQuestDef(bundle, ev.quest);
+      const current = Object.hasOwn(player.quests, ev.quest)
+        ? player.quests[ev.quest]
+        : undefined;
+      if (current) {
+        current.status = 'completed';
+        current.completedAt = state.world.tick;
+      }
+      return;
+    }
+
+    case 'eventTriggered': {
+      const player = requirePlayer(state, ev.playerId);
+      player.triggeredEvents[ev.eventId] = true;
+      return;
+    }
+
+    case 'dialogueStarted': {
+      const player = requirePlayer(state, ev.playerId);
+      const dlg = requireDialogueDef(bundle, ev.dialogueId);
+      if (!Object.hasOwn(dlg.nodes, ev.nodeId)) {
+        throw new Error(`未知对话节点：${ev.nodeId}`);
+      }
+      const next: PlayerState['activeDialogue'] = {
+        dialogueId: ev.dialogueId,
+        nodeId: ev.nodeId,
+      };
+      if (ev.npcId !== undefined) {
+        next.npcId = ev.npcId;
+      }
+      player.activeDialogue = next;
+      return;
+    }
+
+    case 'dialogueMoved': {
+      const player = requirePlayer(state, ev.playerId);
+      if (player.activeDialogue) {
+        const dlg = requireDialogueDef(bundle, player.activeDialogue.dialogueId);
+        if (!Object.hasOwn(dlg.nodes, ev.nodeId)) {
+          throw new Error(`未知对话节点：${ev.nodeId}`);
+        }
+        player.activeDialogue.nodeId = ev.nodeId;
+      }
+      return;
+    }
+
+    case 'dialogueEnded': {
+      const player = requirePlayer(state, ev.playerId);
+      player.activeDialogue = null;
+      return;
+    }
+
+    case 'propStateSet': {
+      let propMap = Object.hasOwn(state.world.propStates, ev.prop)
+        ? state.world.propStates[ev.prop]
+        : undefined;
+      if (!propMap) {
+        propMap = {};
+        state.world.propStates[ev.prop] = propMap;
+      }
+      propMap[ev.key] = ev.value;
+      return;
+    }
+
+    case 'puzzleProgressed': {
+      const player = requirePlayer(state, ev.playerId);
+      player.puzzleProgress[ev.prop] = [...ev.steps];
+      return;
+    }
+
+    case 'roomSearched': {
+      requirePlayer(state, ev.playerId);
+      requireRoom(bundle, ev.room);
       return;
     }
   }

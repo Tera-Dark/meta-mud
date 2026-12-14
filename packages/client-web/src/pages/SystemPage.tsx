@@ -5,6 +5,10 @@ import type { GameSession } from '../game/GameSession';
 export interface SystemPageProps {
   session: GameSession;
   title?: string;
+  showCommandBar?: boolean;
+  onToggleCommandBar?(enabled: boolean): void;
+  debugEnabled?: boolean;
+  onToggleDebug?(enabled: boolean): void;
   onImportState(state: GameState): Promise<void> | void;
   onBackToTitle(): Promise<void> | void;
 }
@@ -28,6 +32,10 @@ function readFileAsText(file: File): Promise<string> {
 export function SystemPage({
   session,
   title = '系统',
+  showCommandBar = true,
+  onToggleCommandBar,
+  debugEnabled = session.debug,
+  onToggleDebug,
   onImportState,
   onBackToTitle,
 }: SystemPageProps) {
@@ -147,6 +155,34 @@ export function SystemPage({
           <p className="system-slot-meta">当前使用：存档位 {session.slot}</p>
         </div>
       </div>
+
+      {(onToggleCommandBar || onToggleDebug) && (
+        <div className="panel-section">
+          <h2 className="panel-heading">界面与调试</h2>
+          <div className="system-toggle-list">
+            {onToggleCommandBar && (
+              <label className="system-toggle-item">
+                <input
+                  type="checkbox"
+                  checked={showCommandBar}
+                  onChange={(e) => onToggleCommandBar(e.target.checked)}
+                />
+                <span>显示经典 MUD 文字命令行</span>
+              </label>
+            )}
+            {onToggleDebug && (
+              <label className="system-toggle-item">
+                <input
+                  type="checkbox"
+                  checked={debugEnabled}
+                  onChange={(e) => onToggleDebug(e.target.checked)}
+                />
+                <span>开启调试模式（允许 goto、give、setflag 指令）</span>
+              </label>
+            )}
+          </div>
+        </div>
+      )}
 
       <div className="panel-section">
         <h2 className="panel-heading">存档与设置</h2>

@@ -64,7 +64,13 @@ test('getRoomView：只含可见出口、toName 仅对去过的房间给出、�
     },
   ]);
   expect(innView.npcs).toEqual([
-    { id: 'npc.waiter', name: '店小二', description: '勤快麻利的客栈店小二。' },
+    {
+      id: 'npc.waiter',
+      name: '店小二',
+      description: '勤快麻利的客栈店小二。',
+      hasDialogue: false,
+      acceptsItems: false,
+    },
   ]);
   expect(innView.exits).toEqual([
     { dir: '南', to: 'room.square', toName: '广场' },

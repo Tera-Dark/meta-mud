@@ -69,7 +69,7 @@ function hasStatDef(bundle: WorldBundle, statId: Id): boolean {
 export function createExprResolver(
   ctx: EvalContext,
 ): (path: string) => number | undefined {
-  const player = requirePlayer(ctx.state, ctx.playerId);
+  const getPlayer = () => requirePlayer(ctx.state, ctx.playerId);
 
   return (path: string): number | undefined => {
     if (path === 'time.hour') {
@@ -87,12 +87,12 @@ export function createExprResolver(
     if (path.startsWith('player.')) {
       const statId = path.slice(7);
       return hasStatDef(ctx.bundle, statId)
-        ? getStat(ctx.bundle, player, statId)
+        ? getStat(ctx.bundle, getPlayer(), statId)
         : undefined;
     }
     if (!path.includes('.')) {
       return hasStatDef(ctx.bundle, path)
-        ? getStat(ctx.bundle, player, path)
+        ? getStat(ctx.bundle, getPlayer(), path)
         : undefined;
     }
     return undefined;

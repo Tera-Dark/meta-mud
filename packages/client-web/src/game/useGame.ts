@@ -1,11 +1,17 @@
 import { useCallback, useRef, useSyncExternalStore } from 'react';
 import {
+  type ActiveDialogueView,
   type AreaMapView,
+  type ClueView,
   type LogEntry,
   type PlayerView,
+  type QuestView,
   type RoomView,
   getAreaMapView,
+  getClueView,
+  getDialogueView,
   getPlayerView,
+  getQuestView,
   getRoomView,
 } from '@mud/engine-core';
 import type { GameSession } from './GameSession';
@@ -14,6 +20,9 @@ export interface GameSnapshot {
   room: RoomView;
   player: PlayerView;
   map: AreaMapView;
+  quests: QuestView;
+  clues: ClueView;
+  dialogue: ActiveDialogueView | null;
   log: LogEntry[];
 }
 
@@ -23,6 +32,9 @@ function buildGameSnapshot(session: GameSession): GameSnapshot {
     room: getRoomView(session.engine, session.playerId),
     player: getPlayerView(session.engine, session.playerId),
     map: getAreaMapView(session.engine, session.playerId),
+    quests: getQuestView(session.engine, session.playerId),
+    clues: getClueView(session.engine, session.playerId),
+    dialogue: getDialogueView(session.engine, session.playerId),
     log: playerState ? playerState.log.slice() : [],
   };
 }

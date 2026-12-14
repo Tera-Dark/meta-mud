@@ -5,6 +5,7 @@ import type { RngHolder } from '../rng';
 import { builtinConditions, createConditionChecker } from '../rules/conditions';
 import { builtinEffects } from '../rules/effects';
 import type { GameState } from '../state/types';
+import { processPostDispatchTriggers } from '../systems/triggers';
 import type {
   CommandContext,
   CommandHandler,
@@ -49,7 +50,7 @@ function registerEntries<T>(
 export class Engine {
   readonly bundle: WorldBundle;
   private readonly _state: GameState;
-  private readonly debug: boolean;
+  private _debug: boolean;
   private readonly conditions = new Map<string, ConditionHandler>();
   private readonly effects = new Map<string, EffectHandler>();
   private readonly commands = new Map<string, CommandHandler>();
@@ -63,7 +64,7 @@ export class Engine {
   ) {
     this.bundle = bundle;
     this._state = state;
-    this.debug = opts?.debug ?? false;
+    this._debug = opts?.debug ?? false;
 
     registerEntries(this.conditions, builtinConditions);
     registerEntries(this.effects, builtinEffects);
@@ -80,6 +81,14 @@ export class Engine {
 
   get state(): GameState {
     return this._state;
+  }
+
+  get debug(): boolean {
+    return this._debug;
+  }
+
+  setDebug(enabled: boolean): void {
+    this._debug = enabled;
   }
 
   private createEvalContext(
@@ -100,30 +109,12 @@ export class Engine {
     return createConditionChecker(this.conditions, evalCtx);
   }
 
-  dispatch(cmd: Command): DispatchResult {
-    const handler = this.commands.get(cmd.type);
-    if (!handler) {
-      return { ok: false, error: `未知指令：${cmd.type}`, events: [] };
-    }
-
-    const rawPlayerId = 'playerId' in cmd ? cmd.playerId : undefined;
-    if (rawPlayerId !== undefined) {
-      if (
-        typeof rawPlayerId !== 'string' ||
-        !Object.hasOwn(this._state.players, rawPlayerId)
-      ) {
-        return {
-          ok: false,
-          error: `玩家不存在：${String(rawPlayerId)}`,
-          events: [],
-        };
-      }
-    }
-
-    const playerId = rawPlayerId ?? '';
+  private buildEffectContext(
+    playerId: Id,
+    events: GameEvent[],
+  ): EffectContext {
     const evalCtx = this.createEvalContext(playerId);
     const check = this.createCheck(evalCtx);
-    const events: GameEvent[] = [];
 
     const emit = (ev: GameEvent): void => {
       applyEvent(this._state, this.bundle, ev);
@@ -147,9 +138,37 @@ export class Engine {
       run,
     };
 
+    return effectCtx;
+  }
+
+  dispatch(cmd: Command): DispatchResult {
+    const handler = this.commands.get(cmd.type);
+    if (!handler) {
+      return { ok: false, error: `未知指令：${cmd.type}`, events: [] };
+    }
+
+    const rawPlayerId = 'playerId' in cmd ? cmd.playerId : undefined;
+    if (rawPlayerId !== undefined) {
+      if (
+        typeof rawPlayerId !== 'string' ||
+        !Object.hasOwn(this._state.players, rawPlayerId)
+      ) {
+        return {
+          ok: false,
+          error: `玩家不存在：${String(rawPlayerId)}`,
+          events: [],
+        };
+      }
+    }
+
+    const playerId = rawPlayerId ?? '';
+    const tickBefore = this._state.world.tick;
+    const events: GameEvent[] = [];
+    const effectCtx = this.buildEffectContext(playerId, events);
+
     const commandCtx: CommandContext = {
       ...effectCtx,
-      debug: this.debug,
+      debug: this._debug,
     };
 
     const rejection = handler(cmd, commandCtx);
@@ -160,6 +179,21 @@ export class Engine {
         );
       }
       return { ok: false, error: rejection, events: [] };
+    }
+
+    // 跳过离线大段补算的时间触发器，避免离线期间触发剧情
+    const isLargeCatchUpTick =
+      cmd.type === 'tick' &&
+      typeof cmd.ticks === 'number' &&
+      cmd.ticks > this.bundle.manifest.time.ticksPerHour;
+
+    if (!isLargeCatchUpTick && events.length > 0) {
+      processPostDispatchTriggers({
+        initialPlayerId: playerId,
+        events,
+        tickBeforeCommand: tickBefore,
+        createEffectContext: (pid) => this.buildEffectContext(pid, events),
+      });
     }
 
     for (const entry of [...this.listeners]) {

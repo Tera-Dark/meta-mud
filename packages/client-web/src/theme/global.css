@@ -1364,17 +1364,41 @@ button.minimap-node-current {
 }
 
 .tab-btn {
+  position: relative;
   min-height: 46px;
+  min-width: 0;
+  padding: 4px 2px;
   border: none;
   border-right: 1px solid var(--line);
   background: transparent;
   color: var(--ink-light);
   font-family: var(--font-title);
-  font-size: 15px;
+  font-size: 13px;
   font-weight: 700;
-  letter-spacing: 0.08em;
+  letter-spacing: 0.04em;
+  white-space: nowrap;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
   cursor: pointer;
   transition: background-color 140ms ease, color 140ms ease;
+}
+
+.tab-badge {
+  font-family: var(--font-body);
+  font-size: 10px;
+  line-height: 1;
+  padding: 2px 4px;
+  border-radius: 999px;
+  background-color: var(--accent);
+  color: var(--paper);
+  font-weight: 700;
+}
+
+.tab-btn-active .tab-badge {
+  background-color: var(--paper);
+  color: var(--accent);
 }
 
 .tab-btn:last-child {
@@ -1453,4 +1477,250 @@ button.minimap-node-current {
   color: var(--accent);
   border-left: 2px solid var(--accent);
   background-color: rgba(168, 50, 45, 0.06);
+}
+
+/* M2 叙事、物件解谜、任务、线索与命令行 */
+.scene-title-right {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.entity-card-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.prop-card-name {
+  font-family: var(--font-title);
+  font-size: 15px;
+  color: var(--ink);
+}
+
+.prop-actions-row,
+.prop-sequence-options,
+.clue-filter-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.prop-use-row,
+.prop-code-form,
+.command-bar {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.prop-select,
+.prop-code-input,
+.command-input {
+  flex: 1;
+  min-width: 0;
+  padding: 6px 8px;
+  border: 1px solid var(--line);
+  border-radius: 2px;
+  background-color: var(--paper);
+  color: var(--ink);
+  font-family: var(--font-body);
+  font-size: 13px;
+}
+
+.prop-puzzle-box {
+  padding: 8px 10px;
+  border: 1px dashed var(--line);
+  background-color: rgba(230, 217, 188, 0.28);
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.prop-puzzle-prompt,
+.prop-sequence-progress {
+  margin: 0;
+  font-size: 12px;
+  color: var(--ink-light);
+}
+
+.dialogue-box {
+  flex-shrink: 0;
+  margin: 0 12px;
+  padding: 12px 14px;
+  border: 1px solid var(--gold);
+  border-left: 3px solid var(--accent);
+  border-radius: 2px;
+  background-color: rgba(246, 239, 224, 0.96);
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.dialogue-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.dialogue-speaker {
+  font-family: var(--font-title);
+  font-size: 16px;
+  color: var(--accent);
+}
+
+.dialogue-text {
+  margin: 0;
+  font-size: 14px;
+  line-height: 1.65;
+  color: var(--ink);
+}
+
+.dialogue-choices {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.dialogue-choice-btn {
+  width: 100%;
+  justify-content: space-between;
+  text-align: left;
+  font-size: 13px;
+}
+
+.dialogue-choice-locked {
+  opacity: 0.72;
+}
+
+.choice-lock-tag {
+  font-size: 11px;
+  color: var(--accent);
+}
+
+.quest-card-list,
+.clue-card-list {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.quest-card,
+.clue-card {
+  padding: 12px;
+  border: 1px solid var(--line);
+  border-radius: 2px;
+  background-color: rgba(230, 217, 188, 0.24);
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.quest-card-head,
+.clue-card-head,
+.clue-page-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.quest-card-title,
+.clue-card-title {
+  margin: 0;
+  font-family: var(--font-title);
+  font-size: 16px;
+  color: var(--ink);
+}
+
+.quest-badge,
+.clue-category-tag {
+  font-size: 11px;
+  padding: 2px 6px;
+  border-radius: 2px;
+  border: 1px solid var(--gold);
+  color: var(--gold);
+  white-space: nowrap;
+}
+
+.quest-badge-done {
+  border-color: #2f6f4e;
+  color: #2f6f4e;
+}
+
+.quest-stage-box {
+  padding-top: 6px;
+  border-top: 1px dashed var(--line);
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.quest-stage-desc {
+  margin: 0;
+  font-size: 13px;
+  color: var(--ink-light);
+}
+
+.quest-objective-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.quest-objective {
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+  font-size: 13px;
+  color: var(--ink);
+}
+
+.quest-objective-done {
+  color: #2f6f4e;
+}
+
+.quest-check {
+  font-weight: 700;
+}
+
+.empty-hint {
+  margin: 0;
+  font-size: 14px;
+  color: var(--ink-light);
+}
+
+.command-bar-wrap {
+  flex-shrink: 0;
+  padding: 8px 12px;
+  border-top: 1px solid var(--line);
+  background-color: rgba(230, 217, 188, 0.35);
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.command-error {
+  margin: 0;
+  font-size: 12px;
+  color: var(--accent);
+}
+
+.system-toggle-list {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.system-toggle-item {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 14px;
+  color: var(--ink);
+  cursor: pointer;
 }

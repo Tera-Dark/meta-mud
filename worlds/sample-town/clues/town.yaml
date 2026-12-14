@@ -1,0 +1,17 @@
+clues:
+  - id: clue.waiter_rumor
+    title: 镇上怪事传闻
+    category: 镇上传闻
+    content: 客栈店小二提起，镇西北古井曾落下前人铜牌，需用铁匠铺里的麻绳井绳垂吊打捞；而广场青石古碑上亦刻有旧年暗记。
+  - id: clue.stele_cipher
+    title: 石碑“松风”密语
+    category: 石碑密语
+    content: 古碑所指“听松之处，风声作答”，正暗合东南山坡松风茶寮之名，口令便是「松风」二字。
+  - id: clue.well_inscription
+    title: 井底铜牌四象序
+    category: 机关图谱
+    content: 从古井打捞出的铜牌上清晰刻着地窖暗格的拨动顺序：「青龙 → 白虎 → 朱雀」。
+  - id: clue.jade_origin
+    title: 旧玉佩与松风门
+    category: 江湖旧物
+    content: 老铁匠辨出古井旁拾得的旧玉佩与昔年“松风门”同源，若能寻回松风旧令，这段尘封公案便可水落石出。

@@ -1,6 +1,6 @@
 import type { Condition, FlagValue } from '../content/types';
 import type { ConditionHandler, EvalContext } from '../engine/context';
-import { requirePlayer } from '../engine/events';
+import { getPropStateValue, requirePlayer } from '../engine/events';
 import { nextRandom } from '../rng';
 import { countItem } from '../systems/inventory';
 import { getStat } from '../systems/stats';
@@ -127,5 +127,42 @@ export const builtinConditions: Record<string, ConditionHandler> = {
     }
     const player = requirePlayer(ctx.state, ctx.playerId);
     return player.room === params.room;
+  },
+
+  hasClue(params, ctx) {
+    if (typeof params.clue !== 'string') {
+      throw new Error('条件 hasClue 缺少 clue 字段');
+    }
+    const player = requirePlayer(ctx.state, ctx.playerId);
+    return Object.hasOwn(player.clues, params.clue);
+  },
+
+  questStatus(params, ctx) {
+    if (typeof params.quest !== 'string' || typeof params.status !== 'string') {
+      throw new Error('条件 questStatus 缺少 quest 或 status 字段');
+    }
+    const player = requirePlayer(ctx.state, ctx.playerId);
+    const record = Object.hasOwn(player.quests, params.quest)
+      ? player.quests[params.quest]
+      : undefined;
+    const actualStatus = record ? record.status : 'not_started';
+    if (actualStatus !== params.status) {
+      return false;
+    }
+    if (params.stage !== undefined) {
+      return record?.stageId === params.stage;
+    }
+    return true;
+  },
+
+  propState(params, ctx) {
+    if (typeof params.prop !== 'string' || typeof params.key !== 'string') {
+      throw new Error('条件 propState 缺少 prop 或 key 字段');
+    }
+    const val = getPropStateValue(ctx.state, params.prop, params.key);
+    if (params.equals !== undefined) {
+      return val === (params.equals as FlagValue);
+    }
+    return Boolean(val);
   },
 };
