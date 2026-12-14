@@ -10,6 +10,16 @@ start:
   items:
     - item: item.pill
       count: 2
+  skills:
+    - skill: skill.basic_fist
+      level: 1
+      equip: true
+    - skill: skill.songfeng_sword
+      level: 1
+      equip: true
+    - skill: skill.tuna_force
+      level: 1
+      equip: true
 stats:
   - id: 臂力
     name: 臂力
@@ -31,6 +41,10 @@ stats:
     name: 气血
     kind: resource
     max: 根骨 * 10 + 50
+  - id: 内力
+    name: 内力
+    kind: resource
+    max: 根骨 * 15 + 40
   - id: 银两
     name: 银两
     kind: base
@@ -40,6 +54,27 @@ equipmentSlots:
     name: 兵器
   - id: body
     name: 衣服
+combat:
+  hpStat: 气血
+  energyStat: 内力
+  attackStat: 攻击
+  dodgeStat: 身法
+  defenseStat: 根骨
+  weaponSlot: weapon
+  defaultWeaponType: unarmed
+skillSlots:
+  - id: weapon
+    name: 兵器武学
+    kind: weapon
+  - id: unarmed
+    name: 拳脚功夫
+    kind: unarmed
+  - id: dodge
+    name: 轻功身法
+    kind: dodge
+  - id: force
+    name: 内功心法
+    kind: passive
 currencyStat: 银两
 time:
   ticksPerHour: 60
@@ -54,6 +89,7 @@ theme:
 terms:
   inventory: 行囊
   character: 人物
+  skills: 武学
   scene: 场景
   map: 地图
   quests: 任务

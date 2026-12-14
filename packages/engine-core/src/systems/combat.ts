@@ -1,0 +1,609 @@
+import type { Id, SkillMoveDef, WorldBundle } from '../content/types';
+import type { CommandContext, EffectContext } from '../engine/context';
+import { requireItemDef, requirePlayer } from '../engine/events';
+import { nextRandom } from '../rng';
+import type {
+  CombatExchangeStep,
+  CombatLogEntry,
+  CombatState,
+} from '../state/types';
+import { countItem } from './inventory';
+import { getRoomVisibleNpcs } from './npcs';
+import { grantSkillXp, resolveActiveCombatSkill } from './skills';
+import { getStat, getStatMax } from './stats';
+
+const FALLBACK_MOVE: SkillMoveDef = {
+  id: 'basic_strike',
+  name: '顺势一击',
+  minLevel: 1,
+  type: 'attack',
+  power: 1,
+  anim: 'palm',
+  text: '{attacker}纵身上步，一招「{move}」攻向{defender}！',
+};
+
+function clamp(n: number, min: number, max: number): number {
+  return Math.max(min, Math.min(max, n));
+}
+
+function formatMoveText(
+  template: string,
+  vars: {
+    attacker: string;
+    defender: string;
+    weapon: string;
+    move: string;
+    damage: number;
+  },
+): string {
+  return template
+    .replaceAll('{attacker}', vars.attacker)
+    .replaceAll('{defender}', vars.defender)
+    .replaceAll('{weapon}', vars.weapon)
+    .replaceAll('{move}', vars.move)
+    .replaceAll('{damage}', String(vars.damage));
+}
+
+function pickRandomMove(
+  moves: readonly SkillMoveDef[],
+  level: number,
+  ctx: EffectContext,
+): SkillMoveDef {
+  const candidates = moves.filter(
+    (m) => m.type === 'attack' && level >= m.minLevel,
+  );
+  const pool = candidates.length > 0 ? candidates : moves;
+  if (pool.length === 0) {
+    return FALLBACK_MOVE;
+  }
+  const idx = Math.floor(nextRandom(ctx.rng) * pool.length);
+  return pool[Math.min(pool.length - 1, idx)] ?? FALLBACK_MOVE;
+}
+
+function readCombatResource(
+  bundle: WorldBundle,
+  playerId: Id,
+  ctx: CommandContext,
+): {
+  hpStat: Id;
+  hp: number;
+  maxHp: number;
+  energyStat?: Id;
+  energy: number;
+  maxEnergy: number;
+  attack: number;
+  defense: number;
+  dodge: number;
+} {
+  const cfg = bundle.manifest.combat!;
+  const player = requirePlayer(ctx.state, playerId);
+  const hp = Math.floor(Math.max(0, getStat(bundle, player, cfg.hpStat)));
+  const maxHp = Math.floor(Math.max(1, getStatMax(bundle, player, cfg.hpStat)));
+  const energy = cfg.energyStat
+    ? Math.floor(Math.max(0, getStat(bundle, player, cfg.energyStat)))
+    : 0;
+  const maxEnergy = cfg.energyStat
+    ? Math.floor(Math.max(0, getStatMax(bundle, player, cfg.energyStat)))
+    : 0;
+  const attack = getStat(bundle, player, cfg.attackStat);
+  const defense = cfg.defenseStat ? getStat(bundle, player, cfg.defenseStat) : 0;
+  const dodge = cfg.dodgeStat ? getStat(bundle, player, cfg.dodgeStat) : 0;
+  return {
+    hpStat: cfg.hpStat,
+    hp,
+    maxHp,
+    ...(cfg.energyStat !== undefined ? { energyStat: cfg.energyStat } : {}),
+    energy,
+    maxEnergy,
+    attack,
+    defense,
+    dodge,
+  };
+}
+
+function resolveStrike(
+  attackerAtk: number,
+  defenderDef: number,
+  attackerDodge: number,
+  defenderDodge: number,
+  move: SkillMoveDef,
+  defending: boolean,
+  levelBonus: number,
+  ctx: CommandContext,
+): { hit: boolean; dodged: boolean; crit: boolean; damage: number } {
+  const dodgeChance = clamp(
+    (defenderDodge - attackerDodge) * 0.015 + 0.08 - (move.hitBonus ?? 0),
+    0.04,
+    defending ? 0.52 : 0.4,
+  );
+  if (nextRandom(ctx.rng) < dodgeChance) {
+    return { hit: false, dodged: true, crit: false, damage: 0 };
+  }
+
+  const crit = nextRandom(ctx.rng) < 0.14;
+  const variance = 0.9 + nextRandom(ctx.rng) * 0.2;
+  const effectiveDef = defending ? defenderDef * 1.6 + 6 : defenderDef;
+  const raw =
+    Math.max(3, attackerAtk * (1 + levelBonus) * move.power - effectiveDef * 0.45) *
+    (crit ? 1.45 : 1) *
+    variance;
+  const damage = Math.max(1, Math.round(raw * (defending ? 0.55 : 1)));
+  return { hit: true, dodged: false, crit, damage };
+}
+
+function appendCombatLog(
+  combat: CombatState,
+  turn: number,
+  text: string,
+  style: CombatLogEntry['style'] = 'normal',
+): void {
+  combat.log.push({ turn, text, style });
+  if (combat.log.length > 60) {
+    combat.log.splice(0, combat.log.length - 60);
+  }
+}
+
+export function beginCombatSession(
+  ctx: EffectContext,
+  npcId: Id,
+  mode: 'spar' | 'real',
+): string | undefined {
+  const player = requirePlayer(ctx.state, ctx.playerId);
+  const cfg = ctx.bundle.manifest.combat;
+  if (!cfg) {
+    return '当前世界未启用战斗系统。';
+  }
+  if (player.combat && player.combat.outcome === 'ongoing') {
+    return '你正在另一场较量中。';
+  }
+
+  const npc = getRoomVisibleNpcs(
+    ctx.bundle,
+    ctx.state,
+    player.room,
+    ctx.check,
+  ).find((n) => n.id === npcId);
+  if (!npc) {
+    return '这里没有这个对手。';
+  }
+  if (!npc.combat) {
+    return `${npc.name}并不愿与人动手较量。`;
+  }
+  if (mode === 'spar' && npc.combat.sparAllowed === false) {
+    return `${npc.name}不接受点到为止的切磋。`;
+  }
+
+  const enemyWeaponType =
+    npc.combat.weaponType ?? cfg.defaultWeaponType ?? 'unarmed';
+  const enemyWeaponName = npc.combat.weaponName ?? '空手';
+  const enemyMaxEnergy = npc.combat.energy ?? 80;
+  const titleText = mode === 'spar' ? '抱拳切磋' : '拔招相向';
+  const initText = `你与${npc.name}${titleText}！`;
+
+  const combat: CombatState = {
+    npcId: npc.id,
+    enemyName: npc.name,
+    ...(npc.title !== undefined ? { enemyTitle: npc.title } : {}),
+    enemyWeaponType,
+    enemyWeaponName,
+    ...(npc.combat.skillName !== undefined
+      ? { enemySkillName: npc.combat.skillName }
+      : {}),
+    enemyHp: npc.combat.hp,
+    enemyMaxHp: npc.combat.hp,
+    enemyEnergy: enemyMaxEnergy,
+    enemyMaxEnergy,
+    enemyAttack: npc.combat.attack,
+    enemyDefense: npc.combat.defense ?? 0,
+    enemyDodge: npc.combat.dodge ?? 2,
+    mode,
+    turn: 0,
+    cooldowns: {},
+    playerDefending: false,
+    outcome: 'ongoing',
+    lastExchange: [],
+    log: [{ turn: 0, text: initText, style: 'important' }],
+  };
+
+  ctx.emit({ type: 'combatStarted', playerId: ctx.playerId, combat });
+  ctx.emit({
+    type: 'log',
+    playerId: ctx.playerId,
+    text: initText,
+    style: 'important',
+  });
+  return undefined;
+}
+
+export function executeCombatTurn(
+  ctx: CommandContext,
+  action: 'attack' | 'skill' | 'defend' | 'item' | 'flee',
+  opt?: { moveId?: Id; itemId?: Id },
+): string | undefined {
+  const player = requirePlayer(ctx.state, ctx.playerId);
+  const cfg = ctx.bundle.manifest.combat;
+  if (!cfg) {
+    return '当前世界未启用战斗系统。';
+  }
+  const prevCombat = player.combat;
+  if (!prevCombat || prevCombat.outcome !== 'ongoing') {
+    return '当前没有正在进行的比斗。';
+  }
+
+  const npc = ctx.bundle.npcs[prevCombat.npcId];
+  const npcCombat = npc?.combat;
+  if (!npc || !npcCombat) {
+    return '对手已离开，战局无法继续。';
+  }
+
+  const combat = structuredClone(prevCombat);
+  const nextTurn = combat.turn + 1;
+  combat.turn = nextTurn;
+  combat.lastExchange = [];
+  combat.playerDefending = false;
+
+  const res = readCombatResource(ctx.bundle, ctx.playerId, ctx);
+  const activeSkill = resolveActiveCombatSkill(ctx.bundle, player);
+  const levelBonus = Math.min(0.8, (activeSkill.level - 1) * 0.02);
+
+  // 回合冷却衰减
+  const nextCooldowns: Record<Id, number> = {};
+  for (const [mId, cd] of Object.entries(combat.cooldowns)) {
+    if (cd > 1) {
+      nextCooldowns[mId] = cd - 1;
+    }
+  }
+  combat.cooldowns = nextCooldowns;
+
+  // 1. 玩家行动
+  let playerHpAfter = res.hp;
+  let playerEnergyAfter = res.energy;
+
+  if (action === 'flee') {
+    const fleeRoll = combat.mode === 'spar' ? 0 : nextRandom(ctx.rng);
+    const fleeChance = clamp(0.65 + (res.dodge - combat.enemyDodge) * 0.02, 0.35, 0.95);
+    if (fleeRoll < fleeChance) {
+      const msg =
+        combat.mode === 'spar'
+          ? `你拱手收招，与${combat.enemyName}罢手言和。`
+          : `你虚晃一招，纵身跃出${combat.enemyName}的攻势范围。`;
+      combat.outcome = 'fled';
+      appendCombatLog(combat, nextTurn, msg, 'system');
+      ctx.emit({ type: 'combatUpdated', playerId: ctx.playerId, combat });
+      ctx.emit({ type: 'log', playerId: ctx.playerId, text: msg, style: 'system' });
+      return undefined;
+    }
+    const failMsg = `你试图撤步抽身，却被${combat.enemyName}抢攻封住退路！`;
+    combat.lastExchange.push({
+      side: 'player',
+      actorName: player.name,
+      moveName: '抽身撤退',
+      weaponType: activeSkill.weaponType,
+      weaponName: activeSkill.weaponName,
+      anim: 'dodge',
+      hit: false,
+      crit: false,
+      dodged: false,
+      damage: 0,
+      healed: 0,
+      text: failMsg,
+    });
+    appendCombatLog(combat, nextTurn, failMsg, 'normal');
+  } else if (action === 'defend') {
+    combat.playerDefending = true;
+    const recover = res.energyStat
+      ? Math.max(6, Math.round(res.maxEnergy * 0.12))
+      : 0;
+    if (res.energyStat && recover > 0) {
+      playerEnergyAfter = Math.min(res.maxEnergy, res.energy + recover);
+      ctx.emit({
+        type: 'statSet',
+        playerId: ctx.playerId,
+        stat: res.energyStat,
+        value: playerEnergyAfter,
+      });
+    }
+    const defendText =
+      recover > 0
+        ? `${player.name}收势立桩，凝神调息（格挡减伤，回复资源 +${recover}）。`
+        : `${player.name}稳住下盘，架招守御！`;
+    combat.lastExchange.push({
+      side: 'player',
+      actorName: player.name,
+      moveName: '守御调息',
+      weaponType: activeSkill.weaponType,
+      weaponName: activeSkill.weaponName,
+      anim: 'guard',
+      hit: false,
+      crit: false,
+      dodged: false,
+      damage: 0,
+      healed: recover,
+      text: defendText,
+    });
+    appendCombatLog(combat, nextTurn, defendText, 'system');
+  } else if (action === 'item') {
+    const itemId = opt?.itemId;
+    if (!itemId || countItem(player.inventory, itemId) < 1) {
+      return '行囊里没有足够的该物品。';
+    }
+    const itemDef = requireItemDef(ctx.bundle, itemId);
+    if (!itemDef.use || itemDef.use.length === 0) {
+      return `${itemDef.name}无法在战斗中使用。`;
+    }
+    if (itemDef.consumable) {
+      ctx.emit({
+        type: 'itemRemoved',
+        playerId: ctx.playerId,
+        item: itemDef.id,
+        count: 1,
+      });
+    }
+    ctx.run(itemDef.use);
+    const refreshed = readCombatResource(ctx.bundle, ctx.playerId, ctx);
+    const healed = Math.max(0, refreshed.hp - res.hp);
+    playerHpAfter = refreshed.hp;
+    playerEnergyAfter = refreshed.energy;
+    const itemText = `${player.name}趁隙服下「${itemDef.name}」${healed > 0 ? `（恢复 ${healed}）` : ''}。`;
+    combat.lastExchange.push({
+      side: 'player',
+      actorName: player.name,
+      moveName: `使用 ${itemDef.name}`,
+      weaponType: activeSkill.weaponType,
+      weaponName: activeSkill.weaponName,
+      anim: 'heal',
+      hit: false,
+      crit: false,
+      dodged: false,
+      damage: 0,
+      healed,
+      text: itemText,
+    });
+    appendCombatLog(combat, nextTurn, itemText, 'important');
+  } else {
+    let chosenMove: SkillMoveDef;
+    if (action === 'skill') {
+      const moveId = opt?.moveId;
+      if (!activeSkill.skill || !moveId) {
+        return '当前没有可用的主动绝招。';
+      }
+      const found = activeSkill.skill.moves.find(
+        (m) => m.id === moveId && m.type === 'active',
+      );
+      if (!found) {
+        return '未找到对应招式。';
+      }
+      if (activeSkill.level < found.minLevel) {
+        return `需要将「${activeSkill.skill.name}」修习至第 ${found.minLevel} 重方能施展。`;
+      }
+      if ((combat.cooldowns[found.id] ?? 0) > 0) {
+        return `「${found.name}」尚需调息 ${combat.cooldowns[found.id]} 回合。`;
+      }
+      const cost = found.cost ?? 0;
+      if (res.energyStat && cost > 0 && res.energy < cost) {
+        return '当前资源不足，无法施展此招。';
+      }
+      if (res.energyStat && cost > 0) {
+        playerEnergyAfter = res.energy - cost;
+        ctx.emit({
+          type: 'statSet',
+          playerId: ctx.playerId,
+          stat: res.energyStat,
+          value: playerEnergyAfter,
+        });
+      }
+      if ((found.cooldown ?? 0) > 0) {
+        combat.cooldowns[found.id] = found.cooldown!;
+      }
+      chosenMove = found;
+    } else {
+      const skillMoves = activeSkill.skill?.moves ?? [FALLBACK_MOVE];
+      chosenMove = pickRandomMove(skillMoves, activeSkill.level, ctx);
+    }
+
+    let healed = 0;
+    if (chosenMove.healRatio && chosenMove.healRatio > 0) {
+      healed = Math.max(1, Math.round(res.maxHp * chosenMove.healRatio));
+      playerHpAfter = Math.min(res.maxHp, res.hp + healed);
+      ctx.emit({
+        type: 'statSet',
+        playerId: ctx.playerId,
+        stat: res.hpStat,
+        value: playerHpAfter,
+      });
+    }
+    if (chosenMove.effects && chosenMove.effects.length > 0) {
+      ctx.run(chosenMove.effects);
+    }
+
+    if (chosenMove.power > 0) {
+      const strike = resolveStrike(
+        res.attack,
+        combat.enemyDefense,
+        res.dodge,
+        combat.enemyDodge,
+        chosenMove,
+        false,
+        levelBonus,
+        ctx,
+      );
+      const minEnemyHp = combat.mode === 'spar' ? 1 : 0;
+      const dmg = strike.hit ? strike.damage : 0;
+      const rawNext = combat.enemyHp - dmg;
+      const sparBeat = combat.mode === 'spar' && rawNext <= 1;
+      combat.enemyHp = sparBeat ? 1 : Math.max(minEnemyHp, rawNext);
+
+      const moveDesc = formatMoveText(chosenMove.text, {
+        attacker: player.name,
+        defender: combat.enemyName,
+        weapon: activeSkill.weaponName,
+        move: chosenMove.name,
+        damage: dmg,
+      });
+      const stepText = strike.dodged
+        ? `${moveDesc} 然而${combat.enemyName}身法一晃闪过此招！`
+        : `${moveDesc}${strike.crit ? '（会心一击！）' : ''}造成 ${dmg} 点伤害。`;
+
+      combat.lastExchange.push({
+        side: 'player',
+        actorName: player.name,
+        moveName: chosenMove.name,
+        weaponType: activeSkill.weaponType,
+        weaponName: activeSkill.weaponName,
+        anim: chosenMove.anim,
+        hit: strike.hit,
+        crit: strike.crit,
+        dodged: strike.dodged,
+        damage: dmg,
+        healed,
+        text: stepText,
+      });
+      appendCombatLog(
+        combat,
+        nextTurn,
+        stepText,
+        strike.crit ? 'important' : 'normal',
+      );
+
+      if (combat.enemyHp <= 0 || sparBeat) {
+        combat.outcome = 'victory';
+      }
+    } else {
+      const stepText = formatMoveText(chosenMove.text, {
+        attacker: player.name,
+        defender: combat.enemyName,
+        weapon: activeSkill.weaponName,
+        move: chosenMove.name,
+        damage: 0,
+      });
+      combat.lastExchange.push({
+        side: 'player',
+        actorName: player.name,
+        moveName: chosenMove.name,
+        weaponType: activeSkill.weaponType,
+        weaponName: activeSkill.weaponName,
+        anim: chosenMove.anim,
+        hit: false,
+        crit: false,
+        dodged: false,
+        damage: 0,
+        healed,
+        text: stepText,
+      });
+      appendCombatLog(combat, nextTurn, stepText, 'important');
+    }
+  }
+
+  // 2. 若未分胜负，敌方还招
+  if (combat.outcome === 'ongoing') {
+    const enemyMove = pickRandomMove(npcCombat.moves, 99, ctx);
+    const strike = resolveStrike(
+      combat.enemyAttack,
+      res.defense,
+      combat.enemyDodge,
+      res.dodge,
+      enemyMove,
+      combat.playerDefending,
+      0,
+      ctx,
+    );
+    const dmg = strike.hit ? strike.damage : 0;
+    const rawPlayerNext = playerHpAfter - dmg;
+    const sparLost = combat.mode === 'spar' && rawPlayerNext <= 1;
+    const nextHp =
+      combat.mode === 'spar'
+        ? Math.max(1, rawPlayerNext)
+        : Math.max(0, rawPlayerNext);
+
+    if (dmg > 0) {
+      ctx.emit({
+        type: 'statSet',
+        playerId: ctx.playerId,
+        stat: res.hpStat,
+        value: nextHp,
+      });
+    }
+
+    const moveDesc = formatMoveText(enemyMove.text, {
+      attacker: combat.enemyName,
+      defender: player.name,
+      weapon: combat.enemyWeaponName,
+      move: enemyMove.name,
+      damage: dmg,
+    });
+    const enemyStepText = strike.dodged
+      ? `${moveDesc} 你侧身闪过这一击！`
+      : `${moveDesc}${strike.crit ? '（重击！）' : ''}对你造成 ${dmg} 点伤害${
+          combat.playerDefending ? '（格挡减半）' : ''
+        }。`;
+
+    combat.lastExchange.push({
+      side: 'enemy',
+      actorName: combat.enemyName,
+      moveName: enemyMove.name,
+      weaponType: combat.enemyWeaponType,
+      weaponName: combat.enemyWeaponName,
+      anim: enemyMove.anim,
+      hit: strike.hit,
+      crit: strike.crit,
+      dodged: strike.dodged,
+      damage: dmg,
+      healed: 0,
+      text: enemyStepText,
+    });
+    appendCombatLog(combat, nextTurn, enemyStepText, 'normal');
+
+    if (nextHp <= 0 || sparLost) {
+      combat.outcome = 'defeat';
+    }
+  }
+
+  // 3. 胜负结算
+  if (combat.outcome === 'victory') {
+    const winMsg =
+      combat.mode === 'spar'
+        ? `切磋结束！${combat.enemyName}抱拳退后一步：“好身手，承让了！”`
+        : `你击败了${combat.enemyName}！`;
+    appendCombatLog(combat, nextTurn, winMsg, 'important');
+    ctx.emit({ type: 'log', playerId: ctx.playerId, text: winMsg, style: 'important' });
+
+    if (activeSkill.skill) {
+      const xpGain = combat.mode === 'spar' ? 12 : 25;
+      grantSkillXp(ctx.bundle, player, activeSkill.skill.id, xpGain, ctx.emit);
+    }
+    if (npcCombat.onDefeat && npcCombat.onDefeat.length > 0) {
+      ctx.run(npcCombat.onDefeat);
+    }
+  } else if (combat.outcome === 'defeat') {
+    const loseMsg =
+      combat.mode === 'spar'
+        ? `你呼吸一滞，拱手认负。${combat.enemyName}收势笑道：“点到为止，少侠日后可再精进。”`
+        : `你力竭落败，伤重之余被好心人送回起点疗养。`;
+    appendCombatLog(combat, nextTurn, loseMsg, 'error');
+    ctx.emit({ type: 'log', playerId: ctx.playerId, text: loseMsg, style: 'error' });
+
+    if (combat.mode === 'real') {
+      ctx.emit({
+        type: 'statSet',
+        playerId: ctx.playerId,
+        stat: res.hpStat,
+        value: Math.max(1, Math.round(res.maxHp * 0.3)),
+      });
+      const startRoom = ctx.bundle.manifest.start.room;
+      if (player.room !== startRoom) {
+        ctx.emit({
+          type: 'playerMoved',
+          playerId: ctx.playerId,
+          from: player.room,
+          to: startRoom,
+        });
+      }
+    }
+    if (npcCombat.onVictory && npcCombat.onVictory.length > 0) {
+      ctx.run(npcCombat.onVictory);
+    }
+  }
+
+  ctx.emit({ type: 'combatUpdated', playerId: ctx.playerId, combat });
+  return undefined;
+}

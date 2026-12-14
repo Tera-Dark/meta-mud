@@ -5,6 +5,7 @@ items:
     value: 30
     description: 一柄以硬木削成的练功木剑，剑身虽无锋刃，挥舞起来却沉稳趁手，最合初涉江湖者舒展臂力。
     slot: weapon
+    weaponType: sword
     modifiers:
       - stat: 臂力
         add: 2
@@ -16,6 +17,7 @@ items:
     value: 120
     description: 老铁匠炉前百炼锻打而成的青锋长剑，寒光凛冽、重心沉稳，乃初入江湖少侠难得的称手利器。
     slot: weapon
+    weaponType: sword
     modifiers:
       - stat: 臂力
         add: 4
@@ -107,3 +109,96 @@ items:
     description: 一块紫檀木雕琢而成的旧年令符，正面阳刻“松风”二字，背面暗嵌四象星纹，似与昔年镇外侠客遗事干系甚深。
     tags:
       - 信物
+  - id: item.sabre
+    name: 柳叶单刀
+    rarity: rare
+    value: 45
+    description: 刀身微弯如柳叶的百炼单刀，劈砍借力最顺手，搭配刀法秘籍更添三分威势。
+    slot: weapon
+    weaponType: blade
+    modifiers:
+      - stat: 臂力
+        add: 2
+      - stat: 攻击
+        mul: 0.12
+  - id: item.staff
+    name: 齐眉熟铜棍
+    rarity: uncommon
+    value: 40
+    description: 通体打磨圆润的沉手熟铜长棍，横扫格挡皆宜，最合刚猛稳健的棍法路数。
+    slot: weapon
+    weaponType: staff
+    modifiers:
+      - stat: 臂力
+        add: 2
+      - stat: 根骨
+        add: 1
+  - id: item.manual_blade
+    name: 破风刀谱
+    rarity: rare
+    value: 35
+    description: 泛黄线装的刀法口诀手抄本，字里行间绘满劈斩发力图解，翻阅即可领悟「破风刀法」。
+    stackable: true
+    consumable: true
+    use:
+      - if:
+          cond:
+            hasSkill:
+              skill: skill.wind_blade
+              minLevel: 1
+          then:
+            - addSkillXp:
+                skill: skill.wind_blade
+                amount: 30
+            - text: 你重温了一遍《破风刀谱》，刀意更见凝练（破风刀法经验 +30）。
+          else:
+            - learnSkill:
+                skill: skill.wind_blade
+                level: 1
+            - text: 你逐页参详《破风刀谱》，领悟了「破风刀法」！
+  - id: item.manual_staff
+    name: 太祖棍谱
+    rarity: uncommon
+    value: 30
+    description: 绘有人形挥棍拆招小图的旧木刻谱册，研读后可修习「太祖盘龙棍」。
+    stackable: true
+    consumable: true
+    use:
+      - if:
+          cond:
+            hasSkill:
+              skill: skill.taizu_staff
+              minLevel: 1
+          then:
+            - addSkillXp:
+                skill: skill.taizu_staff
+                amount: 30
+            - text: 你温习了一遍《太祖棍谱》，掌力棍势更沉稳了（太祖盘龙棍经验 +30）。
+          else:
+            - learnSkill:
+                skill: skill.taizu_staff
+                level: 1
+            - text: 你按图索骥演练一遍，领悟了「太祖盘龙棍」！
+  - id: item.manual_dodge
+    name: 草上飞诀
+    rarity: uncommon
+    value: 35
+    description: 薄薄几页轻功步法手札，记述着点地腾挪呼吸节奏，研读即可习得「草上飞身法」。
+    stackable: true
+    consumable: true
+    use:
+      - if:
+          cond:
+            hasSkill:
+              skill: skill.grass_dodge
+              minLevel: 1
+          then:
+            - addSkillXp:
+                skill: skill.grass_dodge
+                amount: 30
+            - text: 你细心揣摩了一番步法细节（草上飞身法经验 +30）。
+          else:
+            - learnSkill:
+                skill: skill.grass_dodge
+                level: 1
+            - text: 你按口诀提气纵步，习得了「草上飞身法」！

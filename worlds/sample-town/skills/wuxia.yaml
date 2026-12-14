@@ -1,0 +1,225 @@
+skills:
+  - id: skill.basic_fist
+    name: 太祖长拳
+    slot: unarmed
+    weaponTypes:
+      - unarmed
+    rarity: common
+    description: 江湖流传最广的入门拳脚路数，步稳架正、刚柔并济，赤手空拳亦可借力打力。
+    maxLevel: 80
+    modifiers:
+      - stat: 臂力
+        addPerTier: 1
+        tierLevels: 10
+    moves:
+      - id: move.fist_jab
+        name: 探马出拳
+        minLevel: 1
+        type: attack
+        power: 1.0
+        hitBonus: 0.04
+        anim: palm
+        text: 沉肩出步，右拳如箭直取中门！
+      - id: move.fist_kick
+        name: 连环扫腿
+        minLevel: 1
+        type: attack
+        power: 1.12
+        hitBonus: 0
+        anim: kick
+        text: 身形一矮，右腿如鞭贴地横扫！
+      - id: move.fist_split
+        name: 劈空崩拳
+        minLevel: 1
+        type: active
+        power: 1.48
+        hitBonus: 0.08
+        cost: 15
+        cooldown: 2
+        anim: heavy
+        text: 吐气开声，聚力于腕打出刚猛一式「劈空崩拳」！
+
+  - id: skill.songfeng_sword
+    name: 松风剑法
+    slot: weapon
+    weaponTypes:
+      - sword
+    rarity: rare
+    description: 昔年松风门所传的清灵剑路，以轻灵飘逸见长，需配剑类兵刃方能使出全套招式。
+    maxLevel: 100
+    modifiers:
+      - stat: 攻击
+        addPerTier: 2
+        tierLevels: 10
+      - stat: 身法
+        addPerTier: 1
+        tierLevels: 20
+    moves:
+      - id: move.sword_thrust
+        name: 平刺松枝
+        minLevel: 1
+        type: attack
+        power: 1.05
+        hitBonus: 0.06
+        anim: thrust
+        text: 手腕轻抖，寒芒一点如寒松探枝刺向破绽！
+      - id: move.sword_slash
+        name: 斜削惊风
+        minLevel: 1
+        type: attack
+        power: 1.15
+        hitBonus: 0.02
+        anim: slash
+        text: 剑身顺势斜掠，带起半弧清越剑风！
+      - id: move.sword_sweep
+        name: 回身撩剑
+        minLevel: 1
+        type: attack
+        power: 1.2
+        hitBonus: 0
+        anim: sweep
+        text: 脚步错半步回身挑撩，剑影迫近周身！
+      - id: move.sword_sun
+        name: 松风贯日
+        minLevel: 1
+        type: active
+        power: 1.65
+        hitBonus: 0.1
+        cost: 20
+        cooldown: 2
+        anim: thrust
+        text: 内息贯注剑脊，人剑合一化作长虹贯日疾刺！
+      - id: move.sword_flurry
+        name: 乱影分花
+        minLevel: 5
+        type: active
+        power: 1.9
+        hitBonus: 0.12
+        cost: 28
+        cooldown: 3
+        anim: flurry
+        text: 刹那间连削七剑，剑花漫卷让人难辨虚实！
+
+  - id: skill.wind_blade
+    name: 破风刀法
+    slot: weapon
+    weaponTypes:
+      - blade
+    rarity: rare
+    description: 大开大阖的江湖实战刀法，讲究劈、砍、抹、撩一气呵成，配单刀时威力倍增。
+    maxLevel: 100
+    modifiers:
+      - stat: 攻击
+        addPerTier: 3
+        tierLevels: 10
+    moves:
+      - id: move.blade_chop
+        name: 迎头劈斩
+        minLevel: 1
+        type: attack
+        power: 1.15
+        hitBonus: 0.02
+        anim: heavy
+        text: 沉腰坠肩，单刀循着风声力劈而下！
+      - id: move.blade_sweep
+        name: 横扫落叶
+        minLevel: 1
+        type: attack
+        power: 1.2
+        hitBonus: 0
+        anim: sweep
+        text: 刀背借势回转，一记「横扫落叶」迫退近身！
+      - id: move.blade_moon
+        name: 破浪斩月
+        minLevel: 1
+        type: active
+        power: 1.75
+        hitBonus: 0.08
+        cost: 22
+        cooldown: 2
+        anim: slash
+        text: 刀鸣如啸，白练般的刀气直劈中线！
+
+  - id: skill.taizu_staff
+    name: 太祖盘龙棍
+    slot: weapon
+    weaponTypes:
+      - staff
+    rarity: uncommon
+    description: 沉稳厚重的长兵招法，一寸长一寸强，挥舞齐眉棍时密不透风、兼顾护体根骨。
+    maxLevel: 90
+    modifiers:
+      - stat: 臂力
+        addPerTier: 2
+        tierLevels: 10
+      - stat: 根骨
+        addPerTier: 1
+        tierLevels: 15
+    moves:
+      - id: move.staff_sweep
+        name: 横扫千军
+        minLevel: 1
+        type: attack
+        power: 1.1
+        hitBonus: 0.04
+        anim: sweep
+        text: 双手握定棍梢斜扫，劲风压得尘土飞扬！
+      - id: move.staff_heavy
+        name: 泰山压顶
+        minLevel: 1
+        type: attack
+        power: 1.18
+        hitBonus: 0
+        anim: heavy
+        text: 长棍高举如椽大笔，沉沉砸落！
+      - id: move.staff_flurry
+        name: 拨云见日
+        minLevel: 1
+        type: active
+        power: 1.6
+        hitBonus: 0.08
+        cost: 18
+        cooldown: 2
+        anim: flurry
+        text: 棍影连点虚实三击，最后一记点胸直进！
+
+  - id: skill.grass_dodge
+    name: 草上飞身法
+    slot: dodge
+    rarity: uncommon
+    description: 脚尖点地如履荒草而不折茎，每修成十层皆能显著增进临敌闪避之机。
+    maxLevel: 80
+    modifiers:
+      - stat: 身法
+        addPerTier: 2
+        tierLevels: 10
+    moves:
+      - id: move.dodge_step
+        name: 踏草斜飞
+        minLevel: 1
+        type: attack
+        power: 0
+        anim: dodge
+        text: 足尖轻点青砖，身形如柳絮飘然侧滑丈许！
+
+  - id: skill.tuna_force
+    name: 吐纳养气功
+    slot: force
+    rarity: rare
+    description: 江湖各派通用的正统调息心法，循序渐进厚植根骨，危急时亦可运功回气疗伤。
+    maxLevel: 100
+    modifiers:
+      - stat: 根骨
+        addPerTier: 2
+        tierLevels: 10
+    moves:
+      - id: move.force_heal
+        name: 龟息回春
+        minLevel: 1
+        type: active
+        power: 0
+        cost: 18
+        cooldown: 3
+        healRatio: 0.25
+        anim: heal
+        text: 气沉丹田，运转周天导引脉象，周身伤势渐平！

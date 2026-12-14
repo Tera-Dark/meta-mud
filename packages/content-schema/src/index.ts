@@ -10,14 +10,28 @@ export { parseYamlFile } from './parse';
 export {
   authorOnboardingSchema,
   authorOnboardingStepSchema,
+  combatConfigSchema,
   itemStackSchema,
   manifestSchema,
   onboardingHighlightSchema,
+  skillSlotSchema,
   slotDefSchema,
+  startSkillSchema,
   statDefSchema,
   themeDefSchema,
   type AuthorManifest,
 } from './schema/manifest';
+export {
+  moveAnimSchema,
+  skillModifierSchema,
+  skillMoveSchema,
+  skillSchema,
+  skillsFileSchema,
+  type AuthorSkill,
+  type AuthorSkillModifier,
+  type AuthorSkillMove,
+  type AuthorSkillsFile,
+} from './schema/skills';
 export {
   areaSchema,
   authorExitSchema,

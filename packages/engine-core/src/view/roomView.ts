@@ -1,4 +1,4 @@
-import type { Id, WorldBundle } from '../content/types';
+import type { Id, WeaponType, WorldBundle } from '../content/types';
 import {
   getRoomStacks,
   requireItemDef,
@@ -69,6 +69,9 @@ export interface RoomNpcView {
   shopItems: RoomShopItemView[];
   sellRate?: number;
   acceptsGifts: boolean;
+  canSpar: boolean;
+  canFight: boolean;
+  enemyWeaponType?: WeaponType;
 }
 
 function formatAffinityLabel(affinity: number): string {
@@ -266,7 +269,12 @@ export function getRoomView(
         (npc.gifts && npc.gifts.length > 0) ||
           npc.defaultGiftDelta !== undefined,
       ),
+      canSpar: Boolean(npc.combat && npc.combat.sparAllowed !== false),
+      canFight: Boolean(npc.combat && npc.combat.hostile),
     };
+    if (npc.combat?.weaponType !== undefined) {
+      npcView.enemyWeaponType = npc.combat.weaponType;
+    }
     if (npc.title !== undefined) {
       npcView.title = npc.title;
     }

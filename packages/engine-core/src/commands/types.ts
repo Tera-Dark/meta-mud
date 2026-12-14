@@ -27,6 +27,18 @@ export type Command =
   | { type: 'buy'; playerId: Id; npc: Id; item: Id; count?: number }
   | { type: 'sell'; playerId: Id; npc: Id; item: Id; count?: number }
   | { type: 'gift'; playerId: Id; npc: Id; item: Id }
+  | { type: 'equipSkill'; playerId: Id; skill: Id }
+  | { type: 'unequipSkill'; playerId: Id; slot: Id }
+  | { type: 'practiceSkill'; playerId: Id; skill: Id }
+  | { type: 'startCombat'; playerId: Id; npc: Id; mode?: 'spar' | 'real' }
+  | {
+      type: 'combatTurn';
+      playerId: Id;
+      action: 'attack' | 'skill' | 'defend' | 'item' | 'flee';
+      moveId?: Id;
+      itemId?: Id;
+    }
+  | { type: 'closeCombat'; playerId: Id }
   | { type: 'tick'; ticks: number }
   | { type: 'debug.goto'; playerId: Id; room: Id }
   | { type: 'debug.give'; playerId: Id; item: Id; count?: number }

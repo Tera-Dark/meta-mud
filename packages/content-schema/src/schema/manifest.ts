@@ -58,6 +58,28 @@ export const onboardingHighlightSchema = z.enum([
   'inventory',
 ]);
 
+export const startSkillSchema = z.object({
+  skill: z.string().min(1),
+  level: z.number().int().min(1).optional(),
+  equip: z.boolean().optional(),
+});
+
+export const skillSlotSchema = z.object({
+  id: z.string().min(1),
+  name: z.string().min(1),
+  kind: z.enum(['weapon', 'unarmed', 'dodge', 'passive']),
+});
+
+export const combatConfigSchema = z.object({
+  hpStat: z.string().min(1),
+  energyStat: z.string().min(1).optional(),
+  attackStat: z.string().min(1),
+  dodgeStat: z.string().min(1).optional(),
+  defenseStat: z.string().min(1).optional(),
+  weaponSlot: z.string().min(1).optional(),
+  defaultWeaponType: z.string().min(1).optional(),
+});
+
 export const authorOnboardingStepSchema = z.object({
   id: z.string().min(1),
   title: z.string().min(1),
@@ -82,9 +104,12 @@ export const manifestSchema = z.object({
     room: z.string().min(1),
     stats: z.record(z.string().min(1), z.number()).optional(),
     items: z.array(itemStackSchema).optional(),
+    skills: z.array(startSkillSchema).optional(),
   }),
   stats: z.array(statDefSchema),
   equipmentSlots: z.array(slotDefSchema).default([]),
+  combat: combatConfigSchema.optional(),
+  skillSlots: z.array(skillSlotSchema).optional(),
   currencyStat: z.string().min(1).optional(),
   time: z.object({
     ticksPerHour: z.number().int().min(1),

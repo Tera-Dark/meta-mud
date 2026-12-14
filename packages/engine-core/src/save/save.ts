@@ -7,11 +7,13 @@ import type {
 import { fillMissingPlayerStats, seedMissingPropStates } from '../state/newGame';
 import type {
   ActiveDialogueState,
+  CombatState,
   GameState,
   LogEntry,
   LogStyle,
   PlayerClueRecord,
   PlayerQuestRecord,
+  PlayerSkillRecord,
   PlayerState,
   WorldState,
 } from '../state/types';
@@ -491,6 +493,115 @@ function cleanNpcAffinity(
   return result;
 }
 
+function cleanSkills(
+  rawSkills: unknown,
+  bundle: WorldBundle,
+  warnings: string[],
+): Record<Id, PlayerSkillRecord> {
+  if (rawSkills === undefined) {
+    return {};
+  }
+  if (!isRecord(rawSkills)) {
+    throw new SaveLoadError('不是有效的存档文件');
+  }
+  const skillDefs = bundle.skills ?? {};
+  const idRenames = bundle.manifest.idRenames;
+  const result: Record<Id, PlayerSkillRecord> = {};
+  for (const [rawId, val] of Object.entries(rawSkills)) {
+    if (
+      !isRecord(val) ||
+      typeof val.level !== 'number' ||
+      !Number.isFinite(val.level) ||
+      typeof val.xp !== 'number' ||
+      !Number.isFinite(val.xp)
+    ) {
+      throw new SaveLoadError('不是有效的存档文件');
+    }
+    const skillId = applyRename(rawId, idRenames);
+    const def = Object.hasOwn(skillDefs, skillId)
+      ? skillDefs[skillId]
+      : undefined;
+    if (!def) {
+      warnings.push(`技能「${skillId}」已不存在，已移除`);
+      continue;
+    }
+    setOwnProp(result, skillId, {
+      level: Math.max(1, Math.min(def.maxLevel, Math.floor(val.level))),
+      xp: Math.max(0, Math.floor(val.xp)),
+    });
+  }
+  return result;
+}
+
+function cleanEquippedSkills(
+  rawEquipped: unknown,
+  bundle: WorldBundle,
+  skills: Record<Id, PlayerSkillRecord>,
+): Record<Id, Id | null> {
+  const result: Record<Id, Id | null> = {};
+  const slots = bundle.manifest.skillSlots ?? [];
+  for (const slot of slots) {
+    setOwnProp(result, slot.id, null);
+  }
+  if (rawEquipped === undefined) {
+    return result;
+  }
+  if (!isRecord(rawEquipped)) {
+    throw new SaveLoadError('不是有效的存档文件');
+  }
+  const idRenames = bundle.manifest.idRenames;
+  const skillDefs = bundle.skills ?? {};
+  for (const [rawSlot, rawSkillId] of Object.entries(rawEquipped)) {
+    const slotId = applyRename(rawSlot, idRenames);
+    if (!Object.hasOwn(result, slotId)) {
+      continue;
+    }
+    if (rawSkillId === null) {
+      setOwnProp(result, slotId, null);
+      continue;
+    }
+    if (typeof rawSkillId !== 'string') {
+      throw new SaveLoadError('不是有效的存档文件');
+    }
+    const skillId = applyRename(rawSkillId, idRenames);
+    const def = Object.hasOwn(skillDefs, skillId)
+      ? skillDefs[skillId]
+      : undefined;
+    if (def && def.slot === slotId && Object.hasOwn(skills, skillId)) {
+      setOwnProp(result, slotId, skillId);
+    }
+  }
+  return result;
+}
+
+function cleanCombat(
+  rawCombat: unknown,
+  bundle: WorldBundle,
+): CombatState | null {
+  if (rawCombat === undefined || rawCombat === null) {
+    return null;
+  }
+  if (
+    !isRecord(rawCombat) ||
+    typeof rawCombat.npcId !== 'string' ||
+    typeof rawCombat.enemyName !== 'string' ||
+    typeof rawCombat.enemyHp !== 'number' ||
+    typeof rawCombat.enemyMaxHp !== 'number' ||
+    typeof rawCombat.turn !== 'number' ||
+    (rawCombat.outcome !== 'ongoing' &&
+      rawCombat.outcome !== 'victory' &&
+      rawCombat.outcome !== 'defeat' &&
+      rawCombat.outcome !== 'fled')
+  ) {
+    throw new SaveLoadError('不是有效的存档文件');
+  }
+  const npcId = applyRename(rawCombat.npcId, bundle.manifest.idRenames);
+  if (!Object.hasOwn(bundle.npcs, npcId)) {
+    return null;
+  }
+  return structuredClone(rawCombat) as unknown as CombatState;
+}
+
 function cleanPlayer(
   rawPlayer: unknown,
   bundle: WorldBundle,
@@ -548,6 +659,9 @@ function cleanPlayer(
     }
   }
 
+  const skills = cleanSkills(rawPlayer.skills, bundle, warnings);
+  const equippedSkills = cleanEquippedSkills(rawPlayer.equippedSkills, bundle, skills);
+
   const player: PlayerState = {
     id: rawPlayer.id,
     name: rawPlayer.name,
@@ -564,6 +678,9 @@ function cleanPlayer(
     activeDialogue: cleanActiveDialogue(rawPlayer.activeDialogue, bundle),
     puzzleProgress: cleanPuzzleProgress(rawPlayer.puzzleProgress, bundle),
     npcAffinity: cleanNpcAffinity(rawPlayer.npcAffinity, bundle),
+    skills,
+    equippedSkills,
+    combat: cleanCombat(rawPlayer.combat, bundle),
   };
 
   // 在清理完装备之后补默认属性，确保 resource 上限能读取有效装备修正器

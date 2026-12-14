@@ -182,4 +182,21 @@ export const builtinConditions: Record<string, ConditionHandler> = {
     }
     return true;
   },
+
+  hasSkill(params, ctx) {
+    if (typeof params.skill !== 'string') {
+      throw new Error('条件 hasSkill 缺少 skill 字段');
+    }
+    const player = requirePlayer(ctx.state, ctx.playerId);
+    const rec = Object.hasOwn(player.skills, params.skill)
+      ? player.skills[params.skill]
+      : undefined;
+    if (!rec) {
+      return false;
+    }
+    if (typeof params.minLevel === 'number') {
+      return rec.level >= params.minLevel;
+    }
+    return true;
+  },
 };

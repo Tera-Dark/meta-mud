@@ -235,7 +235,7 @@ function evalStatInternal(
 }
 
 /**
- * 收集玩家当前生效的所有属性修正器（M1 仅来自已装备物品）。
+ * 收集玩家当前生效的所有属性修正器（来自已装备物品与已装配技能的阶段加成）。
  */
 export function collectModifiers(
   bundle: WorldBundle,
@@ -249,6 +249,35 @@ export function collectModifiers(
     const itemDef = bundle.items[itemId];
     if (itemDef) {
       modifiers.push(...itemDef.modifiers);
+    }
+  }
+
+  const skillDefs = bundle.skills ?? {};
+  for (const skillId of Object.values(player.equippedSkills)) {
+    if (!skillId || !Object.hasOwn(skillDefs, skillId)) {
+      continue;
+    }
+    const skillDef = skillDefs[skillId];
+    const rec = Object.hasOwn(player.skills, skillId)
+      ? player.skills[skillId]
+      : undefined;
+    if (!skillDef || !rec || !skillDef.modifiers) {
+      continue;
+    }
+    for (const mod of skillDef.modifiers) {
+      const tierLevels = Math.max(1, mod.tierLevels ?? 10);
+      const tiers = Math.floor(rec.level / tierLevels);
+      if (tiers <= 0) {
+        continue;
+      }
+      const entry: ModifierDef = { stat: mod.stat };
+      if (mod.addPerTier !== undefined) {
+        entry.add = mod.addPerTier * tiers;
+      }
+      if (mod.mulPerTier !== undefined) {
+        entry.mul = mod.mulPerTier * tiers;
+      }
+      modifiers.push(entry);
     }
   }
   return modifiers;

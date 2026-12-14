@@ -2,6 +2,86 @@ export type Id = string;
 
 export type FlagValue = boolean | number | string;
 
+export type WeaponType = string;
+
+export type MoveAnimKind =
+  | 'slash'
+  | 'thrust'
+  | 'heavy'
+  | 'palm'
+  | 'kick'
+  | 'sweep'
+  | 'flurry'
+  | 'dodge'
+  | 'guard'
+  | 'heal';
+
+export interface CombatConfigDef {
+  hpStat: Id;
+  energyStat?: Id;
+  attackStat: Id;
+  dodgeStat?: Id;
+  defenseStat?: Id;
+  weaponSlot?: Id;
+  defaultWeaponType?: WeaponType;
+}
+
+export interface SkillSlotDef {
+  id: Id;
+  name: string;
+  kind: 'weapon' | 'unarmed' | 'dodge' | 'passive';
+}
+
+export interface SkillModifierDef {
+  stat: Id;
+  addPerTier?: number;
+  mulPerTier?: number;
+  tierLevels?: number;
+}
+
+export interface SkillMoveDef {
+  id: Id;
+  name: string;
+  minLevel: number;
+  type: 'attack' | 'active';
+  power: number;
+  hitBonus?: number;
+  cost?: number;
+  cooldown?: number;
+  anim: MoveAnimKind;
+  text: string;
+  healRatio?: number;
+  effects?: Effect[];
+}
+
+export interface SkillDef {
+  id: Id;
+  name: string;
+  slot: Id;
+  weaponTypes?: WeaponType[];
+  description: string;
+  rarity?: string;
+  maxLevel: number;
+  modifiers?: SkillModifierDef[];
+  moves: SkillMoveDef[];
+}
+
+export interface NpcCombatDef {
+  hp: number;
+  energy?: number;
+  attack: number;
+  defense?: number;
+  dodge?: number;
+  weaponType?: WeaponType;
+  weaponName?: string;
+  skillName?: string;
+  sparAllowed?: boolean;
+  hostile?: boolean;
+  moves: SkillMoveDef[];
+  onVictory?: Effect[];
+  onDefeat?: Effect[];
+}
+
 export interface Condition {
   type: string;
   [k: string]: unknown;
@@ -243,9 +323,12 @@ export interface WorldManifest {
     room: Id;
     stats?: Record<Id, number>;
     items?: ItemStack[];
+    skills?: Array<{ skill: Id; level?: number; equip?: boolean }>;
   };
   stats: StatDef[];
   equipmentSlots: SlotDef[];
+  combat?: CombatConfigDef;
+  skillSlots?: SkillSlotDef[];
   currencyStat?: Id;
   time: {
     ticksPerHour: number;
@@ -302,6 +385,7 @@ export interface ItemDef {
   value: number;
   tags: string[];
   rarity?: string;
+  weaponType?: WeaponType;
 }
 
 export interface NpcDef {
@@ -319,6 +403,7 @@ export interface NpcDef {
   shop?: NpcShopDef;
   gifts?: NpcGiftPrefDef[];
   defaultGiftDelta?: number;
+  combat?: NpcCombatDef;
 }
 
 export interface WorldBundle {
@@ -327,6 +412,7 @@ export interface WorldBundle {
   rooms: Record<Id, RoomDef>;
   items: Record<Id, ItemDef>;
   npcs: Record<Id, NpcDef>;
+  skills?: Record<Id, SkillDef>;
   dialogues?: Record<Id, DialogueDef>;
   events?: Record<Id, WorldEventDef>;
   quests?: Record<Id, QuestDef>;

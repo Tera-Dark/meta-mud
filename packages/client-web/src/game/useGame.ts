@@ -3,16 +3,20 @@ import {
   type ActiveDialogueView,
   type AreaMapView,
   type ClueView,
+  type CombatView,
   type LogEntry,
   type PlayerView,
   type QuestView,
   type RoomView,
+  type SkillView,
   getAreaMapView,
   getClueView,
+  getCombatView,
   getDialogueView,
   getPlayerView,
   getQuestView,
   getRoomView,
+  getSkillView,
 } from '@mud/engine-core';
 import type { GameSession } from './GameSession';
 
@@ -22,6 +26,8 @@ export interface GameSnapshot {
   map: AreaMapView;
   quests: QuestView;
   clues: ClueView;
+  skills: SkillView;
+  combat: CombatView | null;
   dialogue: ActiveDialogueView | null;
   log: LogEntry[];
 }
@@ -34,6 +40,8 @@ function buildGameSnapshot(session: GameSession): GameSnapshot {
     map: getAreaMapView(session.engine, session.playerId),
     quests: getQuestView(session.engine, session.playerId),
     clues: getClueView(session.engine, session.playerId),
+    skills: getSkillView(session.engine, session.playerId),
+    combat: getCombatView(session.engine, session.playerId),
     dialogue: getDialogueView(session.engine, session.playerId),
     log: playerState ? playerState.log.slice() : [],
   };

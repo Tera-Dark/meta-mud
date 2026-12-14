@@ -11,6 +11,7 @@ export type { BinaryOp, CompiledExpr, ExprNode, UnaryOp } from './expr';
 export type {
   AreaDef,
   ClueDef,
+  CombatConfigDef,
   Condition,
   ConditionalText,
   DialogueChoiceDef,
@@ -24,7 +25,9 @@ export type {
   ItemDef,
   ItemStack,
   ModifierDef,
+  MoveAnimKind,
   NpcActionDef,
+  NpcCombatDef,
   NpcDef,
   NpcGiftPrefDef,
   NpcScheduleDef,
@@ -41,10 +44,15 @@ export type {
   QuestStageDef,
   RarityDef,
   RoomDef,
+  SkillDef,
+  SkillModifierDef,
+  SkillMoveDef,
+  SkillSlotDef,
   SlotDef,
   StatDef,
   ThemeDef,
   UseItemReactionDef,
+  WeaponType,
   WorldBundle,
   WorldEventDef,
   WorldManifest,
@@ -52,11 +60,15 @@ export type {
 export { LOG_LIMIT } from './state/types';
 export type {
   ActiveDialogueState,
+  CombatExchangeStep,
+  CombatLogEntry,
+  CombatState,
   GameState,
   LogEntry,
   LogStyle,
   PlayerClueRecord,
   PlayerQuestRecord,
+  PlayerSkillRecord,
   PlayerState,
   WorldState,
 } from './state/types';
@@ -126,6 +138,20 @@ export type {
   OnboardingStepView,
   OnboardingView,
 } from './view/onboardingView';
+export { getSkillView } from './view/skillView';
+export type {
+  EquippedSkillSlotView,
+  LearnedSkillView,
+  SkillMoveView,
+  SkillView,
+} from './view/skillView';
+export { getCombatView } from './view/combatView';
+export type {
+  CombatActiveMoveView,
+  CombatConsumableView,
+  CombatFighterView,
+  CombatView,
+} from './view/combatView';
 export { applyEvent } from './engine/events';
 export type { GameEvent } from './engine/events';
 export type {

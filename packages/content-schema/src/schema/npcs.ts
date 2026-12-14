@@ -5,6 +5,23 @@ import {
   propActionSchema,
   useItemReactionSchema,
 } from './map';
+import { skillMoveSchema } from './skills';
+
+export const npcCombatSchema = z.object({
+  hp: z.number().finite().positive(),
+  energy: z.number().finite().min(0).optional(),
+  attack: z.number().finite().min(0),
+  defense: z.number().finite().min(0).optional(),
+  dodge: z.number().finite().min(0).optional(),
+  weaponType: z.string().min(1).optional(),
+  weaponName: z.string().min(1).optional(),
+  skillName: z.string().min(1).optional(),
+  sparAllowed: z.boolean().optional(),
+  hostile: z.boolean().optional(),
+  moves: z.array(skillMoveSchema).min(1),
+  onVictory: z.array(z.unknown()).optional(),
+  onDefeat: z.array(z.unknown()).optional(),
+});
 
 export const npcScheduleSchema = z.object({
   hours: z.array(z.number().int().min(0)).min(1),
@@ -45,6 +62,7 @@ export const npcSchema = z.object({
   shop: npcShopSchema.optional(),
   gifts: z.array(npcGiftPrefSchema).optional(),
   defaultGiftDelta: z.number().finite().optional(),
+  combat: npcCombatSchema.optional(),
 });
 
 export const npcsFileSchema = z.object({

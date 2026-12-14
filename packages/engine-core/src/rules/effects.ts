@@ -13,10 +13,13 @@ import {
   requireDialogueDef,
   requirePlayer,
   requireQuestDef,
+  requireSkillDef,
 } from '../engine/events';
 import { nextRandom } from '../rng';
 import type { LogStyle } from '../state/types';
+import { beginCombatSession } from '../systems/combat';
 import { countItem } from '../systems/inventory';
+import { grantSkillXp } from '../systems/skills';
 import { getStat, getStatMax } from '../systems/stats';
 import { renderTemplate } from '../systems/template';
 import { isGlobalFlag } from './exprScope';
@@ -463,5 +466,70 @@ export const builtinEffects: Record<string, EffectHandler> = {
       npc: params.npc,
       value: next,
     });
+  },
+
+  learnSkill(params, ctx) {
+    if (typeof params.skill !== 'string') {
+      throw new Error('效果 learnSkill 缺少 skill 字段');
+    }
+    const player = requirePlayer(ctx.state, ctx.playerId);
+    const def = requireSkillDef(ctx.bundle, params.skill);
+    if (!Object.hasOwn(player.skills, def.id)) {
+      const level =
+        typeof params.level === 'number' && Number.isFinite(params.level)
+          ? Math.max(1, Math.min(def.maxLevel, Math.floor(params.level)))
+          : 1;
+      ctx.emit({
+        type: 'skillLearned',
+        playerId: ctx.playerId,
+        skill: def.id,
+        level,
+      });
+      ctx.emit({
+        type: 'log',
+        playerId: ctx.playerId,
+        text: `你习得了「${def.name}」！`,
+        style: 'important',
+      });
+      if (params.equip && Object.hasOwn(player.equippedSkills, def.slot)) {
+        ctx.emit({
+          type: 'skillEquipped',
+          playerId: ctx.playerId,
+          slot: def.slot,
+          skill: def.id,
+        });
+      }
+    }
+  },
+
+  addSkillXp(params, ctx) {
+    if (
+      typeof params.skill !== 'string' ||
+      typeof params.amount !== 'number' ||
+      !Number.isFinite(params.amount)
+    ) {
+      throw new Error('效果 addSkillXp 参数无效');
+    }
+    const player = requirePlayer(ctx.state, ctx.playerId);
+    if (!Object.hasOwn(player.skills, params.skill)) {
+      return;
+    }
+    grantSkillXp(ctx.bundle, player, params.skill, params.amount, ctx.emit);
+  },
+
+  startCombat(params, ctx) {
+    if (typeof params.npc !== 'string') {
+      throw new Error('效果 startCombat 缺少 npc 字段');
+    }
+    const mode = params.mode === 'real' ? 'real' : 'spar';
+    const err = beginCombatSession(ctx, params.npc, mode);
+    if (err) {
+      ctx.emit({
+        type: 'log',
+        playerId: ctx.playerId,
+        text: err,
+        style: 'system',
+      });
+    }
   },
 };

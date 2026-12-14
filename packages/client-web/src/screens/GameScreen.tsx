@@ -6,6 +6,7 @@ import {
   parseTextCommand,
 } from '@mud/engine-core';
 import { QuickBarEditor } from '../components/QuickBarEditor';
+import { CombatArena } from '../components/CombatArena';
 import { ScriptDrawer, type ScriptRunResult } from '../components/ScriptDrawer';
 import { ShopModal } from '../components/ShopModal';
 import { SideRail } from '../components/SideRail';
@@ -19,6 +20,7 @@ import { InventoryPage } from '../pages/InventoryPage';
 import { MapPage } from '../pages/MapPage';
 import { QuestsPage } from '../pages/QuestsPage';
 import { ScenePage } from '../pages/ScenePage';
+import { SkillsPage } from '../pages/SkillsPage';
 import { SystemPage } from '../pages/SystemPage';
 import {
   type OnboardingProgress,
@@ -124,7 +126,8 @@ export function GameScreen({
     };
   }, [activeSession]);
 
-  const { room, player, map, quests, clues, dialogue, log } = useGame(activeSession);
+  const { room, player, map, quests, clues, skills, combat, dialogue, log } =
+    useGame(activeSession);
   const { manifest } = activeSession.bundle;
   const terms = manifest.terms;
 
@@ -527,6 +530,18 @@ export function GameScreen({
                   item,
                 })
               }
+              onStartCombat={(npc, mode) => {
+                setMapOpen(false);
+                setScriptOpen(false);
+                setQuickEditorOpen(false);
+                setShopNpcId(null);
+                activeSession.dispatch({
+                  type: 'startCombat',
+                  playerId: activeSession.playerId,
+                  npc,
+                  mode,
+                });
+              }}
               onChooseDialogue={(choice) =>
                 activeSession.dispatch({
                   type: 'choose',
@@ -585,6 +600,34 @@ export function GameScreen({
                   type: 'unequip',
                   playerId: activeSession.playerId,
                   slot,
+                })
+              }
+            />
+          )}
+
+          {activeTab === 'skills' && (
+            <SkillsPage
+              skills={skills}
+              title={labelOf('skills')}
+              onEquip={(skill) =>
+                activeSession.dispatch({
+                  type: 'equipSkill',
+                  playerId: activeSession.playerId,
+                  skill,
+                })
+              }
+              onUnequip={(slot) =>
+                activeSession.dispatch({
+                  type: 'unequipSkill',
+                  playerId: activeSession.playerId,
+                  slot,
+                })
+              }
+              onPractice={(skill) =>
+                activeSession.dispatch({
+                  type: 'practiceSkill',
+                  playerId: activeSession.playerId,
+                  skill,
                 })
               }
             />
@@ -742,6 +785,55 @@ export function GameScreen({
           onBuy={handleBuy}
           onSell={handleSell}
           onClose={() => setShopNpcId(null)}
+        />
+      )}
+
+      {combat && combat.active && (
+        <CombatArena
+          combat={combat}
+          onAttack={() =>
+            activeSession.dispatch({
+              type: 'combatTurn',
+              playerId: activeSession.playerId,
+              action: 'attack',
+            })
+          }
+          onUseMove={(moveId) =>
+            activeSession.dispatch({
+              type: 'combatTurn',
+              playerId: activeSession.playerId,
+              action: 'skill',
+              moveId,
+            })
+          }
+          onDefend={() =>
+            activeSession.dispatch({
+              type: 'combatTurn',
+              playerId: activeSession.playerId,
+              action: 'defend',
+            })
+          }
+          onUseItem={(itemId) =>
+            activeSession.dispatch({
+              type: 'combatTurn',
+              playerId: activeSession.playerId,
+              action: 'item',
+              itemId,
+            })
+          }
+          onFlee={() =>
+            activeSession.dispatch({
+              type: 'combatTurn',
+              playerId: activeSession.playerId,
+              action: 'flee',
+            })
+          }
+          onClose={() =>
+            activeSession.dispatch({
+              type: 'closeCombat',
+              playerId: activeSession.playerId,
+            })
+          }
         />
       )}
 

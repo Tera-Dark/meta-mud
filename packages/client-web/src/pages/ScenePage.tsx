@@ -35,6 +35,7 @@ export interface ScenePageProps {
   onNpcAction?(npcId: string, actionId: string): void;
   onOpenShop?(npcId: string): void;
   onGift?(npcId: string, itemId: string): void;
+  onStartCombat?(npcId: string, mode: 'spar' | 'real'): void;
   onChooseDialogue?(choiceId: string): void;
   onCloseDialogue?(): void;
   onInteract?(propId: string, actionId: string): void;
@@ -65,6 +66,7 @@ export function ScenePage({
   onNpcAction,
   onOpenShop,
   onGift,
+  onStartCombat,
   onChooseDialogue,
   onCloseDialogue,
   onInteract,
@@ -97,6 +99,7 @@ export function ScenePage({
         onNpcAction={onNpcAction}
         onOpenShop={onOpenShop}
         onGift={onGift}
+        onStartCombat={onStartCombat}
         onInteract={onInteract}
         onUseOn={onUseOn}
         onPuzzleStep={onPuzzleStep}

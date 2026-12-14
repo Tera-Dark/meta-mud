@@ -24,6 +24,11 @@ import {
   useCommand,
 } from './items';
 import { examineCommand, lookCommand } from './look';
+import {
+  closeCombatCommand,
+  combatTurnCommand,
+  startCombatCommand,
+} from './combat';
 import { moveCommand } from './move';
 import {
   buyCommand,
@@ -31,6 +36,11 @@ import {
   npcActionCommand,
   sellCommand,
 } from './npc';
+import {
+  equipSkillCommand,
+  practiceSkillCommand,
+  unequipSkillCommand,
+} from './skills';
 import { tickCommand } from './tick';
 
 export const builtinCommands: Record<string, CommandHandler> = {
@@ -54,6 +64,12 @@ export const builtinCommands: Record<string, CommandHandler> = {
   buy: buyCommand,
   sell: sellCommand,
   gift: giftCommand,
+  equipSkill: equipSkillCommand,
+  unequipSkill: unequipSkillCommand,
+  practiceSkill: practiceSkillCommand,
+  startCombat: startCombatCommand,
+  combatTurn: combatTurnCommand,
+  closeCombat: closeCombatCommand,
   tick: tickCommand,
   'debug.goto': debugGotoCommand,
   'debug.give': debugGiveCommand,

@@ -1,4 +1,4 @@
-import type { FlagValue, Id, ItemStack } from '../content/types';
+import type { FlagValue, Id, ItemStack, MoveAnimKind, WeaponType } from '../content/types';
 
 export type LogStyle = 'normal' | 'system' | 'say' | 'important' | 'error';
 
@@ -25,6 +25,55 @@ export interface ActiveDialogueState {
   npcId?: Id;
 }
 
+export interface PlayerSkillRecord {
+  level: number;
+  xp: number;
+}
+
+export interface CombatExchangeStep {
+  side: 'player' | 'enemy';
+  actorName: string;
+  moveName: string;
+  weaponType: WeaponType;
+  weaponName: string;
+  anim: MoveAnimKind;
+  hit: boolean;
+  crit: boolean;
+  dodged: boolean;
+  damage: number;
+  healed: number;
+  text: string;
+}
+
+export interface CombatLogEntry {
+  turn: number;
+  text: string;
+  style: 'normal' | 'important' | 'system' | 'error';
+}
+
+export interface CombatState {
+  npcId: Id;
+  enemyName: string;
+  enemyTitle?: string;
+  enemyWeaponType: WeaponType;
+  enemyWeaponName: string;
+  enemySkillName?: string;
+  enemyHp: number;
+  enemyMaxHp: number;
+  enemyEnergy: number;
+  enemyMaxEnergy: number;
+  enemyAttack: number;
+  enemyDefense: number;
+  enemyDodge: number;
+  mode: 'spar' | 'real';
+  turn: number;
+  cooldowns: Record<Id, number>;
+  playerDefending: boolean;
+  outcome: 'ongoing' | 'victory' | 'defeat' | 'fled';
+  lastExchange: CombatExchangeStep[];
+  log: CombatLogEntry[];
+}
+
 export interface PlayerState {
   id: Id;
   name: string;
@@ -42,6 +91,9 @@ export interface PlayerState {
   activeDialogue: ActiveDialogueState | null;
   puzzleProgress: Record<Id, string[]>;
   npcAffinity: Record<Id, number>;
+  skills: Record<Id, PlayerSkillRecord>;
+  equippedSkills: Record<Id, Id | null>;
+  combat: CombatState | null;
 }
 
 export interface WorldState {

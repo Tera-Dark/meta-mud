@@ -76,6 +76,8 @@ test('getRoomView：只含可见出口、toName 仅对去过的房间给出、�
       hasShop: false,
       shopItems: [],
       acceptsGifts: false,
+      canSpar: false,
+      canFight: false,
     },
   ]);
   expect(innView.exits).toEqual([

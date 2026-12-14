@@ -92,6 +92,27 @@ export function createNewGame(
     equipment[slot.id] = null;
   }
 
+  const equippedSkills: Record<string, string | null> = {};
+  for (const slot of manifest.skillSlots ?? []) {
+    equippedSkills[slot.id] = null;
+  }
+
+  const skills: PlayerState['skills'] = {};
+  const bundleSkills = bundle.skills ?? {};
+  for (const entry of manifest.start.skills ?? []) {
+    const def = Object.hasOwn(bundleSkills, entry.skill)
+      ? bundleSkills[entry.skill]
+      : undefined;
+    if (!def) {
+      continue;
+    }
+    const lvl = Math.max(1, Math.min(def.maxLevel, entry.level ?? 1));
+    skills[def.id] = { level: lvl, xp: 0 };
+    if (entry.equip && Object.hasOwn(equippedSkills, def.slot)) {
+      equippedSkills[def.slot] = def.id;
+    }
+  }
+
   const stats: Record<string, number> = {};
   const player: PlayerState = {
     id: opts.playerId,
@@ -113,6 +134,9 @@ export function createNewGame(
     activeDialogue: null,
     puzzleProgress: {},
     npcAffinity: {},
+    skills,
+    equippedSkills,
+    combat: null,
   };
 
   fillMissingPlayerStats(bundle, player, manifest.start.stats);

@@ -7,6 +7,7 @@ import type {
   PropDef,
   QuestDef,
   RoomDef,
+  SkillDef,
   SlotDef,
   StatDef,
   WorldEventDef,
@@ -29,6 +30,7 @@ const KIND_LABELS: Record<RefCheck['kind'], string> = {
   quest: '任务',
   dialogue: '对话',
   prop: '物件',
+  skill: '技能',
 };
 
 export interface WorldRegistries {
@@ -38,6 +40,7 @@ export interface WorldRegistries {
   npcs: ReadonlyMap<string, NpcDef>;
   stats: ReadonlyMap<string, StatDef>;
   slots: ReadonlyMap<string, SlotDef>;
+  skills?: ReadonlyMap<string, SkillDef>;
   dialogues?: ReadonlyMap<string, DialogueDef>;
   events?: ReadonlyMap<string, WorldEventDef>;
   quests?: ReadonlyMap<string, QuestDef>;
@@ -54,6 +57,7 @@ export interface CrossRefInput {
   maps: readonly { file: string; data: AuthorMapFile }[];
   items: readonly { file: string; data: AuthorItemsFile }[];
   npcs?: readonly { file: string; data: AuthorNpcsFile }[];
+  skills?: readonly { file: string; pathPrefix: string; data: SkillDef }[];
   dialogues?: readonly { file: string; pathPrefix: string; data: DialogueDef }[];
   events?: readonly { file: string; pathPrefix: string; data: WorldEventDef }[];
   quests?: readonly { file: string; pathPrefix: string; data: QuestDef }[];
@@ -87,6 +91,8 @@ function hasId(
       return registries.dialogues?.has(id) ?? false;
     case 'prop':
       return registries.props?.has(id) ?? false;
+    case 'skill':
+      return registries.skills?.has(id) ?? false;
   }
 }
 
@@ -98,6 +104,7 @@ function hasAnyKnownId(registries: WorldRegistries, id: string): boolean {
     registries.areas.has(id) ||
     registries.npcs.has(id) ||
     registries.slots.has(id) ||
+    (registries.skills?.has(id) ?? false) ||
     (registries.clues?.has(id) ?? false) ||
     (registries.quests?.has(id) ?? false) ||
     (registries.dialogues?.has(id) ?? false) ||
@@ -119,6 +126,7 @@ export function checkCrossRefs(input: CrossRefInput): {
     maps,
     items,
     npcs = [],
+    skills = [],
     dialogues = [],
     events = [],
     quests = [],
@@ -162,6 +170,32 @@ export function checkCrossRefs(input: CrossRefInput): {
     if (data.start.stats) {
       for (const statId of Object.keys(data.start.stats)) {
         checkRef(file, formatPath([statId], 'start.stats'), 'stat', statId);
+      }
+    }
+
+    data.start.skills?.forEach((entry, idx) => {
+      checkRef(
+        file,
+        formatPath([idx, 'skill'], 'start.skills'),
+        'skill',
+        entry.skill,
+      );
+    });
+
+    if (data.combat) {
+      checkRef(file, 'combat.hpStat', 'stat', data.combat.hpStat);
+      checkRef(file, 'combat.attackStat', 'stat', data.combat.attackStat);
+      if (data.combat.energyStat !== undefined) {
+        checkRef(file, 'combat.energyStat', 'stat', data.combat.energyStat);
+      }
+      if (data.combat.dodgeStat !== undefined) {
+        checkRef(file, 'combat.dodgeStat', 'stat', data.combat.dodgeStat);
+      }
+      if (data.combat.defenseStat !== undefined) {
+        checkRef(file, 'combat.defenseStat', 'stat', data.combat.defenseStat);
+      }
+      if (data.combat.weaponSlot !== undefined) {
+        checkRef(file, 'combat.weaponSlot', 'slot', data.combat.weaponSlot);
       }
     }
 
@@ -435,6 +469,29 @@ export function checkCrossRefs(input: CrossRefInput): {
           mod.stat,
         );
       });
+    });
+  }
+
+  for (const skEntry of skills) {
+    const { file, pathPrefix, data } = skEntry;
+    if (manifest) {
+      const slotIds = new Set((manifest.data.skillSlots ?? []).map((s) => s.id));
+      if (!slotIds.has(data.slot)) {
+        errors.push({
+          file,
+          path: formatPath(['slot'], pathPrefix),
+          message: `技能「${data.id}」的槽位「${data.slot}」未在 skillSlots 中定义`,
+          severity: 'error',
+        });
+      }
+    }
+    data.modifiers?.forEach((mod, modIdx) => {
+      checkRef(
+        file,
+        formatPath(['modifiers', modIdx, 'stat'], pathPrefix),
+        'stat',
+        mod.stat,
+      );
     });
   }
 

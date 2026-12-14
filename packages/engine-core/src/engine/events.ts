@@ -7,9 +7,11 @@ import type {
   ItemStack,
   QuestDef,
   RoomDef,
+  SkillDef,
   WorldBundle,
 } from '../content/types';
 import {
+  type CombatState,
   type GameState,
   LOG_LIMIT,
   type LogStyle,
@@ -53,7 +55,14 @@ export type GameEvent =
   | { type: 'propStateSet'; prop: Id; key: string; value: FlagValue }
   | { type: 'puzzleProgressed'; playerId: Id; prop: Id; steps: string[] }
   | { type: 'roomSearched'; playerId: Id; room: Id }
-  | { type: 'npcAffinityChanged'; playerId: Id; npc: Id; value: number };
+  | { type: 'npcAffinityChanged'; playerId: Id; npc: Id; value: number }
+  | { type: 'skillLearned'; playerId: Id; skill: Id; level: number }
+  | { type: 'skillXpAdded'; playerId: Id; skill: Id; level: number; xp: number }
+  | { type: 'skillEquipped'; playerId: Id; slot: Id; skill: Id }
+  | { type: 'skillUnequipped'; playerId: Id; slot: Id; skill: Id }
+  | { type: 'combatStarted'; playerId: Id; combat: CombatState }
+  | { type: 'combatUpdated'; playerId: Id; combat: CombatState }
+  | { type: 'combatEnded'; playerId: Id; outcome: CombatState['outcome']; npcId: Id };
 
 export function findPlayer(
   state: GameState,
@@ -109,6 +118,14 @@ export function requireQuestDef(bundle: WorldBundle, questId: Id): QuestDef {
     throw new Error(`未知任务：${questId}`);
   }
   return quests[questId]!;
+}
+
+export function requireSkillDef(bundle: WorldBundle, skillId: Id): SkillDef {
+  const skills = bundle.skills;
+  if (!skills || !Object.hasOwn(skills, skillId) || !skills[skillId]) {
+    throw new Error(`未知技能：${skillId}`);
+  }
+  return skills[skillId]!;
 }
 
 export function requireDialogueDef(
@@ -372,6 +389,50 @@ export function applyEvent(
     case 'npcAffinityChanged': {
       const player = requirePlayer(state, ev.playerId);
       player.npcAffinity[ev.npc] = ev.value;
+      return;
+    }
+
+    case 'skillLearned': {
+      const player = requirePlayer(state, ev.playerId);
+      if (!Object.hasOwn(player.skills, ev.skill)) {
+        player.skills[ev.skill] = { level: ev.level, xp: 0 };
+      }
+      return;
+    }
+
+    case 'skillXpAdded': {
+      const player = requirePlayer(state, ev.playerId);
+      player.skills[ev.skill] = { level: ev.level, xp: ev.xp };
+      return;
+    }
+
+    case 'skillEquipped': {
+      const player = requirePlayer(state, ev.playerId);
+      player.equippedSkills[ev.slot] = ev.skill;
+      return;
+    }
+
+    case 'skillUnequipped': {
+      const player = requirePlayer(state, ev.playerId);
+      player.equippedSkills[ev.slot] = null;
+      return;
+    }
+
+    case 'combatStarted': {
+      const player = requirePlayer(state, ev.playerId);
+      player.combat = structuredClone(ev.combat);
+      return;
+    }
+
+    case 'combatUpdated': {
+      const player = requirePlayer(state, ev.playerId);
+      player.combat = structuredClone(ev.combat);
+      return;
+    }
+
+    case 'combatEnded': {
+      const player = requirePlayer(state, ev.playerId);
+      player.combat = null;
       return;
     }
   }

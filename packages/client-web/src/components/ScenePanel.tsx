@@ -23,6 +23,7 @@ export interface ScenePanelProps {
   onNpcAction?(npcId: string, actionId: string): void;
   onOpenShop?(npcId: string): void;
   onGift?(npcId: string, itemId: string): void;
+  onStartCombat?(npcId: string, mode: 'spar' | 'real'): void;
   onInteract?(propId: string, actionId: string): void;
   onUseOn?(itemId: string, targetId: string, targetKind: 'prop' | 'npc'): void;
   onPuzzleStep?(propId: string, step: string): void;
@@ -177,6 +178,7 @@ function NpcDetailCard({
   onNpcAction,
   onOpenShop,
   onGift,
+  onStartCombat,
   onUseOn,
 }: {
   npc: RoomNpcView;
@@ -187,6 +189,7 @@ function NpcDetailCard({
   onNpcAction?(npcId: string, actionId: string): void;
   onOpenShop?(npcId: string): void;
   onGift?(npcId: string, itemId: string): void;
+  onStartCombat?(npcId: string, mode: 'spar' | 'real'): void;
   onUseOn?(itemId: string, targetId: string, targetKind: 'prop' | 'npc'): void;
 }) {
   return (
@@ -226,6 +229,24 @@ function NpcDetailCard({
             onClick={() => onOpenShop(npc.id)}
           >
             买卖交易
+          </button>
+        )}
+        {npc.canSpar && onStartCombat && (
+          <button
+            type="button"
+            className="btn btn-sm"
+            onClick={() => onStartCombat(npc.id, 'spar')}
+          >
+            切磋武艺
+          </button>
+        )}
+        {npc.canFight && onStartCombat && (
+          <button
+            type="button"
+            className="btn btn-sm btn-danger"
+            onClick={() => onStartCombat(npc.id, 'real')}
+          >
+            出手较量
           </button>
         )}
         {onNpcAction &&
@@ -363,6 +384,7 @@ export function ScenePanel({
   onNpcAction,
   onOpenShop,
   onGift,
+  onStartCombat,
   onInteract,
   onUseOn,
   onPuzzleStep,
@@ -541,6 +563,7 @@ export function ScenePanel({
               onNpcAction={onNpcAction}
               onOpenShop={onOpenShop}
               onGift={onGift}
+              onStartCombat={onStartCombat}
               onUseOn={onUseOn}
             />
           )}

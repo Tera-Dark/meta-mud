@@ -10,6 +10,7 @@ import type {
   ExitDef,
   ItemDef,
   NpcActionDef,
+  NpcCombatDef,
   NpcDef,
   NpcGiftPrefDef,
   NpcShopDef,
@@ -23,6 +24,8 @@ import type {
   QuestObjectiveDef,
   QuestStageDef,
   RoomDef,
+  SkillDef,
+  SkillMoveDef,
   SlotDef,
   StatDef,
   UseItemReactionDef,
@@ -56,6 +59,7 @@ import {
 } from './schema/map';
 import { npcsFileSchema, type AuthorNpcsFile } from './schema/npcs';
 import { questsFileSchema } from './schema/quests';
+import { skillsFileSchema, type AuthorSkillMove } from './schema/skills';
 import {
   mergeRuleSpecs,
   normalizeCondition,
@@ -357,6 +361,36 @@ function normalizeProp(
   return prop;
 }
 
+function normalizeSkillMoves(
+  rawMoves: readonly AuthorSkillMove[],
+  basePath: string,
+  col: RuleCollector,
+): SkillMoveDef[] {
+  return rawMoves.map((raw, idx) => {
+    const mPath = formatPath([idx], basePath);
+    const out: SkillMoveDef = {
+      id: raw.id,
+      name: raw.name,
+      minLevel: raw.minLevel,
+      type: raw.type,
+      power: raw.power,
+      anim: raw.anim,
+      text: raw.text,
+    };
+    if (raw.hitBonus !== undefined) out.hitBonus = raw.hitBonus;
+    if (raw.cost !== undefined) out.cost = raw.cost;
+    if (raw.cooldown !== undefined) out.cooldown = raw.cooldown;
+    if (raw.healRatio !== undefined) out.healRatio = raw.healRatio;
+    if (raw.effects !== undefined) {
+      const effs = normEffects(raw.effects, formatPath(['effects'], mPath), col);
+      if (effs !== undefined) {
+        out.effects = effs;
+      }
+    }
+    return out;
+  });
+}
+
 /**
  * 将世界包原始 YAML 文件集合解析、规范化并交叉校验为可运行的 `WorldBundle`。
  */
@@ -376,6 +410,7 @@ export function compileWorld(
   const eventEntries: Array<[string, string]> = [];
   const questEntries: Array<[string, string]> = [];
   const clueEntries: Array<[string, string]> = [];
+  const skillEntries: Array<[string, string]> = [];
 
   for (const [file, content] of Object.entries(files)) {
     if (file === 'world.yaml' || file === 'world.yml') {
@@ -386,6 +421,8 @@ export function compileWorld(
       itemEntries.push([file, content]);
     } else if (file.startsWith('npcs/')) {
       npcEntries.push([file, content]);
+    } else if (file.startsWith('skills/')) {
+      skillEntries.push([file, content]);
     } else if (file.startsWith('dialogues/')) {
       dialogueEntries.push([file, content]);
     } else if (file.startsWith('events/')) {
@@ -428,10 +465,12 @@ export function compileWorld(
   const seenStats = new Map<string, string>();
   const seenSlots = new Map<string, string>();
   const seenProps = new Map<string, string>();
+  const seenSkills = new Map<string, string>();
   const seenDialogues = new Map<string, string>();
   const seenEvents = new Map<string, string>();
   const seenQuests = new Map<string, string>();
   const seenClues = new Map<string, string>();
+  const skills = new Map<string, SkillDef>();
 
   let manifest: { file: string; data: WorldManifest } | undefined;
   const ruleRefs: FileRefCheck[] = [];
@@ -546,6 +585,7 @@ export function compileWorld(
   const parsedMaps: Array<{ file: string; data: AuthorMapFile }> = [];
   const parsedItems: Array<{ file: string; data: AuthorItemsFile }> = [];
   const parsedNpcs: Array<{ file: string; data: AuthorNpcsFile }> = [];
+  const parsedSkills: Array<{ file: string; pathPrefix: string; data: SkillDef }> = [];
   const parsedDialogues: Array<{ file: string; pathPrefix: string; data: DialogueDef }> = [];
   const parsedEvents: Array<{ file: string; pathPrefix: string; data: WorldEventDef }> = [];
   const parsedQuests: Array<{ file: string; pathPrefix: string; data: QuestDef }> = [];
@@ -707,6 +747,9 @@ export function compileWorld(
       if (rawItem.rarity !== undefined) {
         itemDef.rarity = rawItem.rarity;
       }
+      if (rawItem.weaponType !== undefined) {
+        itemDef.weaponType = rawItem.weaponType;
+      }
 
       registerUnique(
         items,
@@ -861,6 +904,35 @@ export function compileWorld(
       }
       if (rawNpc.defaultGiftDelta !== undefined) {
         npcDef.defaultGiftDelta = rawNpc.defaultGiftDelta;
+      }
+      if (rawNpc.combat !== undefined) {
+        const cPath = formatPath([npcIdx, 'combat'], 'npcs');
+        const combatDef: NpcCombatDef = {
+          hp: rawNpc.combat.hp,
+          attack: rawNpc.combat.attack,
+          moves: normalizeSkillMoves(
+            rawNpc.combat.moves,
+            formatPath(['moves'], cPath),
+            col,
+          ),
+        };
+        if (rawNpc.combat.energy !== undefined) combatDef.energy = rawNpc.combat.energy;
+        if (rawNpc.combat.defense !== undefined) combatDef.defense = rawNpc.combat.defense;
+        if (rawNpc.combat.dodge !== undefined) combatDef.dodge = rawNpc.combat.dodge;
+        if (rawNpc.combat.weaponType !== undefined) combatDef.weaponType = rawNpc.combat.weaponType;
+        if (rawNpc.combat.weaponName !== undefined) combatDef.weaponName = rawNpc.combat.weaponName;
+        if (rawNpc.combat.skillName !== undefined) combatDef.skillName = rawNpc.combat.skillName;
+        if (rawNpc.combat.sparAllowed !== undefined) combatDef.sparAllowed = rawNpc.combat.sparAllowed;
+        if (rawNpc.combat.hostile !== undefined) combatDef.hostile = rawNpc.combat.hostile;
+        if (rawNpc.combat.onVictory !== undefined) {
+          const effs = normEffects(rawNpc.combat.onVictory, formatPath(['onVictory'], cPath), col);
+          if (effs !== undefined) combatDef.onVictory = effs;
+        }
+        if (rawNpc.combat.onDefeat !== undefined) {
+          const effs = normEffects(rawNpc.combat.onDefeat, formatPath(['onDefeat'], cPath), col);
+          if (effs !== undefined) combatDef.onDefeat = effs;
+        }
+        npcDef.combat = combatDef;
       }
       registerUnique(
         npcs,
@@ -1127,6 +1199,55 @@ export function compileWorld(
     });
   }
 
+  for (const [file, text] of skillEntries) {
+    const yamlRes = parseYamlFile(file, text);
+    if (yamlRes.errors.length > 0) {
+      errors.push(...yamlRes.errors);
+      continue;
+    }
+    const parsed = skillsFileSchema.safeParse(yamlRes.data);
+    if (!parsed.success) {
+      errors.push(...zodIssuesToErrors(file, parsed.error));
+      continue;
+    }
+    const col: RuleCollector = { file, ruleSpecs, errors, ruleRefs, ruleExprs };
+    parsed.data.skills.forEach((rawSkill, sIdx) => {
+      const sPath = formatPath([sIdx], 'skills');
+      const skillDef: SkillDef = {
+        id: rawSkill.id,
+        name: rawSkill.name,
+        slot: rawSkill.slot,
+        description: rawSkill.description,
+        maxLevel: rawSkill.maxLevel,
+        moves: normalizeSkillMoves(rawSkill.moves, formatPath(['moves'], sPath), col),
+      };
+      if (rawSkill.weaponTypes !== undefined) {
+        skillDef.weaponTypes = rawSkill.weaponTypes;
+      }
+      if (rawSkill.rarity !== undefined) {
+        skillDef.rarity = rawSkill.rarity;
+      }
+      if (rawSkill.modifiers !== undefined) {
+        skillDef.modifiers = rawSkill.modifiers.map((m) => ({
+          stat: m.stat,
+          ...(m.addPerTier !== undefined ? { addPerTier: m.addPerTier } : {}),
+          ...(m.mulPerTier !== undefined ? { mulPerTier: m.mulPerTier } : {}),
+          ...(m.tierLevels !== undefined ? { tierLevels: m.tierLevels } : {}),
+        }));
+      }
+      parsedSkills.push({ file, pathPrefix: sPath, data: skillDef });
+      registerUnique(
+        skills,
+        seenSkills,
+        skillDef.id,
+        skillDef,
+        file,
+        formatPath(['id'], sPath),
+        errors,
+      );
+    });
+  }
+
   const registries: WorldRegistries = {
     areas,
     rooms,
@@ -1134,6 +1255,7 @@ export function compileWorld(
     npcs,
     stats,
     slots,
+    skills,
     dialogues,
     events,
     quests,
@@ -1146,6 +1268,7 @@ export function compileWorld(
     maps: parsedMaps,
     items: parsedItems,
     npcs: parsedNpcs,
+    skills: parsedSkills,
     dialogues: parsedDialogues,
     events: parsedEvents,
     quests: parsedQuests,
@@ -1174,6 +1297,9 @@ export function compileWorld(
     items: mapToRecord(items),
     npcs: mapToRecord(npcs),
   };
+  if (skills.size > 0) {
+    bundle.skills = mapToRecord(skills);
+  }
   if (dialogues.size > 0) {
     bundle.dialogues = mapToRecord(dialogues);
   }

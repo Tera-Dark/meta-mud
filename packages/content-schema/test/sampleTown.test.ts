@@ -33,6 +33,7 @@ describe('试炼小镇世界包端到端测试', () => {
     expect(bundle.manifest.terms).toEqual({
       inventory: '行囊',
       character: '人物',
+      skills: '武学',
       scene: '场景',
       map: '地图',
       quests: '任务',
@@ -223,5 +224,77 @@ describe('试炼小镇世界包端到端测试', () => {
     const strBefore = engine.state.players.p1?.stats['臂力'] ?? 0;
     expect(engine.dispatch({ type: 'npcAction', playerId: 'p1', npc: 'npc.blacksmith', action: 'forge_training' }).ok).toBe(true);
     expect(engine.state.players.p1?.stats['臂力']).toBe(strBefore + 1);
+  });
+
+  test('M3 武学体系、武器模板切换与城门路霸实战闭环', async () => {
+    const worldDir = path.resolve(__dirname, '../../../worlds/sample-town');
+    const files = await readWorldDir(worldDir);
+    const compiled = compileWorld(files);
+    expect(compiled.ok).toBe(true);
+    if (!compiled.ok) throw new Error('编译失败');
+
+    const { bundle } = compiled;
+    const state = createNewGame(bundle, {
+      playerId: 'p1',
+      playerName: '令狐冲',
+      seed: 42,
+    });
+    const engine = new Engine(bundle, state);
+
+    // 1. 初始拥有 3 门武学，且可无限次演练升级（无每日次数上限）
+    for (let i = 0; i < 6; i++) {
+      expect(engine.dispatch({ type: 'practiceSkill', playerId: 'p1', skill: 'skill.songfeng_sword' }).ok).toBe(true);
+    }
+    expect(engine.state.players.p1?.skills['skill.songfeng_sword']?.level).toBeGreaterThan(1);
+
+    // 2. 向说书先生购入《破风刀谱》研习并激发
+    expect(engine.dispatch({ type: 'move', playerId: 'p1', dir: '南' }).ok).toBe(true);
+    expect(engine.dispatch({ type: 'buy', playerId: 'p1', npc: 'npc.storyteller', item: 'item.manual_blade' }).ok).toBe(true);
+    expect(engine.dispatch({ type: 'use', playerId: 'p1', item: 'item.manual_blade' }).ok).toBe(true);
+    expect(engine.state.players.p1?.skills['skill.wind_blade']).toBeDefined();
+    expect(engine.dispatch({ type: 'equipSkill', playerId: 'p1', skill: 'skill.wind_blade' }).ok).toBe(true);
+
+    // 3. 回广场再前往铁匠铺购买并装备柳叶单刀
+    expect(engine.dispatch({ type: 'move', playerId: 'p1', dir: '北' }).ok).toBe(true);
+    expect(engine.dispatch({ type: 'move', playerId: 'p1', dir: '东北' }).ok).toBe(true);
+    expect(engine.dispatch({ type: 'buy', playerId: 'p1', npc: 'npc.blacksmith', item: 'item.sabre' }).ok).toBe(true);
+    expect(engine.dispatch({ type: 'equip', playerId: 'p1', item: 'item.sabre' }).ok).toBe(true);
+
+    // 与老铁匠切磋两回合后撤退
+    expect(engine.dispatch({ type: 'startCombat', playerId: 'p1', npc: 'npc.blacksmith', mode: 'spar' }).ok).toBe(true);
+    expect(engine.state.players.p1?.combat?.playerDefending).toBe(false);
+    expect(engine.dispatch({ type: 'combatTurn', playerId: 'p1', action: 'attack' }).ok).toBe(true);
+    expect(engine.dispatch({ type: 'combatTurn', playerId: 'p1', action: 'flee' }).ok).toBe(true);
+    expect(engine.dispatch({ type: 'closeCombat', playerId: 'p1' }).ok).toBe(true);
+
+    // 4. 先去客栈拿火折子探地窖拿城门铜钥匙，同时多次演练刀法与内功后前往城门击败蒙面路霸
+    for (let i = 0; i < 45; i++) {
+      engine.dispatch({ type: 'practiceSkill', playerId: 'p1', skill: 'skill.wind_blade' });
+      engine.dispatch({ type: 'practiceSkill', playerId: 'p1', skill: 'skill.tuna_force' });
+    }
+    engine.dispatch({ type: 'use', playerId: 'p1', item: 'item.pill' });
+    expect(engine.dispatch({ type: 'move', playerId: 'p1', dir: '西南' }).ok).toBe(true);
+    expect(engine.dispatch({ type: 'move', playerId: 'p1', dir: '北' }).ok).toBe(true);
+    expect(engine.dispatch({ type: 'take', playerId: 'p1', item: 'item.torch' }).ok).toBe(true);
+    expect(engine.dispatch({ type: 'move', playerId: 'p1', dir: '南' }).ok).toBe(true);
+    expect(engine.dispatch({ type: 'use', playerId: 'p1', item: 'item.torch' }).ok).toBe(true);
+    expect(engine.dispatch({ type: 'move', playerId: 'p1', dir: '下' }).ok).toBe(true);
+    expect(engine.dispatch({ type: 'take', playerId: 'p1', item: 'item.key' }).ok).toBe(true);
+    expect(engine.dispatch({ type: 'move', playerId: 'p1', dir: '上' }).ok).toBe(true);
+    expect(engine.dispatch({ type: 'move', playerId: 'p1', dir: '东' }).ok).toBe(true);
+    expect(engine.dispatch({ type: 'startCombat', playerId: 'p1', npc: 'npc.bandit', mode: 'real' }).ok).toBe(true);
+
+    let turns = 0;
+    while (engine.state.players.p1?.combat?.outcome === 'ongoing' && turns < 30) {
+      const resFinisher = engine.dispatch({ type: 'combatTurn', playerId: 'p1', action: 'skill', moveId: 'move.blade_moon' });
+      if (!resFinisher.ok && engine.state.players.p1?.combat?.outcome === 'ongoing') {
+        engine.dispatch({ type: 'combatTurn', playerId: 'p1', action: 'attack' });
+      }
+      turns += 1;
+    }
+
+    expect(engine.state.players.p1?.combat?.outcome).toBe('victory');
+    expect(engine.state.players.p1?.flags.bandit_defeated).toBe(true);
+    expect(engine.dispatch({ type: 'closeCombat', playerId: 'p1' }).ok).toBe(true);
   });
 });

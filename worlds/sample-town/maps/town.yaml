@@ -101,6 +101,8 @@ rooms:
     items:
       - item: item.pill
         count: 3
+    npcs:
+      - npc.bandit
   - id: room.pharmacy
     name: 回春药铺
     pos: { x: -1, y: 0 }

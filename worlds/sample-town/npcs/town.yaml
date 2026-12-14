@@ -36,6 +36,27 @@ npcs:
         delta: 10
         response: 店小二眉开眼笑：“多谢客官赏茶！小店酒水消息一向灵通，有事随时开口！”
     defaultGiftDelta: 4
+    combat:
+      hp: 65
+      energy: 40
+      attack: 9
+      defense: 3
+      dodge: 4
+      weaponType: unarmed
+      weaponName: 空手
+      skillName: 跑堂拳脚
+      sparAllowed: true
+      moves:
+        - id: waiter_jab
+          name: 端茶递步
+          power: 0.95
+          anim: palm
+          text: 店小二灵巧矮身，翻掌轻推你的手腕！
+        - id: waiter_kick
+          name: 跨槛扫腿
+          power: 1.05
+          anim: kick
+          text: 店小二借着桌凳势头，斜飞一脚试探下盘！
 
   - id: npc.doctor
     name: 坐堂郎中
@@ -108,6 +129,15 @@ npcs:
         text: 傍晚移步松风茶寮，清风伴茶说江湖，少侠可是来听一段新评书？
       - text: 一拍醒木满堂静！少侠若对镇上古碑旧事存疑，尽管坐下听老夫分说。
     dialogue: dlg.storyteller
+    shop:
+      sellRate: 0.5
+      items:
+        - item: item.manual_blade
+          price: 35
+        - item: item.manual_staff
+          price: 30
+        - item: item.manual_dodge
+          price: 35
     schedule:
       - hours: [0, 1, 2, 3, 4, 5, 6, 7]
         room: room.street
@@ -131,6 +161,35 @@ npcs:
       - item: item.wine
         delta: 15
         response: 说书先生眼睛一亮：“好酒！饮罢这一盏，今晚评书定当更添三分侠气！”
+    combat:
+      hp: 95
+      energy: 75
+      attack: 13
+      defense: 5
+      dodge: 7
+      weaponType: staff
+      weaponName: 惊堂木尺
+      skillName: 清风扇棍路
+      sparAllowed: true
+      moves:
+        - id: teller_tap
+          name: 醒木敲山
+          power: 1.0
+          anim: thrust
+          text: 说书先生举尺作剑直点你右肩虚门！
+        - id: teller_sweep
+          name: 拂袖撩云
+          power: 1.15
+          anim: sweep
+          text: 长衫大袖一甩，尺风贴着胸口掠过！
+        - id: teller_flurry
+          name: 满堂喝彩
+          type: active
+          power: 1.4
+          cost: 16
+          cooldown: 2
+          anim: flurry
+          text: 说书先生连敲三记韵拍，尺影点点罩向周身！
 
   - id: npc.blacksmith
     name: 老铁匠
@@ -150,6 +209,10 @@ npcs:
       items:
         - item: item.iron_sword
           price: 120
+        - item: item.sabre
+          price: 45
+        - item: item.staff
+          price: 40
         - item: item.rope
           price: 18
     actions:
@@ -189,3 +252,81 @@ npcs:
       - item: item.tea
         delta: 6
         response: 老铁匠接过茶碗一饮而尽：“倒也解渴，谢了。”
+    combat:
+      hp: 135
+      energy: 70
+      attack: 16
+      defense: 8
+      dodge: 3
+      weaponType: staff
+      weaponName: 八斤锻铁锤
+      skillName: 乱披风锤法
+      sparAllowed: true
+      moves:
+        - id: smith_slam
+          name: 沉锤落砧
+          power: 1.15
+          anim: heavy
+          text: 老铁匠抡起锻锤沉沉压下，带起一阵热风！
+        - id: smith_sweep
+          name: 鼓风横荡
+          power: 1.05
+          anim: sweep
+          text: 老铁匠单臂横抡铁柄，力道沉雄！
+
+  - id: npc.bandit
+    name: 蒙面路霸
+    title: 城门外响马
+    role: 匪盗
+    description: 城门洞阴影下抱刀而立的黑衣汉子，黑巾蒙面只露出一双精光闪烁的眼睛，腰间鬼头单刀寒气逼人。
+    greetings:
+      - when:
+          flag: bandit_defeated
+        text: 蒙面路霸捂着手臂冷哼一声，却不敢再上前拦路，只得让开半边官道。
+      - text: “此路是我开！想从镇东城门出去见世面，先过我手里的鬼头单刀再说！”
+    combat:
+      hp: 105
+      energy: 80
+      attack: 12
+      defense: 4
+      dodge: 4
+      weaponType: blade
+      weaponName: 鬼头单刀
+      skillName: 狂风刀法
+      sparAllowed: false
+      hostile: true
+      moves:
+        - id: bandit_chop
+          name: 迎面剁瓜
+          power: 1.12
+          anim: heavy
+          text: 蒙面路霸暴喝一声，鬼头刀携风带影劈砍过来！
+        - id: bandit_slash
+          name: 抹颈横刀
+          power: 1.08
+          anim: slash
+          text: 路霸侧步拧腰，单刀寒光贴着肩颈掠来！
+        - id: bandit_finisher
+          name: 狂风断木
+          type: active
+          power: 1.45
+          cost: 20
+          cooldown: 2
+          anim: heavy
+          text: 路霸双手紧握刀柄跃起猛劈，刀势凌厉！
+      onDefeat:
+        - if:
+            cond:
+              not:
+                flag: bandit_defeated
+            then:
+              - setFlag: bandit_defeated
+              - addStat:
+                  stat: 银两
+                  amount: 50
+              - giveItem:
+                  item: item.wine
+                  count: 1
+              - text:
+                  text: 蒙面路霸丢下刀抱拳退开：“好功夫！这五十两银子与一坛十年花雕算作赔礼！”
+                  style: important

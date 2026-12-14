@@ -21,7 +21,8 @@ export interface RefCheck {
     | 'clue'
     | 'quest'
     | 'dialogue'
-    | 'prop';
+    | 'prop'
+    | 'skill';
   id: string;
   path: string;
 }
@@ -151,6 +152,14 @@ export const builtinConditionSpecs: Record<string, RuleSpec> = {
       lte: z.number().optional(),
     }),
     refs: (p) => [{ kind: 'npc', id: p.npc as string, path: 'npc' }],
+  },
+  hasSkill: {
+    primary: 'skill',
+    params: z.strictObject({
+      skill: z.string().min(1),
+      minLevel: z.number().int().min(1).optional(),
+    }),
+    refs: (p) => [{ kind: 'skill', id: p.skill as string, path: 'skill' }],
   },
 };
 
@@ -289,6 +298,30 @@ export const builtinEffectSpecs: Record<string, RuleSpec> = {
     params: z.strictObject({
       npc: z.string().min(1),
       amount: z.number().finite(),
+    }),
+    refs: (p) => [{ kind: 'npc', id: p.npc as string, path: 'npc' }],
+  },
+  learnSkill: {
+    primary: 'skill',
+    params: z.strictObject({
+      skill: z.string().min(1),
+      level: z.number().int().min(1).optional(),
+      equip: z.boolean().optional(),
+    }),
+    refs: (p) => [{ kind: 'skill', id: p.skill as string, path: 'skill' }],
+  },
+  addSkillXp: {
+    params: z.strictObject({
+      skill: z.string().min(1),
+      amount: z.number().finite(),
+    }),
+    refs: (p) => [{ kind: 'skill', id: p.skill as string, path: 'skill' }],
+  },
+  startCombat: {
+    primary: 'npc',
+    params: z.strictObject({
+      npc: z.string().min(1),
+      mode: z.enum(['spar', 'real']).optional(),
     }),
     refs: (p) => [{ kind: 'npc', id: p.npc as string, path: 'npc' }],
   },
