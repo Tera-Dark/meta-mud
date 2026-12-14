@@ -67,4 +67,27 @@ describe('WorldSelect 与内置世界加载', () => {
     await user.click(screen.getByRole('button', { name: /返回/ }));
     expect(screen.getByRole('button', { name: /试炼小镇/ })).toBeInTheDocument();
   });
+
+  test('支持世界卡片左右按钮、键盘方向键与圆点页码切换', async () => {
+    const user = userEvent.setup();
+    const worlds = loadBuiltinWorlds();
+
+    render(<WorldSelect worlds={worlds} onPick={vi.fn()} />);
+
+    expect(screen.getByRole('heading', { name: '试炼小镇' })).toBeInTheDocument();
+    expect(screen.getByText('1 / 2')).toBeInTheDocument();
+
+    // 点击「下一张世界卡片」切换到「创世工坊」扩展说明卡
+    await user.click(screen.getByRole('button', { name: '下一张世界卡片' }));
+    expect(screen.getByRole('heading', { name: /创世工坊/ })).toBeInTheDocument();
+    expect(screen.getByText('2 / 2')).toBeInTheDocument();
+
+    await user.click(screen.getByRole('button', { name: /查看创作目录结构/ }));
+    expect(screen.getByText(/world\.yaml/)).toBeInTheDocument();
+
+    // 点击圆点页码或「上一张世界卡片」返回「试炼小镇」
+    await user.click(screen.getByRole('tab', { name: /选择第 1 张世界卡片/ }));
+    expect(screen.getByRole('heading', { name: '试炼小镇' })).toBeInTheDocument();
+    expect(screen.getByText('1 / 2')).toBeInTheDocument();
+  });
 });

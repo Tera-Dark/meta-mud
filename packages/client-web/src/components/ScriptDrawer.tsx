@@ -18,6 +18,7 @@ export interface ScriptDrawerProps {
   pinnedScriptIds?: ReadonlySet<string>;
   onTogglePin?(preset: ScriptPreset): void;
   onScriptsChanged?(): void;
+  onOpenDocs?(): void;
   onClose(): void;
   onExecuteCommand(input: string): string | null;
   onRunScript(preset: ScriptPreset): ScriptRunResult;
@@ -31,6 +32,7 @@ export function ScriptDrawer({
   pinnedScriptIds,
   onTogglePin,
   onScriptsChanged,
+  onOpenDocs,
   onClose,
   onExecuteCommand,
   onRunScript,
@@ -109,9 +111,16 @@ export function ScriptDrawer({
       <div className="modal-sheet script-drawer">
         <div className="modal-header">
           <strong className="modal-title">指令与脚本</strong>
-          <button type="button" className="btn btn-sm" onClick={onClose}>
-            关闭
-          </button>
+          <div className="prop-actions-row">
+            {onOpenDocs && (
+              <button type="button" className="btn btn-sm" onClick={onOpenDocs}>
+                指令手册
+              </button>
+            )}
+            <button type="button" className="btn btn-sm" onClick={onClose}>
+              关闭
+            </button>
+          </div>
         </div>
 
         <div className="drawer-subtabs" role="tablist" aria-label="高级交互模式">

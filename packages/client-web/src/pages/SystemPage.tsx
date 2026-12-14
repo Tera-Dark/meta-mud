@@ -10,6 +10,7 @@ export interface SystemPageProps {
   onToggleDebug?(enabled: boolean): void;
   onOpenScripts?(): void;
   onOpenQuickEditor?(): void;
+  onOpenDocs?(): void;
   onRestartOnboarding?(): void;
   onImportState(state: GameState): Promise<void> | void;
   onBackToTitle(): Promise<void> | void;
@@ -39,6 +40,7 @@ export function SystemPage({
   onToggleDebug,
   onOpenScripts,
   onOpenQuickEditor,
+  onOpenDocs,
   onRestartOnboarding,
   onImportState,
   onBackToTitle,
@@ -187,6 +189,15 @@ export function SystemPage({
                     onClick={onOpenScripts}
                   >
                     打开指令与脚本预设
+                  </button>
+                )}
+                {onOpenDocs && (
+                  <button
+                    type="button"
+                    className="btn btn-sm"
+                    onClick={onOpenDocs}
+                  >
+                    查阅指令参考手册
                   </button>
                 )}
                 {showOnboardingRestart && onRestartOnboarding && (

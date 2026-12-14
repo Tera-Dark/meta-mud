@@ -5,11 +5,12 @@ import {
   getOnboardingView,
   parseTextCommand,
 } from '@mud/engine-core';
-import { QuickBarEditor } from '../components/QuickBarEditor';
 import { CombatArena } from '../components/CombatArena';
+import { CommandDocsModal } from '../components/CommandDocsModal';
+import { LeftOverlayDock } from '../components/LeftOverlayDock';
+import { QuickBarEditor } from '../components/QuickBarEditor';
 import { ScriptDrawer, type ScriptRunResult } from '../components/ScriptDrawer';
 import { ShopModal } from '../components/ShopModal';
-import { SideRail } from '../components/SideRail';
 import { StatusBar } from '../components/StatusBar';
 import { TabBar } from '../components/TabBar';
 import { GameSession, type SessionDeps } from '../game/GameSession';
@@ -65,6 +66,7 @@ export function GameScreen({
   const [activeTab, setActiveTab] = useState<SystemPageId>('scene');
   const [mapOpen, setMapOpen] = useState(false);
   const [scriptOpen, setScriptOpen] = useState(false);
+  const [docsOpen, setDocsOpen] = useState(false);
   const [quickEditorOpen, setQuickEditorOpen] = useState(false);
   const [shopNpcId, setShopNpcId] = useState<string | null>(null);
   const [debugEnabled, setDebugEnabled] = useState(() => session.debug);
@@ -286,6 +288,7 @@ export function GameScreen({
 
   function openMapModal(forceOpen?: boolean) {
     setScriptOpen(false);
+    setDocsOpen(false);
     setQuickEditorOpen(false);
     setShopNpcId(null);
     setMapOpen((prev) => {
@@ -299,14 +302,24 @@ export function GameScreen({
 
   function openScriptDrawer() {
     setMapOpen(false);
+    setDocsOpen(false);
     setQuickEditorOpen(false);
     setShopNpcId(null);
     setScriptOpen((prev) => !prev);
   }
 
+  function openDocsModal() {
+    setMapOpen(false);
+    setScriptOpen(false);
+    setQuickEditorOpen(false);
+    setShopNpcId(null);
+    setDocsOpen(true);
+  }
+
   function openQuickEditor() {
     setMapOpen(false);
     setScriptOpen(false);
+    setDocsOpen(false);
     setShopNpcId(null);
     setQuickEditorOpen(true);
   }
@@ -386,6 +399,24 @@ export function GameScreen({
     });
   }
 
+  function handlePinCommand(label: string, command: string) {
+    const id = `qb-cmd-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 5)}`;
+    const nextButton: QuickButtonDef = {
+      id,
+      label,
+      shortLabel: label.slice(0, 2),
+      color: 'accent',
+      pinned: true,
+      action: { kind: 'command', command },
+    };
+    const pinnedPart = quickConfig.buttons.filter((b) => b.pinned !== false);
+    const unpinnedPart = quickConfig.buttons.filter((b) => b.pinned === false);
+    updateQuickConfig({
+      ...quickConfig,
+      buttons: [...pinnedPart, nextButton, ...unpinnedPart],
+    });
+  }
+
   function handleTriggerQuickButton(btn: QuickButtonDef) {
     const act = btn.action;
     if (act.kind === 'builtin') {
@@ -395,8 +426,11 @@ export function GameScreen({
       else if (act.target === 'map') openMapModal(true);
       else if (act.target === 'quests') setActiveTab('quests');
       else if (act.target === 'clues') setActiveTab('clues');
+      else if (act.target === 'skills') setActiveTab('skills');
+      else if (act.target === 'docs') openDocsModal();
       else if (act.target === 'scripts') {
         setMapOpen(false);
+        setDocsOpen(false);
         setQuickEditorOpen(false);
         setScriptOpen(true);
       }
@@ -453,7 +487,31 @@ export function GameScreen({
       />
 
       <div className="game-stage">
-        <div className="game-main">
+        <LeftOverlayDock
+          config={quickConfig}
+          mapOpen={mapOpen}
+          scriptOpen={scriptOpen}
+          docsOpen={docsOpen}
+          searchable={room.searchable}
+          highlightTarget={highlightTarget}
+          inventory={player.inventory}
+          onTriggerButton={handleTriggerQuickButton}
+          onUpdateConfig={updateQuickConfig}
+          onResetConfig={() => {
+            const def = resetQuickBarConfig(activeSession.bundle);
+            setQuickConfigState({ worldId, config: def });
+          }}
+          onOpenEditor={openQuickEditor}
+          onOpenDocs={openDocsModal}
+        />
+
+        <div
+          className={
+            quickConfig.collapsedMinimal
+              ? 'game-main game-main-minimal-dock'
+              : 'game-main game-main-dock-padded'
+          }
+        >
           {activeTab === 'scene' && (
             <ScenePage
               room={room}
@@ -463,8 +521,6 @@ export function GameScreen({
               onboardingView={onboardingView}
               onboardingDismissed={onboardingProgress.dismissed}
               highlightTarget={highlightTarget}
-              quickBarConfig={quickConfig}
-              quickFeedback={quickFeedback}
               terms={terms}
               onDismissOnboarding={() =>
                 updateOnboardingProgress({
@@ -472,8 +528,6 @@ export function GameScreen({
                   dismissed: true,
                 })
               }
-              onTriggerQuickButton={handleTriggerQuickButton}
-              onOpenQuickEditor={openQuickEditor}
               onMove={(dir) =>
                 activeSession.dispatch({
                   type: 'move',
@@ -686,9 +740,11 @@ export function GameScreen({
               onToggleDebug={handleToggleDebug}
               onOpenScripts={() => {
                 setMapOpen(false);
+                setDocsOpen(false);
                 setQuickEditorOpen(false);
                 setScriptOpen(true);
               }}
+              onOpenDocs={openDocsModal}
               onOpenQuickEditor={openQuickEditor}
               onRestartOnboarding={() => {
                 updateOnboardingProgress({ dismissed: false, manualDone: [] });
@@ -698,23 +754,26 @@ export function GameScreen({
               onBackToTitle={handleExitToTitle}
             />
           )}
-        </div>
 
-        <SideRail
-          mapOpen={mapOpen}
-          scriptOpen={scriptOpen}
-          searchable={room.searchable}
-          highlightTarget={highlightTarget}
-          showQuickRail={quickConfig.position === 'rail'}
-          quickButtons={quickConfig.buttons}
-          inventory={player.inventory}
-          onTriggerQuickButton={handleTriggerQuickButton}
-          onOpenQuickEditor={openQuickEditor}
-          onToggleMap={() => openMapModal()}
-          onSearch={handleRailSearch}
-          onLook={handleRailLook}
-          onToggleScript={openScriptDrawer}
-        />
+          {quickFeedback && (
+            <div
+              className={
+                quickFeedback.ok ? 'quick-toast' : 'quick-toast quick-toast-err'
+              }
+              role="status"
+            >
+              <span>{quickFeedback.message}</span>
+              <button
+                type="button"
+                className="btn btn-xs"
+                aria-label="关闭提示"
+                onClick={() => setQuickFeedback(null)}
+              >
+                ×
+              </button>
+            </div>
+          )}
+        </div>
       </div>
 
       {mapOpen && (
@@ -756,9 +815,19 @@ export function GameScreen({
           pinnedScriptIds={pinnedScriptIds}
           onTogglePin={handleTogglePinScript}
           onScriptsChanged={() => setScriptsRevision((v) => v + 1)}
+          onOpenDocs={openDocsModal}
           onClose={() => setScriptOpen(false)}
           onExecuteCommand={handleExecuteCommand}
           onRunScript={handleRunScript}
+        />
+      )}
+
+      {docsOpen && (
+        <CommandDocsModal
+          debugEnabled={debugEnabled}
+          onRunCommand={handleExecuteCommand}
+          onPinCommand={handlePinCommand}
+          onClose={() => setDocsOpen(false)}
         />
       )}
 
@@ -768,6 +837,7 @@ export function GameScreen({
           config={quickConfig}
           scripts={allScripts}
           onChange={updateQuickConfig}
+          onOpenDocs={openDocsModal}
           onReset={() => {
             const def = resetQuickBarConfig(activeSession.bundle);
             setQuickConfigState({ worldId, config: def });

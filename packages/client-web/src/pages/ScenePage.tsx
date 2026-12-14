@@ -9,9 +9,7 @@ import type {
 import { DialogueBox } from '../components/DialogueBox';
 import { MessageLog } from '../components/MessageLog';
 import { OnboardingBanner } from '../components/OnboardingBanner';
-import { QuickActionBar } from '../components/QuickActionBar';
 import { ScenePanel } from '../components/ScenePanel';
-import type { QuickBarConfig, QuickButtonDef } from '../persistence/quickBarStore';
 
 export interface ScenePageProps {
   room: RoomView;
@@ -21,12 +19,8 @@ export interface ScenePageProps {
   onboardingView?: OnboardingView;
   onboardingDismissed?: boolean;
   highlightTarget?: OnboardingHighlight;
-  quickBarConfig?: QuickBarConfig;
-  quickFeedback?: { ok: boolean; message: string } | null;
   terms?: Record<string, string>;
   onDismissOnboarding?(): void;
-  onTriggerQuickButton?(button: QuickButtonDef): void;
-  onOpenQuickEditor?(): void;
   onMove(dir: string): void;
   onLook(): void;
   onExamine(targetId: string): void;
@@ -52,12 +46,8 @@ export function ScenePage({
   onboardingView,
   onboardingDismissed = false,
   highlightTarget,
-  quickBarConfig,
-  quickFeedback,
   terms,
   onDismissOnboarding,
-  onTriggerQuickButton,
-  onOpenQuickEditor,
   onMove,
   onLook,
   onExamine,
@@ -105,20 +95,6 @@ export function ScenePage({
         onPuzzleStep={onPuzzleStep}
         onPuzzleAnswer={onPuzzleAnswer}
       />
-
-      {quickBarConfig &&
-        quickBarConfig.position === 'bottom' &&
-        onTriggerQuickButton &&
-        onOpenQuickEditor && (
-          <QuickActionBar
-            buttons={quickBarConfig.buttons}
-            inventory={inventory}
-            highlightTarget={highlightTarget}
-            feedback={quickFeedback}
-            onTrigger={onTriggerQuickButton}
-            onOpenEditor={onOpenQuickEditor}
-          />
-        )}
 
       <MessageLog entries={log} />
 

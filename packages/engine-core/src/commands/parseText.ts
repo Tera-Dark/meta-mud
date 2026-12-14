@@ -143,6 +143,232 @@ export function parseTextCommand(
   const findPropId = (query: string): Id | undefined =>
     visibleProps.find((p) => p.id === query || p.name === query)?.id;
 
+  const findItemIdAnywhere = (query: string): Id | undefined => {
+    const local = findInventoryItemId(query) ?? findRoomItemId(query);
+    if (local) return local;
+    return Object.values(ctx.bundle.items).find(
+      (def) => def.id === query || def.name === query,
+    )?.id;
+  };
+
+  const findSkillId = (query: string): Id | undefined => {
+    const skillDefs = ctx.bundle.skills ?? {};
+    for (const id of Object.keys(player.skills)) {
+      const def = skillDefs[id];
+      if (def && (def.id === query || def.name === query)) {
+        return def.id;
+      }
+    }
+    return Object.values(skillDefs).find(
+      (def) => def.id === query || def.name === query,
+    )?.id;
+  };
+
+  const findActiveMoveId = (query: string): Id | undefined => {
+    const skillDefs = ctx.bundle.skills ?? {};
+    for (const equippedId of Object.values(player.equippedSkills)) {
+      if (!equippedId) continue;
+      const def = skillDefs[equippedId];
+      const match = def?.moves.find(
+        (m) => m.type === 'active' && (m.id === query || m.name === query),
+      );
+      if (match) return match.id;
+    }
+    for (const skillId of Object.keys(player.skills)) {
+      const def = skillDefs[skillId];
+      const match = def?.moves.find(
+        (m) => m.type === 'active' && (m.id === query || m.name === query),
+      );
+      if (match) return match.id;
+    }
+    return undefined;
+  };
+
+  if (
+    verb === 'buy' ||
+    verb === '买' ||
+    verb === '购买'
+  ) {
+    if (!rest) return { ok: false, error: '请指明要购买的物品（例如：买 店小二 十年花雕）。' };
+    if (tokens.length >= 3) {
+      const npcQuery = tokens[1]!;
+      const itemQuery = tokens.slice(2).join(' ');
+      return {
+        ok: true,
+        command: {
+          type: 'buy',
+          playerId: ctx.playerId,
+          npc: findNpcId(npcQuery) ?? npcQuery,
+          item: findItemIdAnywhere(itemQuery) ?? itemQuery,
+        },
+      };
+    }
+    const itemId = findItemIdAnywhere(rest) ?? rest;
+    const shopNpc =
+      visibleNpcs.find((n) => n.shop?.items.some((s) => s.item === itemId)) ??
+      visibleNpcs.find((n) => Boolean(n.shop));
+    if (!shopNpc) {
+      return { ok: false, error: '这里没有可购买物品的商铺。' };
+    }
+    return {
+      ok: true,
+      command: { type: 'buy', playerId: ctx.playerId, npc: shopNpc.id, item: itemId },
+    };
+  }
+
+  if (verb === 'sell' || verb === '卖' || verb === '出售') {
+    if (!rest) return { ok: false, error: '请指明要出售的物品（例如：卖 店小二 金创药）。' };
+    if (tokens.length >= 3) {
+      const npcQuery = tokens[1]!;
+      const itemQuery = tokens.slice(2).join(' ');
+      return {
+        ok: true,
+        command: {
+          type: 'sell',
+          playerId: ctx.playerId,
+          npc: findNpcId(npcQuery) ?? npcQuery,
+          item: findInventoryItemId(itemQuery) ?? itemQuery,
+        },
+      };
+    }
+    const shopNpc = visibleNpcs.find((n) => Boolean(n.shop));
+    if (!shopNpc) {
+      return { ok: false, error: '这里没有可收购物品的商铺。' };
+    }
+    return {
+      ok: true,
+      command: {
+        type: 'sell',
+        playerId: ctx.playerId,
+        npc: shopNpc.id,
+        item: findInventoryItemId(rest) ?? rest,
+      },
+    };
+  }
+
+  if (verb === 'gift' || verb === '赠' || verb === '赠送') {
+    if (tokens.length < 3) {
+      return { ok: false, error: '请指明受礼人物与赠送物品（例如：赠 老铁匠 十年花雕）。' };
+    }
+    const npcQuery = tokens[1]!;
+    const itemQuery = tokens.slice(2).join(' ');
+    return {
+      ok: true,
+      command: {
+        type: 'gift',
+        playerId: ctx.playerId,
+        npc: findNpcId(npcQuery) ?? npcQuery,
+        item: findInventoryItemId(itemQuery) ?? itemQuery,
+      },
+    };
+  }
+
+  if (verb === 'practice' || verb === '演练' || verb === '练') {
+    if (!rest) return { ok: false, error: '请指明要演练的技能名。' };
+    return {
+      ok: true,
+      command: {
+        type: 'practiceSkill',
+        playerId: ctx.playerId,
+        skill: findSkillId(rest) ?? rest,
+      },
+    };
+  }
+
+  if (verb === 'equipskill' || verb === '激发' || verb === '装配') {
+    if (!rest) return { ok: false, error: '请指明要激发装配的技能名。' };
+    return {
+      ok: true,
+      command: {
+        type: 'equipSkill',
+        playerId: ctx.playerId,
+        skill: findSkillId(rest) ?? rest,
+      },
+    };
+  }
+
+  if (verb === 'unequipskill' || verb === '卸技') {
+    if (!rest) return { ok: false, error: '请指明要卸下技能的槽位名。' };
+    const slotMatch = (ctx.bundle.manifest.skillSlots ?? []).find(
+      (s) => s.id === rest || s.name === rest,
+    );
+    return {
+      ok: true,
+      command: {
+        type: 'unequipSkill',
+        playerId: ctx.playerId,
+        slot: slotMatch ? slotMatch.id : rest,
+      },
+    };
+  }
+
+  if (verb === 'spar' || verb === '切磋') {
+    if (!rest) return { ok: false, error: '你想与谁切磋？' };
+    return {
+      ok: true,
+      command: {
+        type: 'startCombat',
+        playerId: ctx.playerId,
+        npc: findNpcId(rest) ?? rest,
+        mode: 'spar',
+      },
+    };
+  }
+
+  if (verb === 'fight' || verb === '较量' || verb === '战') {
+    if (!rest) return { ok: false, error: '你想向谁出手较量？' };
+    return {
+      ok: true,
+      command: {
+        type: 'startCombat',
+        playerId: ctx.playerId,
+        npc: findNpcId(rest) ?? rest,
+        mode: 'real',
+      },
+    };
+  }
+
+  if (verb === 'attack' || verb === '出招' || verb === '攻') {
+    return {
+      ok: true,
+      command: { type: 'combatTurn', playerId: ctx.playerId, action: 'attack' },
+    };
+  }
+
+  if (verb === 'defend' || verb === '防御' || verb === '守') {
+    return {
+      ok: true,
+      command: { type: 'combatTurn', playerId: ctx.playerId, action: 'defend' },
+    };
+  }
+
+  if (verb === 'flee' || verb === '撤退' || verb === '逃') {
+    return {
+      ok: true,
+      command: { type: 'combatTurn', playerId: ctx.playerId, action: 'flee' },
+    };
+  }
+
+  if (verb === 'cast' || verb === '绝招' || verb === '施展') {
+    if (!rest) return { ok: false, error: '请指明要施展的招式名称。' };
+    return {
+      ok: true,
+      command: {
+        type: 'combatTurn',
+        playerId: ctx.playerId,
+        action: 'skill',
+        moveId: findActiveMoveId(rest) ?? rest,
+      },
+    };
+  }
+
+  if (verb === 'closecombat' || verb === '收剑' || verb === '离场') {
+    return {
+      ok: true,
+      command: { type: 'closeCombat', playerId: ctx.playerId },
+    };
+  }
+
   if (
     verb === 'talk' ||
     verb === '谈' ||
