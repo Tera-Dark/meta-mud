@@ -1,4 +1,3 @@
-import type { WorldManifest } from '@mud/engine-core';
 import { z } from 'zod';
 import '../errors';
 
@@ -47,6 +46,32 @@ export const themeDefSchema = z.object({
     .optional(),
 });
 
+export const onboardingHighlightSchema = z.enum([
+  'search',
+  'map',
+  'entities',
+  'compass',
+  'scripts',
+  'quickbar',
+  'quests',
+  'clues',
+  'inventory',
+]);
+
+export const authorOnboardingStepSchema = z.object({
+  id: z.string().min(1),
+  title: z.string().min(1),
+  hint: z.string().min(1),
+  highlight: onboardingHighlightSchema.optional(),
+  doneIf: z.unknown().optional(),
+});
+
+export const authorOnboardingSchema = z.object({
+  introText: z.string().optional(),
+  steps: z.array(authorOnboardingStepSchema).min(1),
+  completionText: z.string().optional(),
+});
+
 export const manifestSchema = z.object({
   id: z.string().min(1),
   name: z.string().min(1),
@@ -72,10 +97,7 @@ export const manifestSchema = z.object({
   theme: themeDefSchema.optional(),
   terms: z.record(z.string().min(1), z.string()).optional(),
   rarities: z.record(z.string().min(1), rarityDefSchema).optional(),
+  onboarding: authorOnboardingSchema.optional(),
 });
 
-type AssertAssignable<_Target, _Source extends _Target> = true;
-type _ManifestMatchesEngine = AssertAssignable<
-  WorldManifest,
-  z.infer<typeof manifestSchema>
->;
+export type AuthorManifest = z.infer<typeof manifestSchema>;

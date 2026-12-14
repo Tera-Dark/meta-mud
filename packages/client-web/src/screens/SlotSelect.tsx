@@ -6,6 +6,7 @@ import {
   loadSave,
 } from '@mud/engine-core';
 import { GameSession, type SessionDeps } from '../game/GameSession';
+import { clearOnboardingProgress } from '../persistence/onboardingStore';
 import {
   SLOT_COUNT,
   type SlotInfo,
@@ -125,6 +126,7 @@ export function SlotSelect({
       const session = new GameSession(bundle, state, newGameSlot.slot, deps);
       session.engine.dispatch({ type: 'look', playerId: session.playerId });
       await session.saveNow();
+      clearOnboardingProgress(bundle.manifest.id, newGameSlot.slot);
       onStart(session);
     } catch (err) {
       setLoadError(err instanceof Error ? err.message : '创建新存档失败');

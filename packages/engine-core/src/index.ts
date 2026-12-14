@@ -26,6 +26,9 @@ export type {
   ModifierDef,
   NpcDef,
   NpcScheduleDef,
+  OnboardingDef,
+  OnboardingHighlight,
+  OnboardingStepDef,
   PropActionDef,
   PropDef,
   PropPuzzleDef,
@@ -111,6 +114,11 @@ export type {
   ActiveDialogueView,
   DialogueChoiceView,
 } from './view/dialogueView';
+export { getOnboardingView } from './view/onboardingView';
+export type {
+  OnboardingStepView,
+  OnboardingView,
+} from './view/onboardingView';
 export { applyEvent } from './engine/events';
 export type { GameEvent } from './engine/events';
 export type {

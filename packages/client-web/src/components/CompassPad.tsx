@@ -8,6 +8,7 @@ import {
 export interface CompassPadProps {
   roomName: string;
   exits: readonly RoomExitView[];
+  highlighted?: boolean;
   onMove(dir: string): void;
   onLook(): void;
 }
@@ -44,6 +45,7 @@ const GRID_CENTERS: readonly { x: number; y: number }[] = [
 export function CompassPad({
   roomName,
   exits,
+  highlighted = false,
   onMove,
   onLook,
 }: CompassPadProps) {
@@ -60,7 +62,11 @@ export function CompassPad({
 
   return (
     <div className="compass-block">
-      <div className="scene-map-stage">
+      <div
+        className={
+          highlighted ? 'scene-map-stage onboarding-pulse' : 'scene-map-stage'
+        }
+      >
         <svg
           className="scene-map-svg"
           viewBox="0 0 300 210"

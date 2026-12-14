@@ -294,4 +294,49 @@ rooms:
     expect(msgs).toContain('重复的 ID「prop.dup」');
     expect(msgs).toContain('物品「item.nope」不存在');
   });
+
+  test('支持世界清单 onboarding 配置的规范化与跨引用/重复步骤检查', () => {
+    const validFiles = baseFiles();
+    validFiles['world.yaml'] += `
+onboarding:
+  introText: 欢迎来到叙事世界。
+  steps:
+    - id: s1
+      title: 寻觅线索
+      hint: 尝试搜寻周边。
+      highlight: search
+      doneIf:
+        hasClue: clue.note
+  completionText: 指引已完成！
+`;
+    const okRes = compileWorld(validFiles);
+    expect(okRes.ok).toBe(true);
+    if (okRes.ok) {
+      expect(okRes.bundle.manifest.onboarding?.steps[0]?.doneIf).toEqual({
+        type: 'hasClue',
+        clue: 'clue.note',
+      });
+    }
+
+    const badFiles = baseFiles();
+    badFiles['world.yaml'] += `
+onboarding:
+  steps:
+    - id: dup_step
+      title: 步骤一
+      hint: 提示
+      doneIf:
+        hasClue: clue.not_exist
+    - id: dup_step
+      title: 步骤二
+      hint: 提示
+`;
+    const badRes = compileWorld(badFiles);
+    expect(badRes.ok).toBe(false);
+    if (!badRes.ok) {
+      const msgs = badRes.errors.map((e) => e.message).join('\n');
+      expect(msgs).toContain('新手引导步骤 ID「dup_step」重复');
+      expect(msgs).toContain('线索「clue.not_exist」不存在');
+    }
+  });
 });

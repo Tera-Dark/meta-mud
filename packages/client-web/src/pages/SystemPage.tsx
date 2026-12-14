@@ -6,8 +6,11 @@ export interface SystemPageProps {
   session: GameSession;
   title?: string;
   debugEnabled?: boolean;
+  showOnboardingRestart?: boolean;
   onToggleDebug?(enabled: boolean): void;
   onOpenScripts?(): void;
+  onOpenQuickEditor?(): void;
+  onRestartOnboarding?(): void;
   onImportState(state: GameState): Promise<void> | void;
   onBackToTitle(): Promise<void> | void;
 }
@@ -32,8 +35,11 @@ export function SystemPage({
   session,
   title = '系统',
   debugEnabled = session.debug,
+  showOnboardingRestart = false,
   onToggleDebug,
   onOpenScripts,
+  onOpenQuickEditor,
+  onRestartOnboarding,
   onImportState,
   onBackToTitle,
 }: SystemPageProps) {
@@ -154,19 +160,44 @@ export function SystemPage({
         </div>
       </div>
 
-      {(onOpenScripts || onToggleDebug) && (
+      {(onOpenScripts ||
+        onOpenQuickEditor ||
+        (showOnboardingRestart && onRestartOnboarding) ||
+        onToggleDebug) && (
         <div className="panel-section">
           <h2 className="panel-heading">快捷与高级功能</h2>
           <div className="system-toggle-list">
-            {onOpenScripts && (
-              <div>
-                <button
-                  type="button"
-                  className="btn btn-sm"
-                  onClick={onOpenScripts}
-                >
-                  打开指令与脚本预设
-                </button>
+            {(onOpenScripts ||
+              onOpenQuickEditor ||
+              (showOnboardingRestart && onRestartOnboarding)) && (
+              <div className="prop-actions-row">
+                {onOpenQuickEditor && (
+                  <button
+                    type="button"
+                    className="btn btn-sm"
+                    onClick={onOpenQuickEditor}
+                  >
+                    编排快捷按钮
+                  </button>
+                )}
+                {onOpenScripts && (
+                  <button
+                    type="button"
+                    className="btn btn-sm"
+                    onClick={onOpenScripts}
+                  >
+                    打开指令与脚本预设
+                  </button>
+                )}
+                {showOnboardingRestart && onRestartOnboarding && (
+                  <button
+                    type="button"
+                    className="btn btn-sm"
+                    onClick={onRestartOnboarding}
+                  >
+                    重新开启新手引导
+                  </button>
+                )}
               </div>
             )}
             {onToggleDebug && (

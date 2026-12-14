@@ -3,6 +3,7 @@ import {
   createNewGame,
   getClueView,
   getDialogueView,
+  getOnboardingView,
   getQuestView,
   getRoomView,
   loadSave,
@@ -340,5 +341,76 @@ describe('M2 叙事、探索、解谜、任务与命令行', () => {
       engine.setDebug(true);
       expect(engine.dispatch(gotoCmd.command).ok).toBe(true);
     }
+
+    // 中文单字简写指令
+    expect(parseTextCommand('搜', { bundle, state, playerId: 'p1' })).toEqual({
+      ok: true,
+      command: { type: 'search', playerId: 'p1' },
+    });
+    expect(parseTextCommand('谈 店小二', { bundle, state, playerId: 'p1' })).toEqual({
+      ok: true,
+      command: { type: 'talk', playerId: 'p1', npc: 'npc.waiter' },
+    });
+    expect(parseTextCommand('拾 金创药', { bundle, state, playerId: 'p1' })).toEqual({
+      ok: true,
+      command: { type: 'take', playerId: 'p1', item: '金创药' },
+    });
+    expect(parseTextCommand('装 木剑', { bundle, state, playerId: 'p1' })).toEqual({
+      ok: true,
+      command: { type: 'equip', playerId: 'p1', item: '木剑' },
+    });
+    expect(parseTextCommand('卸 兵器', { bundle, state, playerId: 'p1' })).toEqual({
+      ok: true,
+      command: { type: 'unequip', playerId: 'p1', slot: 'weapon' },
+    });
+  });
+
+  test('onboarding 开局引子写入初始日志且 getOnboardingView 按条件与手动集合自动推进', () => {
+    const bundle = createM2World();
+    bundle.manifest.onboarding = {
+      introText: '初入江湖，且看广场风物。',
+      steps: [
+        {
+          id: 's_search',
+          title: '搜寻四周',
+          hint: '点一下搜寻。',
+          highlight: 'search',
+          doneIf: { type: 'hasClue', clue: 'clue.stele' },
+        },
+        {
+          id: 's_manual',
+          title: '查看全图',
+          hint: '打开全图看看。',
+          highlight: 'map',
+        },
+      ],
+      completionText: '新手引导圆满完成！',
+    };
+
+    const state = createNewGame(bundle, { playerId: 'p1', playerName: '郭靖', seed: 1 });
+    expect(state.players.p1?.log[0]).toMatchObject({
+      tick: 0,
+      text: '初入江湖，且看广场风物。',
+      style: 'important',
+    });
+
+    const engine = new Engine(bundle, state);
+    let view = getOnboardingView(engine, 'p1');
+    expect(view.enabled).toBe(true);
+    expect(view.completedCount).toBe(0);
+    expect(view.currentStep?.id).toBe('s_search');
+
+    // 搜索广场触发 clue.stele，自动进入第二步
+    engine.dispatch({ type: 'search', playerId: 'p1' });
+    view = getOnboardingView(engine, 'p1');
+    expect(view.completedCount).toBe(1);
+    expect(view.currentStep?.id).toBe('s_manual');
+    expect(view.allDone).toBe(false);
+
+    // 传入手动完成集合后全部完成
+    view = getOnboardingView(engine, 'p1', new Set(['s_manual']));
+    expect(view.completedCount).toBe(2);
+    expect(view.allDone).toBe(true);
+    expect(view.completionText).toBe('新手引导圆满完成！');
   });
 });

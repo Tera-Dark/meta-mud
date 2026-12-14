@@ -152,4 +152,86 @@ describe('M2 纯按钮化交互、右侧侧边栏、脚本预设与系统页签'
     await user.click(within(nav).getByRole('button', { name: /任务/ }));
     expect(screen.getByText(/已完成（1）/)).toBeInTheDocument();
   }, 20000);
+
+  test('新手引导 5 步自动推进与跳过重启、自定义快捷预设按钮摆放与固定脚本一键执行', async () => {
+    const user = userEvent.setup();
+    const bundle = getSampleTownBundle();
+    const state = createNewGame(bundle, {
+      playerId: 'p1',
+      playerName: '张无忌',
+      seed: 9,
+    });
+    const session = new GameSession(bundle, state, 2, createNoopDeps());
+
+    render(
+      <GameScreen
+        session={session}
+        onBackToTitle={() => {}}
+        deps={createNoopDeps()}
+      />,
+    );
+
+    const rail = screen.getByRole('complementary', { name: '快捷功能栏' });
+    const nav = screen.getByRole('navigation', { name: '功能页签' });
+
+    // 1. 初始展示新手引导 1/5（搜寻四周），点击快捷栏「搜寻」推进到 2/5
+    const banner = screen.getByRole('region', { name: '新手引导' });
+    expect(within(banner).getByText(/初入江湖 1\/5/)).toBeInTheDocument();
+    const quickBar = screen.getByRole('region', { name: '快捷预设按钮栏' });
+    await user.click(within(quickBar).getByRole('button', { name: '搜寻' }));
+    expect(within(banner).getByText(/初入江湖 2\/5/)).toBeInTheDocument();
+
+    // 2. 破译青石古碑推进到 3/5 -> 北行客栈推进到 4/5 -> 交谈店小二推进到 5/5 -> 点全图全部完成
+    await user.click(screen.getByRole('button', { name: /青石古碑/ }));
+    await user.type(screen.getByLabelText('青石古碑口令输入'), '松风');
+    await user.click(screen.getByRole('button', { name: '试答' }));
+    expect(within(banner).getByText(/初入江湖 3\/5/)).toBeInTheDocument();
+
+    await user.click(screen.getByRole('button', { name: /^北\s/ }));
+    expect(within(banner).getByText(/初入江湖 4\/5/)).toBeInTheDocument();
+
+    await user.click(screen.getByRole('button', { name: /店小二/ }));
+    await user.click(screen.getByRole('button', { name: '交谈' }));
+    const dlgDialog = screen.getByRole('dialog', { name: '人物对话弹窗' });
+    await user.click(within(dlgDialog).getByRole('button', { name: /听说这镇上藏着一桩旧年秘闻/ }));
+    await user.click(within(dlgDialog).getByRole('button', { name: '结束交谈' }));
+    expect(within(banner).getByText(/初入江湖 5\/5/)).toBeInTheDocument();
+
+    await user.click(within(rail).getByRole('button', { name: '全图' }));
+    await user.click(within(screen.getByRole('dialog', { name: '区域全图浮层' })).getByRole('button', { name: '关闭' }));
+    expect(within(banner).getByText(/指引完成 5\/5/)).toBeInTheDocument();
+    await user.click(within(banner).getByRole('button', { name: '收起' }));
+    expect(screen.queryByRole('region', { name: '新手引导' })).not.toBeInTheDocument();
+
+    // 系统页支持重新开启新手引导
+    await user.click(within(nav).getByRole('button', { name: /系统/ }));
+    await user.click(screen.getByRole('button', { name: '重新开启新手引导' }));
+    expect(screen.getByRole('region', { name: '新手引导' })).toBeInTheDocument();
+
+    // 3. 在脚本抽屉固定内置脚本到快捷栏，关闭后一键点击运行
+    await user.click(within(rail).getByRole('button', { name: '脚本' }));
+    const scriptDlg = screen.getByRole('dialog', { name: '指令与脚本预设' });
+    const card = within(scriptDlg).getByText('环顾与搜寻').closest('li')!;
+    await user.click(within(card).getByRole('button', { name: '固定到快捷栏' }));
+    await user.click(within(scriptDlg).getByRole('button', { name: '关闭' }));
+
+    const quickBar2 = screen.getByRole('region', { name: '快捷预设按钮栏' });
+    await user.click(within(quickBar2).getByRole('button', { name: '环顾与搜寻' }));
+    expect(within(quickBar2).getByRole('status')).toHaveTextContent(/执行完毕（共 2 条）/);
+
+    // 4. 编排快捷按钮：调整顺序、切换停靠位置到「右侧贴边栏」，再切回「暂时隐藏」与「日志上方」
+    await user.click(within(quickBar2).getByRole('button', { name: '编排快捷按钮' }));
+    const editorDlg = screen.getByRole('dialog', { name: '编排快捷按钮' });
+    await user.click(within(editorDlg).getByRole('button', { name: '上移 全图' }));
+    await user.click(within(editorDlg).getByRole('button', { name: '右侧贴边栏' }));
+    await user.click(within(editorDlg).getAllByRole('button', { name: '完成' })[0]!);
+
+    expect(screen.queryByRole('region', { name: '快捷预设按钮栏' })).not.toBeInTheDocument();
+    expect(within(rail).getByLabelText('侧边快捷预设按钮')).toBeInTheDocument();
+    await user.click(within(rail).getByRole('button', { name: '编排快捷按钮' }));
+    const editorDlg2 = screen.getByRole('dialog', { name: '编排快捷按钮' });
+    await user.click(within(editorDlg2).getByRole('button', { name: '日志上方（横排）' }));
+    await user.click(within(editorDlg2).getAllByRole('button', { name: '完成' })[0]!);
+    expect(screen.getByRole('region', { name: '快捷预设按钮栏' })).toBeInTheDocument();
+  }, 20000);
 });

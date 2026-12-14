@@ -8,11 +8,15 @@ export {
 } from './errors';
 export { parseYamlFile } from './parse';
 export {
+  authorOnboardingSchema,
+  authorOnboardingStepSchema,
   itemStackSchema,
   manifestSchema,
+  onboardingHighlightSchema,
   slotDefSchema,
   statDefSchema,
   themeDefSchema,
+  type AuthorManifest,
 } from './schema/manifest';
 export {
   areaSchema,

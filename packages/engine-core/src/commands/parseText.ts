@@ -67,7 +67,13 @@ export function parseTextCommand(
   if (trimmed === 'look' || trimmed === 'l' || trimmed === '看' || trimmed === '环顾') {
     return { ok: true, command: { type: 'look', playerId: ctx.playerId } };
   }
-  if (trimmed === 'search' || trimmed === '搜索' || trimmed === '搜寻') {
+  if (
+    trimmed === 'search' ||
+    trimmed === 's' ||
+    trimmed === '搜' ||
+    trimmed === '搜索' ||
+    trimmed === '搜寻'
+  ) {
     return { ok: true, command: { type: 'search', playerId: ctx.playerId } };
   }
 
@@ -137,7 +143,13 @@ export function parseTextCommand(
   const findPropId = (query: string): Id | undefined =>
     visibleProps.find((p) => p.id === query || p.name === query)?.id;
 
-  if (verb === 'talk' || verb === '交谈' || verb === '对话' || verb === '问') {
+  if (
+    verb === 'talk' ||
+    verb === '谈' ||
+    verb === '交谈' ||
+    verb === '对话' ||
+    verb === '问'
+  ) {
     if (!rest) return { ok: false, error: '你想和谁交谈？' };
     const npcId = findNpcId(rest);
     return {
@@ -160,7 +172,13 @@ export function parseTextCommand(
     };
   }
 
-  if (verb === 'take' || verb === 'get' || verb === '拾取' || verb === '拿') {
+  if (
+    verb === 'take' ||
+    verb === 'get' ||
+    verb === '拾' ||
+    verb === '拾取' ||
+    verb === '拿'
+  ) {
     if (!rest) return { ok: false, error: '你想拾取什么？' };
     const itemId = findRoomItemId(rest) ?? rest;
     return {
@@ -183,7 +201,13 @@ export function parseTextCommand(
     };
   }
 
-  if (verb === 'equip' || verb === 'wield' || verb === '装备') {
+  if (
+    verb === 'equip' ||
+    verb === 'wield' ||
+    verb === '装' ||
+    verb === '穿' ||
+    verb === '装备'
+  ) {
     if (!rest) return { ok: false, error: '你想装备什么？' };
     const itemId = findInventoryItemId(rest) ?? rest;
     return {
@@ -192,7 +216,7 @@ export function parseTextCommand(
     };
   }
 
-  if (verb === 'unequip' || verb === '卸下') {
+  if (verb === 'unequip' || verb === '卸' || verb === '脱' || verb === '卸下') {
     if (!rest) return { ok: false, error: '你想卸下哪一部位的装备？' };
     const slotByName = ctx.bundle.manifest.equipmentSlots.find(
       (s) => s.id === rest || s.name === rest,

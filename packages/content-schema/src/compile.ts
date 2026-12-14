@@ -10,6 +10,8 @@ import type {
   ExitDef,
   ItemDef,
   NpcDef,
+  OnboardingDef,
+  OnboardingStepDef,
   PropActionDef,
   PropDef,
   PropPuzzleDef,
@@ -428,6 +430,8 @@ export function compileWorld(
   const seenClues = new Map<string, string>();
 
   let manifest: { file: string; data: WorldManifest } | undefined;
+  const ruleRefs: FileRefCheck[] = [];
+  const ruleExprs: FileExprCheck[] = [];
 
   if (manifestEntries.length === 0) {
     errors.push({
@@ -456,8 +460,60 @@ export function compileWorld(
       if (!parsed.success) {
         errors.push(...zodIssuesToErrors(primaryFile, parsed.error));
       } else {
-        manifest = { file: primaryFile, data: parsed.data };
-        parsed.data.stats.forEach((stat, idx) => {
+        const { onboarding: rawOnboarding, ...restManifest } = parsed.data;
+        const normalizedManifest: WorldManifest = { ...restManifest };
+        if (rawOnboarding !== undefined) {
+          const col: RuleCollector = {
+            file: primaryFile,
+            ruleSpecs,
+            errors,
+            ruleRefs,
+            ruleExprs,
+          };
+          const seenStepIds = new Set<string>();
+          const normalizedSteps: OnboardingStepDef[] = [];
+          rawOnboarding.steps.forEach((rawStep, stepIdx) => {
+            if (seenStepIds.has(rawStep.id)) {
+              errors.push({
+                file: primaryFile,
+                path: formatPath([stepIdx, 'id'], 'onboarding.steps'),
+                message: `新手引导步骤 ID「${rawStep.id}」重复`,
+                severity: 'error',
+              });
+              return;
+            }
+            seenStepIds.add(rawStep.id);
+            const stepDef: OnboardingStepDef = {
+              id: rawStep.id,
+              title: rawStep.title,
+              hint: rawStep.hint,
+            };
+            if (rawStep.highlight !== undefined) {
+              stepDef.highlight = rawStep.highlight;
+            }
+            if (rawStep.doneIf !== undefined) {
+              const cond = normCond(
+                rawStep.doneIf,
+                formatPath([stepIdx, 'doneIf'], 'onboarding.steps'),
+                col,
+              );
+              if (cond !== undefined) {
+                stepDef.doneIf = cond;
+              }
+            }
+            normalizedSteps.push(stepDef);
+          });
+          const onboardingDef: OnboardingDef = { steps: normalizedSteps };
+          if (rawOnboarding.introText !== undefined) {
+            onboardingDef.introText = rawOnboarding.introText;
+          }
+          if (rawOnboarding.completionText !== undefined) {
+            onboardingDef.completionText = rawOnboarding.completionText;
+          }
+          normalizedManifest.onboarding = onboardingDef;
+        }
+        manifest = { file: primaryFile, data: normalizedManifest };
+        normalizedManifest.stats.forEach((stat, idx) => {
           registerUnique(
             stats,
             seenStats,
@@ -468,7 +524,7 @@ export function compileWorld(
             errors,
           );
         });
-        parsed.data.equipmentSlots.forEach((slot, idx) => {
+        normalizedManifest.equipmentSlots.forEach((slot, idx) => {
           registerUnique(
             slots,
             seenSlots,
@@ -489,8 +545,6 @@ export function compileWorld(
   const parsedDialogues: Array<{ file: string; pathPrefix: string; data: DialogueDef }> = [];
   const parsedEvents: Array<{ file: string; pathPrefix: string; data: WorldEventDef }> = [];
   const parsedQuests: Array<{ file: string; pathPrefix: string; data: QuestDef }> = [];
-  const ruleRefs: FileRefCheck[] = [];
-  const ruleExprs: FileExprCheck[] = [];
 
   for (const [file, text] of mapEntries) {
     const yamlRes = parseYamlFile(file, text);

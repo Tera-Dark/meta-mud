@@ -186,6 +186,31 @@ export interface ClueDef {
   category?: string;
 }
 
+export type OnboardingHighlight =
+  | 'search'
+  | 'map'
+  | 'entities'
+  | 'compass'
+  | 'scripts'
+  | 'quickbar'
+  | 'quests'
+  | 'clues'
+  | 'inventory';
+
+export interface OnboardingStepDef {
+  id: Id;
+  title: string;
+  hint: string;
+  highlight?: OnboardingHighlight;
+  doneIf?: Condition;
+}
+
+export interface OnboardingDef {
+  introText?: string;
+  steps: OnboardingStepDef[];
+  completionText?: string;
+}
+
 export interface WorldManifest {
   id: Id;
   name: string;
@@ -212,6 +237,7 @@ export interface WorldManifest {
   theme?: ThemeDef;
   terms?: Record<string, string>;
   rarities?: Record<string, RarityDef>;
+  onboarding?: OnboardingDef;
 }
 
 export interface AreaDef {

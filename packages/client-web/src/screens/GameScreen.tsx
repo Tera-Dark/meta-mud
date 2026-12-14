@@ -1,5 +1,10 @@
 import { useEffect, useState } from 'react';
-import { type GameState, parseTextCommand } from '@mud/engine-core';
+import {
+  type GameState,
+  getOnboardingView,
+  parseTextCommand,
+} from '@mud/engine-core';
+import { QuickBarEditor } from '../components/QuickBarEditor';
 import { ScriptDrawer, type ScriptRunResult } from '../components/ScriptDrawer';
 import { SideRail } from '../components/SideRail';
 import { StatusBar } from '../components/StatusBar';
@@ -13,7 +18,23 @@ import { MapPage } from '../pages/MapPage';
 import { QuestsPage } from '../pages/QuestsPage';
 import { ScenePage } from '../pages/ScenePage';
 import { SystemPage } from '../pages/SystemPage';
-import type { ScriptPreset } from '../persistence/scriptStore';
+import {
+  type OnboardingProgress,
+  loadOnboardingProgress,
+  saveOnboardingProgress,
+} from '../persistence/onboardingStore';
+import {
+  type QuickBarConfig,
+  type QuickButtonDef,
+  loadQuickBarConfig,
+  resetQuickBarConfig,
+  saveQuickBarConfig,
+} from '../persistence/quickBarStore';
+import {
+  type ScriptPreset,
+  getBuiltinScripts,
+  loadCustomScripts,
+} from '../persistence/scriptStore';
 import {
   type SystemPageId,
   resolveSystemPages,
@@ -40,13 +61,49 @@ export function GameScreen({
   const [activeTab, setActiveTab] = useState<SystemPageId>('scene');
   const [mapOpen, setMapOpen] = useState(false);
   const [scriptOpen, setScriptOpen] = useState(false);
+  const [quickEditorOpen, setQuickEditorOpen] = useState(false);
   const [debugEnabled, setDebugEnabled] = useState(() => session.debug);
+  const [quickFeedback, setQuickFeedback] = useState<{
+    ok: boolean;
+    message: string;
+  } | null>(null);
+  const [, setScriptsRevision] = useState(0);
 
   const activeSession = onReplaceSession
     ? session
     : localSessionState && localSessionState.base === session
       ? localSessionState.current
       : session;
+
+  const worldId = activeSession.bundle.manifest.id;
+  const sessionSlot = activeSession.slot;
+
+  const [quickConfigState, setQuickConfigState] = useState<{
+    worldId: string;
+    config: QuickBarConfig;
+  }>(() => ({
+    worldId,
+    config: loadQuickBarConfig(activeSession.bundle),
+  }));
+
+  const quickConfig =
+    quickConfigState.worldId === worldId
+      ? quickConfigState.config
+      : loadQuickBarConfig(activeSession.bundle);
+
+  const [onboardingState, setOnboardingState] = useState<{
+    key: string;
+    progress: OnboardingProgress;
+  }>(() => ({
+    key: `${worldId}:slot${sessionSlot}`,
+    progress: loadOnboardingProgress(worldId, sessionSlot),
+  }));
+
+  const onboardingKey = `${worldId}:slot${sessionSlot}`;
+  const onboardingProgress =
+    onboardingState.key === onboardingKey
+      ? onboardingState.progress
+      : loadOnboardingProgress(worldId, sessionSlot);
 
   useEffect(() => {
     applyTheme(activeSession.bundle.manifest.theme);
@@ -68,6 +125,26 @@ export function GameScreen({
   const { manifest } = activeSession.bundle;
   const terms = manifest.terms;
 
+  const manualDoneSet = new Set(onboardingProgress.manualDone);
+  const onboardingView = getOnboardingView(
+    activeSession.engine,
+    activeSession.playerId,
+    manualDoneSet,
+  );
+  const highlightTarget = !onboardingProgress.dismissed
+    ? onboardingView.currentStep?.highlight
+    : undefined;
+
+  const allScripts = [
+    ...getBuiltinScripts(worldId),
+    ...loadCustomScripts(worldId),
+  ];
+  const pinnedScriptIds = new Set(
+    quickConfig.buttons
+      .filter((b) => b.action.kind === 'script')
+      .map((b) => (b.action as { kind: 'script'; scriptId: string }).scriptId),
+  );
+
   const pages = resolveSystemPages(terms);
   const labelOf = (id: SystemPageId) =>
     pages.find((p) => p.id === id)?.label ?? id;
@@ -76,6 +153,39 @@ export function GameScreen({
     ? (manifest.stats.find((s) => s.id === manifest.currencyStat)?.name ??
       manifest.currencyStat)
     : undefined;
+
+  function updateQuickConfig(next: QuickBarConfig) {
+    saveQuickBarConfig(worldId, next);
+    setQuickConfigState({ worldId, config: next });
+  }
+
+  function updateOnboardingProgress(next: OnboardingProgress) {
+    saveOnboardingProgress(worldId, sessionSlot, next);
+    setOnboardingState({ key: onboardingKey, progress: next });
+  }
+
+  function completeMapOnboardingIfNeeded() {
+    const manualSteps = manifest.onboarding?.steps.filter(
+      (s) => s.highlight === 'map' && !s.doneIf,
+    );
+    if (!manualSteps || manualSteps.length === 0) {
+      return;
+    }
+    const nextDone = new Set(onboardingProgress.manualDone);
+    let changed = false;
+    for (const step of manualSteps) {
+      if (!nextDone.has(step.id)) {
+        nextDone.add(step.id);
+        changed = true;
+      }
+    }
+    if (changed) {
+      updateOnboardingProgress({
+        ...onboardingProgress,
+        manualDone: [...nextDone],
+      });
+    }
+  }
 
   async function handleImportState(nextState: GameState) {
     const nextSession = new GameSession(
@@ -94,6 +204,7 @@ export function GameScreen({
     setActiveTab('scene');
     setMapOpen(false);
     setScriptOpen(false);
+    setQuickEditorOpen(false);
   }
 
   async function handleExitToTitle() {
@@ -166,14 +277,110 @@ export function GameScreen({
     }
   }
 
-  function openMapModal() {
+  function openMapModal(forceOpen?: boolean) {
     setScriptOpen(false);
-    setMapOpen((prev) => !prev);
+    setQuickEditorOpen(false);
+    setMapOpen((prev) => {
+      const next = forceOpen ?? !prev;
+      if (next) {
+        completeMapOnboardingIfNeeded();
+      }
+      return next;
+    });
   }
 
   function openScriptDrawer() {
     setMapOpen(false);
+    setQuickEditorOpen(false);
     setScriptOpen((prev) => !prev);
+  }
+
+  function openQuickEditor() {
+    setMapOpen(false);
+    setScriptOpen(false);
+    setQuickEditorOpen(true);
+  }
+
+  function handleTogglePinScript(preset: ScriptPreset) {
+    if (pinnedScriptIds.has(preset.id)) {
+      updateQuickConfig({
+        ...quickConfig,
+        buttons: quickConfig.buttons.filter(
+          (b) => !(b.action.kind === 'script' && b.action.scriptId === preset.id),
+        ),
+      });
+      return;
+    }
+    const id = `qb-script-${preset.id}-${Date.now().toString(36)}`;
+    updateQuickConfig({
+      ...quickConfig,
+      buttons: [
+        ...quickConfig.buttons,
+        {
+          id,
+          label: preset.name,
+          color: 'gold',
+          action: { kind: 'script', scriptId: preset.id },
+        },
+      ],
+    });
+  }
+
+  function handleTriggerQuickButton(btn: QuickButtonDef) {
+    const act = btn.action;
+    if (act.kind === 'builtin') {
+      setQuickFeedback(null);
+      if (act.target === 'search') handleRailSearch();
+      else if (act.target === 'look') handleRailLook();
+      else if (act.target === 'map') openMapModal(true);
+      else if (act.target === 'quests') setActiveTab('quests');
+      else if (act.target === 'clues') setActiveTab('clues');
+      else if (act.target === 'scripts') {
+        setMapOpen(false);
+        setQuickEditorOpen(false);
+        setScriptOpen(true);
+      }
+      return;
+    }
+
+    if (act.kind === 'item') {
+      const res = activeSession.dispatch({
+        type: 'use',
+        playerId: activeSession.playerId,
+        item: act.itemId,
+      });
+      setQuickFeedback(
+        res.ok
+          ? { ok: true, message: `已使用「${btn.label}」。` }
+          : { ok: false, message: res.error ?? `使用「${btn.label}」失败` },
+      );
+      return;
+    }
+
+    if (act.kind === 'script') {
+      const latestScripts = [
+        ...getBuiltinScripts(worldId),
+        ...loadCustomScripts(worldId),
+      ];
+      const preset = latestScripts.find((s) => s.id === act.scriptId);
+      if (!preset) {
+        setQuickFeedback({
+          ok: false,
+          message: `未找到脚本「${btn.label}」（可能已被删除）。`,
+        });
+        return;
+      }
+      const result = handleRunScript(preset);
+      setQuickFeedback(result);
+      return;
+    }
+
+    const err = handleExecuteCommand(act.command);
+    setQuickFeedback(
+      err
+        ? { ok: false, message: err }
+        : { ok: true, message: `已执行「${btn.label}」。` },
+    );
   }
 
   return (
@@ -182,10 +389,7 @@ export function GameScreen({
         player={player}
         room={room}
         currencyLabel={currencyLabel}
-        onOpenMap={() => {
-          setScriptOpen(false);
-          setMapOpen(true);
-        }}
+        onOpenMap={() => openMapModal(true)}
       />
 
       <div className="game-stage">
@@ -196,7 +400,20 @@ export function GameScreen({
               log={log}
               inventory={player.inventory}
               dialogue={dialogue}
+              onboardingView={onboardingView}
+              onboardingDismissed={onboardingProgress.dismissed}
+              highlightTarget={highlightTarget}
+              quickBarConfig={quickConfig}
+              quickFeedback={quickFeedback}
               terms={terms}
+              onDismissOnboarding={() =>
+                updateOnboardingProgress({
+                  ...onboardingProgress,
+                  dismissed: true,
+                })
+              }
+              onTriggerQuickButton={handleTriggerQuickButton}
+              onOpenQuickEditor={openQuickEditor}
               onMove={(dir) =>
                 activeSession.dispatch({
                   type: 'move',
@@ -343,10 +560,17 @@ export function GameScreen({
               session={activeSession}
               title={labelOf('system')}
               debugEnabled={debugEnabled}
+              showOnboardingRestart={onboardingView.enabled}
               onToggleDebug={handleToggleDebug}
               onOpenScripts={() => {
                 setMapOpen(false);
+                setQuickEditorOpen(false);
                 setScriptOpen(true);
+              }}
+              onOpenQuickEditor={openQuickEditor}
+              onRestartOnboarding={() => {
+                updateOnboardingProgress({ dismissed: false, manualDone: [] });
+                setActiveTab('scene');
               }}
               onImportState={handleImportState}
               onBackToTitle={handleExitToTitle}
@@ -358,7 +582,13 @@ export function GameScreen({
           mapOpen={mapOpen}
           scriptOpen={scriptOpen}
           searchable={room.searchable}
-          onToggleMap={openMapModal}
+          highlightTarget={highlightTarget}
+          showQuickRail={quickConfig.position === 'rail'}
+          quickButtons={quickConfig.buttons}
+          inventory={player.inventory}
+          onTriggerQuickButton={handleTriggerQuickButton}
+          onOpenQuickEditor={openQuickEditor}
+          onToggleMap={() => openMapModal()}
           onSearch={handleRailSearch}
           onLook={handleRailLook}
           onToggleScript={openScriptDrawer}
@@ -398,11 +628,28 @@ export function GameScreen({
 
       {scriptOpen && (
         <ScriptDrawer
-          worldId={manifest.id}
+          worldId={worldId}
           debugEnabled={debugEnabled}
+          pinnedScriptIds={pinnedScriptIds}
+          onTogglePin={handleTogglePinScript}
+          onScriptsChanged={() => setScriptsRevision((v) => v + 1)}
           onClose={() => setScriptOpen(false)}
           onExecuteCommand={handleExecuteCommand}
           onRunScript={handleRunScript}
+        />
+      )}
+
+      {quickEditorOpen && (
+        <QuickBarEditor
+          bundle={activeSession.bundle}
+          config={quickConfig}
+          scripts={allScripts}
+          onChange={updateQuickConfig}
+          onReset={() => {
+            const def = resetQuickBarConfig(activeSession.bundle);
+            setQuickConfigState({ worldId, config: def });
+          }}
+          onClose={() => setQuickEditorOpen(false)}
         />
       )}
 

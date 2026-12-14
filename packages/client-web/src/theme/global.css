@@ -680,13 +680,13 @@ h3 {
 
 .scene-panel {
   flex-shrink: 0;
-  max-height: 68%;
+  max-height: 58%;
   overflow-y: auto;
-  padding: 12px 14px 12px;
+  padding: 10px 14px 10px;
   border-bottom: 1px solid var(--line);
   display: flex;
   flex-direction: column;
-  gap: 10px;
+  gap: 8px;
 }
 
 .scene-title-block {
@@ -2165,4 +2165,226 @@ button.minimap-node-current {
   line-height: 1.45;
   color: var(--ink-light);
   white-space: pre-wrap;
+}
+
+/* 新手引导横幅与高亮脉动 */
+.onboarding-banner {
+  flex-shrink: 0;
+  padding: 7px 12px;
+  border-bottom: 1px solid var(--gold);
+  background-color: color-mix(in srgb, var(--gold) 12%, var(--paper));
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.onboarding-banner-done {
+  border-bottom-color: #2f6f4e;
+  background-color: color-mix(in srgb, #2f6f4e 10%, var(--paper));
+}
+
+.onboarding-banner-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.onboarding-badge {
+  font-size: 11px;
+  font-weight: 700;
+  padding: 1px 6px;
+  border-radius: 2px;
+  background-color: var(--gold);
+  color: var(--paper);
+}
+
+.onboarding-badge-done {
+  background-color: #2f6f4e;
+}
+
+.onboarding-title {
+  font-family: var(--font-title);
+  font-size: 14px;
+  color: var(--ink);
+}
+
+.onboarding-hint {
+  margin: 0;
+  font-size: 12px;
+  line-height: 1.45;
+  color: var(--ink);
+}
+
+@keyframes onboarding-pulse-ring {
+  0%,
+  100% {
+    box-shadow: 0 0 0 1px color-mix(in srgb, var(--accent) 65%, transparent);
+  }
+  50% {
+    box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 45%, transparent);
+  }
+}
+
+.onboarding-pulse {
+  border-color: var(--accent);
+  animation: onboarding-pulse-ring 1.8s ease-in-out infinite;
+}
+
+/* 自定义快捷预设按钮栏 */
+.quick-bar {
+  flex-shrink: 0;
+  padding: 6px 12px;
+  border-bottom: 1px solid var(--line);
+  background-color: rgba(230, 217, 188, 0.3);
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.quick-bar-list {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+
+.quick-btn {
+  padding: 4px 10px;
+  border-radius: 2px;
+  border: 1px solid var(--line);
+  background-color: var(--paper);
+  color: var(--ink);
+  font-family: inherit;
+  font-size: 12px;
+  font-weight: 700;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  cursor: pointer;
+}
+
+.quick-btn:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+.quick-btn-ink {
+  border-color: var(--ink-light);
+  color: var(--ink);
+}
+
+.quick-btn-accent {
+  border-color: var(--accent);
+  color: var(--accent);
+  background-color: color-mix(in srgb, var(--accent) 7%, var(--paper));
+}
+
+.quick-btn-jade {
+  border-color: #2f6f4e;
+  color: #2f6f4e;
+  background-color: color-mix(in srgb, #2f6f4e 8%, var(--paper));
+}
+
+.quick-btn-gold {
+  border-color: var(--gold);
+  color: #7d5d22;
+  background-color: color-mix(in srgb, var(--gold) 10%, var(--paper));
+}
+
+.quick-btn-edit {
+  margin-left: auto;
+  border-style: dashed;
+  color: var(--ink-light);
+  font-weight: 400;
+}
+
+.quick-btn-count {
+  font-size: 11px;
+  opacity: 0.85;
+}
+
+.quick-bar-feedback {
+  margin: 0;
+  font-size: 12px;
+  color: #2f6f4e;
+}
+
+.side-rail-divider {
+  height: 1px;
+  background-color: var(--line);
+  margin: 2px 2px;
+}
+
+.side-rail-custom-list {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.side-rail-custom-btn {
+  min-height: 44px;
+  font-size: 12px;
+}
+
+.side-rail-custom-edit {
+  min-height: 38px;
+  border-style: dashed;
+  color: var(--ink-light);
+  font-size: 11px;
+}
+
+.quick-editor-modal {
+  max-width: 440px;
+}
+
+.quick-editor-section {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.quick-editor-heading {
+  margin: 0;
+  font-family: var(--font-title);
+  font-size: 14px;
+  color: var(--ink);
+}
+
+.quick-editor-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.quick-editor-item {
+  padding: 7px 9px;
+  border: 1px solid var(--line);
+  border-radius: 2px;
+  background-color: rgba(230, 217, 188, 0.22);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.quick-cmd-fields {
+  display: grid;
+  grid-template-columns: 1fr 1.6fr;
+  gap: 6px;
+}
+
+.modal-footer {
+  flex-shrink: 0;
+  padding: 10px 14px;
+  border-top: 1px solid var(--line);
+  background-color: rgba(230, 217, 188, 0.25);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
 }

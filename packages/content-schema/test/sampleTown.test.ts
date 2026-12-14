@@ -27,6 +27,7 @@ describe('试炼小镇世界包端到端测试', () => {
     const { bundle } = compiled;
     expect(bundle.manifest.id).toBe('sample-town');
     expect(bundle.manifest.name).toBe('试炼小镇');
+    expect(bundle.manifest.onboarding?.steps).toHaveLength(5);
     expect(bundle.manifest.theme?.colors).toBeDefined();
     expect(bundle.manifest.terms).toEqual({
       inventory: '行囊',

@@ -613,7 +613,12 @@ describe('GameScreen 游戏界面交互', () => {
 
     // 在客栈时点击侧边栏「全图」展开浮层，仍可见全部 8 个非隐藏房间（2 已探明 + 6 个未知 ？），地窖未解锁不显示
     await user.click(screen.getByRole('button', { name: '北 未知' }));
-    await user.click(screen.getByRole('button', { name: '全图' }));
+    await user.click(
+      within(screen.getByRole('complementary', { name: '快捷功能栏' })).getByRole(
+        'button',
+        { name: '全图' },
+      ),
+    );
 
     const mapDialog = screen.getByRole('dialog', { name: '区域全图浮层' });
     expect(within(mapDialog).getByRole('heading', { name: /小镇/ })).toBeInTheDocument();

@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import type {
+  OnboardingHighlight,
   PlayerInventoryView,
   RoomItemView,
   RoomNpcView,
@@ -13,6 +14,7 @@ import { ItemTitle } from './ItemTitle';
 export interface ScenePanelProps {
   room: RoomView;
   inventory?: readonly PlayerInventoryView[];
+  highlightTarget?: OnboardingHighlight;
   onMove(dir: string): void;
   onLook(): void;
   onExamine(targetId: string): void;
@@ -291,6 +293,7 @@ function ItemDetailCard({
 export function ScenePanel({
   room,
   inventory = [],
+  highlightTarget,
   onMove,
   onLook,
   onExamine,
@@ -345,7 +348,14 @@ export function ScenePanel({
       <p className="scene-desc">{room.description}</p>
 
       {hasContent && (
-        <div className="scene-entities-bar" aria-label="当前场景内容">
+        <div
+          className={
+            highlightTarget === 'entities'
+              ? 'scene-entities-bar onboarding-pulse'
+              : 'scene-entities-bar'
+          }
+          aria-label="当前场景内容"
+        >
           {room.npcs.length > 0 && (
             <div className="entity-chip-row">
               <span className="scene-row-label">{characterLabel}</span>
@@ -490,6 +500,7 @@ export function ScenePanel({
       <CompassPad
         roomName={room.name}
         exits={room.exits}
+        highlighted={highlightTarget === 'compass'}
         onMove={onMove}
         onLook={onLook}
       />

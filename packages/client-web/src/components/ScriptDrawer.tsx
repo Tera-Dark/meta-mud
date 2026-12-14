@@ -15,6 +15,9 @@ export interface ScriptRunResult {
 export interface ScriptDrawerProps {
   worldId: string;
   debugEnabled: boolean;
+  pinnedScriptIds?: ReadonlySet<string>;
+  onTogglePin?(preset: ScriptPreset): void;
+  onScriptsChanged?(): void;
   onClose(): void;
   onExecuteCommand(input: string): string | null;
   onRunScript(preset: ScriptPreset): ScriptRunResult;
@@ -25,6 +28,9 @@ type DrawerTab = 'presets' | 'single';
 export function ScriptDrawer({
   worldId,
   debugEnabled,
+  pinnedScriptIds,
+  onTogglePin,
+  onScriptsChanged,
   onClose,
   onExecuteCommand,
   onRunScript,
@@ -79,6 +85,7 @@ export function ScriptDrawer({
 
     setCustomScripts(next);
     saveCustomScripts(worldId, next);
+    onScriptsChanged?.();
     setShowEditor(false);
     setEditingId(null);
     setFeedback({ ok: true, message: `已保存脚本「${name}」。` });
@@ -88,6 +95,7 @@ export function ScriptDrawer({
     const next = customScripts.filter((s) => s.id !== preset.id);
     setCustomScripts(next);
     saveCustomScripts(worldId, next);
+    onScriptsChanged?.();
     setFeedback({ ok: true, message: `已删除脚本「${preset.name}」。` });
   }
 
@@ -202,6 +210,21 @@ export function ScriptDrawer({
                         >
                           运行
                         </button>
+                        {onTogglePin && (
+                          <button
+                            type="button"
+                            className={
+                              pinnedScriptIds?.has(preset.id)
+                                ? 'btn btn-sm btn-primary'
+                                : 'btn btn-sm'
+                            }
+                            onClick={() => onTogglePin(preset)}
+                          >
+                            {pinnedScriptIds?.has(preset.id)
+                              ? '已固定'
+                              : '固定到快捷栏'}
+                          </button>
+                        )}
                         <button
                           type="button"
                           className="btn btn-sm"

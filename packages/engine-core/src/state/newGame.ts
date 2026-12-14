@@ -104,7 +104,9 @@ export function createNewGame(
     visitedRooms: {
       [startRoom]: true,
     },
-    log: [],
+    log: manifest.onboarding?.introText
+      ? [{ tick: 0, text: manifest.onboarding.introText, style: 'important' }]
+      : [],
     clues: {},
     quests: {},
     triggeredEvents: {},

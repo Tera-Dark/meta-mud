@@ -75,3 +75,41 @@ rarities:
   legendary:
     name: 绝品
     color: "#b57a1c"
+onboarding:
+  introText: 晨雾未散，你独身踏入「试炼小镇」的青石广场。随身只余两枚金创药与百两盘缠，镇上似正流传着一段松风旧事。
+  steps:
+    - id: step_search
+      title: 搜寻四周
+      hint: 点击右侧快捷栏或日志上方「搜寻」，探查广场上留下的细微线索。
+      highlight: search
+      doneIf:
+        flag: square_searched
+    - id: step_stele
+      title: 破译古碑
+      hint: 点击地图上方的「青石古碑」芯片展开操作面板，试试输入口令「松风」。
+      highlight: entities
+      doneIf:
+        flag: stele_solved
+    - id: step_move_inn
+      title: 迈步游历
+      hint: 点击连线地图北侧的「客栈」房牌，走进街北老客栈打探消息。
+      highlight: compass
+      doneIf:
+        inRoom: room.inn
+    - id: step_talk_waiter
+      title: 打听传闻
+      hint: 在客栈点击上方「店小二」芯片 →「交谈」，问起镇上的旧年秘闻接取任务。
+      highlight: entities
+      doneIf:
+        any:
+          - questStatus:
+              quest: quest.old_secret
+              status: active
+          - questStatus:
+              quest: quest.old_secret
+              status: completed
+    - id: step_open_map
+      title: 纵览全图
+      hint: 点击右侧边栏或快捷栏的「全图」按钮，随时查看全镇拓扑与探索进度。
+      highlight: map
+  completionText: 初入江湖指引已完成！接下来不妨去长街听书、铁匠铺取绳，顺着任务与线索继续揭开松风旧令之谜。
