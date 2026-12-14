@@ -5,6 +5,7 @@ import { defineConfig } from 'vite';
 const repoRoot = fileURLToPath(new URL('../..', import.meta.url));
 
 export default defineConfig({
+  base: './',
   plugins: [react()],
   server: {
     fs: {
