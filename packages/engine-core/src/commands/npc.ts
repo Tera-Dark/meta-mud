@@ -2,7 +2,7 @@ import type { Id, NpcDef, WorldBundle } from '../content/types';
 import type { CommandContext, CommandHandler } from '../engine/context';
 import { requireItemDef } from '../engine/events';
 import type { PlayerState } from '../state/types';
-import { countItem } from '../systems/inventory';
+import { canFitItems, countItem } from '../systems/inventory';
 import { getRoomVisibleNpcs } from '../systems/npcs';
 import { getStat } from '../systems/stats';
 import { renderTemplate } from '../systems/template';
@@ -119,6 +119,10 @@ export const buyCommand: CommandHandler = (cmd, ctx) => {
   }
 
   const itemDef = requireItemDef(ctx.bundle, itemId);
+  const fit = canFitItems(ctx.bundle, player, itemId, count);
+  if (!fit.ok) {
+    return fit.reason;
+  }
   const totalCost = Math.max(0, Math.floor(shopItem.price)) * count;
   const balance = getStat(ctx.bundle, player, currency.id);
   if (balance < totalCost) {

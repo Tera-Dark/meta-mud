@@ -192,6 +192,11 @@ time:
   startHour: 4
 globalFlags:
   - town_alarm
+idRenames:
+  app.wanderer_m: app.male_06
+  app.wanderer_f: app.female_06
+  app.scholar: app.male_08
+  app.blade_rogue: app.male_04
 theme:
   colors:
     accent: "#a8322d"
@@ -222,29 +227,36 @@ rarities:
     name: 绝品
     color: "#b57a1c"
 onboarding:
-  introText: 晨雾未散，你独身踏入「试炼小镇」的青石广场。随身只余两枚金创药与百两盘缠，镇上似正流传着一段松风旧事。
+  introText: 晨雾未散，你独身踏入「试炼小镇」的青石广场。随身携金创药与百两盘缠；镇中「江湖演武告示牌」写明了武道晋升门道，先按指引熟悉探索、拾取、战斗与修炼吧！
   steps:
     - id: step_search
       title: 搜寻四周
-      hint: 点击左侧精选栏「搜寻」，探查广场上留下的细微线索。
+      hint: 点击左侧显眼快捷栏「搜寻」（电脑端可按 F），探查广场上留下的细微线索。
       highlight: search
       doneIf:
         flag: square_searched
     - id: step_stele
       title: 破译古碑
-      hint: 点击地图上方的「青石古碑」芯片展开操作面板，试试输入口令「松风」。
+      hint: 点击场景上方「青石古碑」芯片展开操作面板，输入口令「松风」试答解谜。
       highlight: entities
       doneIf:
         flag: stele_solved
     - id: step_move_inn
       title: 迈步游历
-      hint: 点击连线地图北侧的「客栈」房牌，走进街北老客栈打探消息。
+      hint: 点击八方微图北侧的「客栈」房牌，走进街北老客栈歇脚并寻觅兵刃。
       highlight: compass
       doneIf:
         inRoom: room.inn
+    - id: step_pickup_equip
+      title: 拾取与佩剑
+      hint: 在客栈点击上方「拾取 木剑」，再切换至「行囊」点击「装备」（常用伤药亦可顺手「设为快捷」）。
+      highlight: inventory
+      doneIf:
+        hasEquipped:
+          item: item.sword
     - id: step_talk_waiter
-      title: 打听传闻
-      hint: 在客栈点击上方「店小二」芯片 →「交谈」，问起镇上的旧年秘闻接取任务。
+      title: 打听传闻与晋升
+      hint: 点客栈「店小二」→「交谈」，可接取主线「旧镇秘闻」并提前摸清武道晋升门道。
       highlight: entities
       doneIf:
         any:
@@ -254,11 +266,34 @@ onboarding:
           - questStatus:
               quest: quest.old_secret
               status: completed
+    - id: step_first_combat
+      title: 切磋过招
+      hint: 点「店小二」→「切磋武艺」进入实战！进入后将自动交手，可看准蓄力时机施放绝招破招（胜出得实战 +8）。
+      highlight: entities
+      doneIf:
+        stat:
+          stat: 实战
+          gte: 8
+    - id: step_train_skill
+      title: 武学参悟精进
+      hint: 切换至「武学」页，消耗潜能点击「潜能参悟」（或「演练修习」）将任意武学升至第 2 重，并留意人物页境界突破条件。
+      highlight: skills
+      doneIf:
+        any:
+          - hasSkill:
+              skill: skill.songfeng_sword
+              minLevel: 2
+          - hasSkill:
+              skill: skill.basic_fist
+              minLevel: 2
+          - hasSkill:
+              skill: skill.tuna_force
+              minLevel: 2
     - id: step_open_map
       title: 纵览全图
-      hint: 点击左侧精选栏「全图」按钮，随时查看全镇拓扑与探索进度。
+      hint: 点击快捷功架「全图」（电脑端可按 M），查看全镇探索拓扑与一键寻路功能。
       highlight: map
-  completionText: 初入江湖指引已完成！接下来不妨去长街听书、铁匠铺取绳，顺着任务与线索继续揭开松风旧令之谜。
+  completionText: 全套新手指引已圆满完成！你已掌握探索、拾取佩剑、自动过招破招与武学精进；接下来可回广场查看「江湖演武告示牌」，按「武道初成」路线出城门向东挑战演武坪、翠竹林与松风绝顶！
 lifecycle:
   birth:
     realmName: 幽冥地府 · 轮回司
@@ -288,7 +323,7 @@ lifecycle:
     rollPool:
       minTotal: 48
       maxTotal: 62
-    maxTalents: 2
+    maxTalents: 1
     origins:
       - id: origin.woodcutter
         name: 山野樵夫
@@ -374,14 +409,17 @@ lifecycle:
     reviveOptions:
       - id: revive_square
         label: 借尸还魂 · 重返小镇
-        description: 保留今生所有修为、行囊与江湖进度，折损 3 点实战经验后于「广场」苏醒（恢复 65% 气血与 50% 内力）。
+        description: 保留修为、行囊与进度于「广场」苏醒（65% 气血、50% 内力），但会陷入 10 分钟「重伤虚弱」（全属性下降 20%，无法强行练武、破境或生死战；可找回春药铺郎中花费 30 两诊治痊愈）。
         mode: revive
         room: room.square
         hpRatio: 0.65
         energyRatio: 0.5
         statPenalties:
           实战: 3
-        message: 黑白无常将你一魂推回阳间，你在青石广场猛然睁眼，胸口犹有余痛！
+        applyStatus:
+          status: status.weakened
+          durationTicks: 600
+        message: 黑白无常将你一魂推回阳间，你在青石广场猛然睁眼，经脉震荡未愈，暂陷「重伤虚弱」！
       - id: reincarnate_fresh
         label: 再饮孟婆汤 · 转世重修
         description: 重登轮回司再掷先天命格、自选出身与天赋，以全新一世再入江湖（保留武学感悟）。
@@ -389,3 +427,582 @@ lifecycle:
         keepInventory: false
         keepSkills: true
         message: 你端起一碗清凉忘川水一饮而尽，前尘散尽，全新一世自轮回司启程！
+progression:
+  label: 武道境界
+  actionLabel: 闭关突破
+  realms:
+    - id: realm.novice
+      name: 初窥门径
+      title: 江湖新秀
+      description: 初入武林，刚刚通晓基本拳脚招架与吐纳养气之法，尚待历练磨砺。
+    - id: realm.adept
+      name: 小有所成
+      title: 游侠剑客
+      description: 经脉初通，临敌已能沉着出招，气血与内力积蓄皆胜常人一筹。
+      requirements:
+        - stat:
+            stat: 实战
+            gte: 20
+      requirementHints:
+        - 实战经验达到 20（通过切磋、实战或任务历练获取）
+      costStats:
+        潜能: 15
+      modifiers:
+        - stat: 攻击
+          add: 4
+        - stat: 气血
+          add: 25
+        - stat: 内力
+          add: 20
+      onBreakthrough:
+        - expandInventory:
+            amount: 2
+            message: 突破至「小有所成」后周身气度一阔，随身行囊容量拓展了 2 格！
+      breakthroughCastMs: 700
+    - id: realm.mastery
+      name: 登堂入室
+      title: 一方好手
+      description: 内外兼修渐入佳境，举手投足自带门派气度，足以在险地独当一面。
+      requirements:
+        - stat:
+            stat: 实战
+            gte: 60
+        - questStatus:
+            quest: quest.old_secret
+            status: completed
+      requirementHints:
+        - 实战经验达到 60
+        - 完成主线经历「旧镇秘闻」
+      costStats:
+        潜能: 35
+      modifiers:
+        - stat: 臂力
+          add: 2
+        - stat: 根骨
+          add: 2
+        - stat: 防御
+          add: 4
+        - stat: 气血
+          add: 50
+      breakthroughCastMs: 850
+      onBreakthrough:
+        - unlockAppearance: app.grandmaster
+        - expandInventory:
+            amount: 2
+            message: 踏入「登堂入室」之境，内蕴收纳之法更熟，行囊容量再扩 2 格！
+    - id: realm.peak
+      name: 炉火纯青
+      title: 江湖名宿
+      description: 招式圆融无滞，真气生生不息，即便是绿林强寇亦不敢轻易樱其锋。
+      requirements:
+        - stat:
+            stat: 实战
+            gte: 120
+        - flag: bandit_defeated
+      requirementHints:
+        - 实战经验达到 120
+        - 击退城门外的蒙面路霸
+      costStats:
+        潜能: 60
+      modifiers:
+        - stat: 攻击
+          add: 10
+        - stat: 身法
+          add: 2
+        - stat: 气血
+          add: 80
+        - stat: 内力
+          add: 60
+      breakthroughCastMs: 950
+    - id: realm.legend
+      name: 一代宗师
+      title: 松风剑宗
+      description: 心意与天地松风合流，一招一式皆成法度，名动试炼古镇与远方江湖。
+      requirements:
+        - stat:
+            stat: 实战
+            gte: 200
+        - questStatus:
+            quest: quest.songfeng_legacy
+            status: completed
+      requirementHints:
+        - 实战经验达到 200
+        - 完成镇外支线「松风传薪」
+      costStats:
+        潜能: 100
+      modifiers:
+        - stat: 臂力
+          add: 3
+        - stat: 根骨
+          add: 3
+        - stat: 身法
+          add: 3
+        - stat: 气血
+          add: 120
+        - stat: 内力
+          add: 100
+      breakthroughCastMs: 1100
+appearances:
+  - id: app.male_01
+    name: 枯槁凶汉
+    preset: male_01
+    category: default
+    gender: male
+    beautyTier: 1
+    beautyLabel: 一档·形容枯槁
+    description: 面容粗粝沧桑、眉角带一道旧刀疤的江湖老糙汉，神色桀骜不驯，令宵小望而生畏。
+  - id: app.male_02
+    name: 络腮豪汉
+    preset: male_02
+    category: default
+    gender: male
+    beautyTier: 2
+    beautyLabel: 二档·粗豪丑陋
+    description: 浓眉阔口、满腮扎髯的粗犷壮汉，虽相貌粗豪却透着几分豪爽直率。
+  - id: app.male_03
+    name: 市井寻常
+    preset: male_03
+    category: default
+    gender: male
+    beautyTier: 3
+    beautyLabel: 三档·平平无奇
+    description: 丢在人堆里便找不着的普通市井青年容貌，平实低调，极便隐匿行藏。
+  - id: app.male_04
+    name: 朴实武徒
+    preset: male_04
+    category: default
+    gender: male
+    beautyTier: 4
+    beautyLabel: 四档·朴实耐看
+    description: 额束布巾、皮肤略黝黑的精悍武人模样，眉眼沉稳踏实，自带镖局好手底色。
+  - id: app.male_05
+    name: 眉清目秀
+    preset: male_05
+    category: default
+    gender: male
+    beautyTier: 5
+    beautyLabel: 五档·眉清目秀
+    description: 肤色白净、束发青衫的清秀少侠容颜，干净利落，透着初出茅庐的朝气。
+  - id: app.male_06
+    name: 相貌堂堂
+    preset: male_06
+    category: default
+    gender: male
+    beautyTier: 6
+    beautyLabel: 六档·相貌堂堂
+    description: 剑眉朗目、背负长剑的墨绿衣少侠，顾盼间正气十足，最合江湖名门风骨。
+  - id: app.male_07
+    name: 气宇不凡
+    preset: male_07
+    category: default
+    gender: male
+    beautyTier: 7
+    beautyLabel: 七档·气宇不凡
+    description: 玉带锦袍、鼻直口方的年轻俊杰面相，站立如松，自带几分渊渟岳峙的威仪。
+  - id: app.male_08
+    name: 玉树临风
+    preset: male_08
+    category: default
+    gender: male
+    beautyTier: 8
+    beautyLabel: 八档·玉树临风
+    description: 素衫执扇、温润如玉的儒雅公子仪态，举手投足风度翩翩，实则深藏剑意。
+  - id: app.male_09
+    name: 丰神俊朗
+    preset: male_09
+    category: default
+    gender: male
+    beautyTier: 9
+    beautyLabel: 九档·丰神俊朗
+    description: 星目剑眉、玄金束冠的绝代青年剑客之貌，冷峻锋芒中自显名动天下的风姿。
+  - id: app.male_10
+    name: 谪仙绝世
+    preset: male_10
+    category: default
+    gender: male
+    beautyTier: 10
+    beautyLabel: 十档·谪仙绝世
+    description: 雪衣微拂、清冷出尘的绝世天人之貌，宛如九天剑仙临凡，见者莫不惊叹。
+  - id: app.female_01
+    name: 粗陋村妇
+    preset: female_01
+    category: default
+    gender: female
+    beautyTier: 1
+    beautyLabel: 一档·粗陋朴拙
+    description: 久经风霜、粗布裹头的刚毅江湖女子，面庞粗糙却眼神坚韧，从不轻言退缩。
+  - id: app.female_02
+    name: 素朴农姑
+    preset: female_02
+    category: default
+    gender: female
+    beautyTier: 2
+    beautyLabel: 二档·平凡素朴
+    description: 宽脸小眼、麻衣素裙的寻常山村姑娘容貌，性情勤恳质朴，亲切无距离感。
+  - id: app.female_03
+    name: 寻常女徒
+    preset: female_03
+    category: default
+    gender: female
+    beautyTier: 3
+    beautyLabel: 三档·寻常清淡
+    description: 五官平淡清素、素布短打利落扎发的普通女弟子扮相，行止低调稳健。
+  - id: app.female_04
+    name: 端庄温婉
+    preset: female_04
+    category: default
+    gender: female
+    beautyTier: 4
+    beautyLabel: 四档·端庄温婉
+    description: 眉眼舒展柔和、青灰布衣得体大方的女侠面相，举止沉静娴雅。
+  - id: app.female_05
+    name: 清秀可人
+    preset: female_05
+    category: default
+    gender: female
+    beautyTier: 5
+    beautyLabel: 五档·清秀可人
+    description: 杏眼灵动、斜簪玉钗的碧衣少女面容，笑意浅含，透着灵巧机敏。
+  - id: app.female_06
+    name: 明眸皓齿
+    preset: female_06
+    category: default
+    gender: female
+    beautyTier: 6
+    beautyLabel: 六档·明眸皓齿
+    description: 素襟朱带、飒爽佩剑的江湖女侠风姿，明眸炯炯，言行干练果决。
+  - id: app.female_07
+    name: 楚楚动人
+    preset: female_07
+    category: default
+    gender: female
+    beautyTier: 7
+    beautyLabel: 七档·楚楚动人
+    description: 眉如远黛、着淡紫罗裙的清丽才女之姿，眼波流转间温柔婉约。
+  - id: app.female_08
+    name: 国色天香
+    preset: female_08
+    category: default
+    gender: female
+    beautyTier: 8
+    beautyLabel: 八档·国色天香
+    description: 织金绛红锦裙加身、明艳端方的绝代佳人面容，一颦一笑皆有风华气象。
+  - id: app.female_09
+    name: 倾国倾城
+    preset: female_09
+    category: default
+    gender: female
+    beautyTier: 9
+    beautyLabel: 九档·倾国倾城
+    description: 冰肌玉骨、红绸映雪的冷艳绝伦女剑客之姿，冷冽高华，令群雄失色。
+  - id: app.female_10
+    name: 仙姿玉骨
+    preset: female_10
+    category: default
+    gender: female
+    beautyTier: 10
+    beautyLabel: 十档·仙姿玉骨
+    description: 白纱云裳、宛若广寒仙子般的尘外绝世芳容，清辉自成一体，不染烟火。
+  - id: app.songfeng_heir
+    name: 松风传人
+    preset: special_songfeng_heir
+    category: special
+    badge: 秘闻
+    sourceTag: 主线解锁
+    accentColor: "#2f6f4e"
+    description: 佩戴金纹松冠、身披鹤纹道袍的松风秘传弟子容姿，风度凛然不凡。
+    unlockHint: 完成镇中主线「旧镇秘闻」并寻回松风旧令后解锁
+    unlockIf:
+      questStatus:
+        quest: quest.old_secret
+        status: completed
+  - id: app.grandmaster
+    name: 宗师风范
+    preset: special_grandmaster
+    category: special
+    badge: 宗师
+    sourceTag: 境界突破
+    accentColor: "#9c7a3c"
+    description: 玉冠垂鬓、暗金云纹长袍加身，气沉丹田而自有泰山崩于前而不乱之威。
+    unlockHint: 修炼境界突破至「登堂入室」后自动解锁
+    unlockIf:
+      realmAtLeast: realm.mastery
+  - id: app.underworld_walker
+    name: 还魂行者
+    preset: special_underworld
+    category: special
+    badge: 往生
+    sourceTag: 轮回奇遇
+    accentColor: "#4f8d7a"
+    description: 自幽冥鬼门关走过一遭归来后的清冷面容，眉心留一抹彼岸赤痕，看淡生死。
+    unlockHint: 曾力竭陨落并从幽冥地府还魂归来后解锁
+    unlockIf:
+      afterlife:
+        minDeaths: 1
+  - id: app.temple_zen
+    name: 古刹禅心
+    preset: special_temple_zen
+    category: special
+    badge: 秘境
+    sourceTag: 副本通关
+    accentColor: "#7c6548"
+    description: 素灰禅衣配紫檀佛珠的清修高人仪容，双目微垂慈悲沉静，大敌当前亦泰然自若。
+    unlockHint: 首次通关秘境副本「荒村古刹秘境」后自动解锁
+    unlockIf:
+      dungeonCleared:
+        dungeon: dungeon.ancient_temple
+        minClears: 1
+  - id: app.frost_sword
+    name: 青霜剑尊
+    preset: special_frost_sword
+    category: special
+    badge: 绝品
+    sourceTag: 高难试炼
+    accentColor: "#2b5c8f"
+    description: 冷月霜袍、周身隐有寒冰剑意流动的绝世剑尊立绘，唯有斩破青霜残魂者方可穿戴。
+    unlockHint: 首次通关高难秘境「寒潭剑冢试炼」后自动解锁
+    unlockIf:
+      dungeonCleared:
+        dungeon: dungeon.sword_tomb
+        minClears: 1
+  - id: app.event_star
+    name: 星河夜行
+    preset: special_event_star
+    category: special
+    badge: 活动
+    sourceTag: 活动预留
+    accentColor: "#634b8a"
+    description: 深蓝星纹鹤氅配暗金星盘光晕的限期奇遇化身（已预留立绘槽位，待限时盛会/隐藏大事件开放获取）。
+    unlockHint: 【活动/绝世奇遇预留】后续限时盛会或星河秘境开放后解锁
+    unlockIf:
+      flag: event_star_unlocked
+inventory:
+  baseSlots: 10
+  maxSlots: 24
+  slotLabel: 格
+skillSystem:
+  practiceXp: 10
+  comprehendStat: 潜能
+  comprehendCost: 10
+  comprehendXp: 48
+  comprehendLabel: 潜能参悟
+  realmLevelCaps:
+    realm.novice: 20
+    realm.adept: 40
+    realm.mastery: 60
+    realm.peak: 80
+    realm.legend: 100
+  tiers:
+    - minLevel: 1
+      name: 初学乍练
+      color: "#6b6157"
+      powerBonus: 0
+    - minLevel: 10
+      name: 初窥门径
+      color: "#2f6f4e"
+      powerBonus: 0.08
+    - minLevel: 20
+      name: 略知一二
+      color: "#2b5c8f"
+      powerBonus: 0.16
+    - minLevel: 35
+      name: 融会贯通
+      color: "#73428c"
+      powerBonus: 0.28
+    - minLevel: 50
+      name: 炉火纯青
+      color: "#b57a1c"
+      powerBonus: 0.42
+    - minLevel: 70
+      name: 登峰造极
+      color: "#a8322d"
+      powerBonus: 0.58
+    - minLevel: 90
+      name: 返璞归真
+      color: "#8b1e1e"
+      powerBonus: 0.75
+statusEffects:
+  - id: status.weakened
+    name: 重伤虚弱
+    severity: debuff
+    durationTicks: 600
+    badgeColor: "#a8322d"
+    description: 生死搏杀陨落还魂后经脉震伤，全身先天五维暂时下降 20%，且无法强行演练参悟、闭关破境或生死搏斗（可切磋、行旅与寻医）。
+    cureHint: 前往广场西侧「回春药铺」找坐堂郎中花费 30 两银子诊治可立即痊愈（相识后半价 15 两），或静养等待 10 分钟自然消退。
+    blockedMessage: 你此刻正处于「重伤虚弱」状态，经脉尚未平复，无法强行练功、参悟、破境或生死搏杀！请前往西侧「回春药铺」找坐堂郎中花银诊治，或静候虚弱消退。
+    blockedActions:
+      - combat_real
+      - breakthrough
+      - practice
+      - comprehend
+      - dungeon
+      - idle_train
+    modifiers:
+      - stat: 臂力
+        mul: -0.2
+      - stat: 根骨
+        mul: -0.2
+      - stat: 身法
+        mul: -0.2
+      - stat: 悟性
+        mul: -0.2
+      - stat: 福缘
+        mul: -0.2
+dungeons:
+  - id: dungeon.ancient_temple
+    name: 荒村古刹秘境
+    description: 深入镇外荒山迷雾古刹的独立试炼副本（无每日进入限制，可自由重复刷取与重置）。击败大殿「枯荣禅影」即可通关！
+    areaId: dungeon_temple
+    entryRoom: room.dt_gate
+    difficulty: normal
+    recommendedRealm: realm.adept
+    bossNpcId: npc.dt_abbot_shadow
+    clearFlag: dt_boss_defeated
+    resetFlags:
+      - dt_guard_defeated
+      - dt_boss_defeated
+      - dt_pedestal_searched
+      - dt_burner_studied
+    coverBackdrop: ancient_temple
+    unlockAppearanceId: app.temple_zen
+    firstClearSummary: 首通嘉奖：解锁特殊容貌「古刹禅心」· 潜能 +45 · 银两 +80
+    repeatSummary: 每次通关：实战 +12 · 潜能 +20 · 银两 +35 · 古刹檀木念珠 ×1
+    firstClearRewards:
+      - addStat:
+          stat: 潜能
+          amount: 45
+      - addStat:
+          stat: 银两
+          amount: 80
+      - text:
+          text: 【秘境首通嘉奖】已获得潜能 +45、银两 +80，并解锁特殊容貌「古刹禅心」！
+          style: important
+    repeatRewards:
+      - addStat:
+          stat: 实战
+          amount: 12
+      - addStat:
+          stat: 潜能
+          amount: 20
+      - addStat:
+          stat: 银两
+          amount: 35
+      - giveItem:
+          item: item.zen_beads
+          count: 1
+      - text: 获得古刹通关酬劳：实战 +12、潜能 +20、银两 +35、「古刹檀木念珠」×1。
+  - id: dungeon.sword_tomb
+    name: 寒潭剑冢试炼
+    description: 寒潭极冰笼罩的高难古剑试炼秘境（无每日次数限制），需「登堂入室」或扎实修为方易克敌。击败剑台「青霜残魂」即可破关！
+    areaId: dungeon_sword_tomb
+    entryRoom: room.ds_steps
+    difficulty: hard
+    recommendedRealm: realm.mastery
+    bossNpcId: npc.ds_frost_lord
+    clearFlag: ds_boss_defeated
+    resetFlags:
+      - ds_puppet_defeated
+      - ds_boss_defeated
+      - ds_stele_tempered
+    coverBackdrop: sword_tomb
+    unlockAppearanceId: app.frost_sword
+    firstClearSummary: 首通嘉奖：神兵「青霜古剑」· 解锁容貌「青霜剑尊」· 潜能 +90 · 银两 +160
+    repeatSummary: 每次通关：实战 +25 · 潜能 +40 · 银两 +70
+    firstClearRewards:
+      - giveItem:
+          item: item.frost_sword
+          count: 1
+      - addStat:
+          stat: 潜能
+          amount: 90
+      - addStat:
+          stat: 银两
+          amount: 160
+      - text:
+          text: 【高难秘境首通】获得神兵「青霜古剑」、潜能 +90、银两 +160，并解锁特殊容貌「青霜剑尊」！
+          style: important
+    repeatRewards:
+      - addStat:
+          stat: 实战
+          amount: 25
+      - addStat:
+          stat: 潜能
+          amount: 40
+      - addStat:
+          stat: 银两
+          amount: 70
+      - text: 获得寒潭剑冢通关酬劳：实战 +25、潜能 +40、银两 +70。
+  - id: dungeon.star_pavilion
+    name: 星河夜宴 · 活动秘境
+    description: 筹备中的限时大型奇遇秘境（预留示例入口），后续开放后可在此挑战星河异客并获取限定活动容貌「星河夜行」。
+    areaId: dungeon_sword_tomb
+    entryRoom: room.ds_steps
+    difficulty: event
+    recommendedRealm: realm.peak
+    coverBackdrop: mystic_realm
+    comingSoon: true
+    unlockAppearanceId: app.event_star
+    firstClearSummary: 预留限定奖励：绝版活动容貌「星河夜行」· 天外星陨残片
+    repeatSummary: 后续版本更新开放挑战
+idleActivities:
+  - id: idle.meditate
+    name: 打坐吐纳
+    category: meditate
+    description: 盘膝运气运转大小周天，兼顾内功修习与气血精元自然恢复。重伤虚弱期间亦可借此静养调息，且无任何每日次数上限。
+    cycleTicks: 10
+    allowWhileWeakened: true
+    rewards:
+      stats:
+        气血: 10
+        内力: 12
+        精力: 10
+        潜能: 3
+      skillXp:
+        slot: force
+        amount: 6
+    rewardSummary: 每 10 秒：气血 +10 · 内力 +12 · 精力 +10 · 潜能 +3 · 内功熟练 +6
+  - id: idle.mining
+    name: 后山采矿
+    category: gather
+    description: 挥镐开凿后山矿脉挣取稳定盘缠与筋骨磨砺，有几率采出可高价售卖的「精铁矿石」，支持切后台或离线自动结算。
+    cycleTicks: 12
+    allowWhileWeakened: false
+    rewards:
+      stats:
+        银两: 8
+        实战: 1
+      dropTable:
+        - item: item.iron_ore
+          chance: 0.35
+          count: 1
+    rewardSummary: 每 12 秒：银两 +8 · 实战 +1 · 35% 概率获「精铁矿石」×1
+  - id: idle.wooden_dummy
+    name: 演武打桩
+    category: train
+    description: 面对青竹木人桩自动演练攻防拆招，源源不断积攒实战经验、武学潜能与当前佩剑兵器熟练度（无限挂机不限次数）。
+    cycleTicks: 10
+    allowWhileWeakened: false
+    rewards:
+      stats:
+        实战: 2
+        潜能: 3
+      skillXp:
+        slot: weapon
+        amount: 8
+    rewardSummary: 每 10 秒：实战 +2 · 潜能 +3 · 兵器熟练 +8
+  - id: idle.herb_sorting
+    name: 药庐分拣
+    category: craft
+    description: 替回春药铺晒药炮制、分拣草药挣取工钱与丹道见识，即便虚弱静养也可轻松从事，并有概率获赠疗伤「金创药」。
+    cycleTicks: 12
+    allowWhileWeakened: true
+    recommendedRoom: room.pharmacy
+    rewards:
+      stats:
+        银两: 5
+        潜能: 4
+      dropTable:
+        - item: item.pill
+          chance: 0.25
+          count: 1
+    rewardSummary: 每 12 秒：银两 +5 · 潜能 +4 · 25% 概率获「金创药」×1

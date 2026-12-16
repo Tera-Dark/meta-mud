@@ -9,7 +9,10 @@ export {
 } from './expr';
 export type { BinaryOp, CompiledExpr, ExprNode, UnaryOp } from './expr';
 export type {
+  AppearanceDef,
   AreaDef,
+  BackdropDef,
+  BackdropKind,
   BirthOriginDef,
   BirthStatRollDef,
   BirthTalentDef,
@@ -21,11 +24,17 @@ export type {
   DialogueChoiceDef,
   DialogueDef,
   DialogueNodeDef,
+  DungeonDef,
   Effect,
   EventTrigger,
   ExitDef,
   FlagValue,
   Id,
+  IdleActivityDef,
+  IdleDropEntry,
+  IdleSkillXpReward,
+  InventoryConfig,
+  ItemCategory,
   ItemDef,
   ItemStack,
   ModifierDef,
@@ -40,6 +49,7 @@ export type {
   OnboardingDef,
   OnboardingHighlight,
   OnboardingStepDef,
+  PortraitPresetId,
   PropActionDef,
   PropDef,
   PropPuzzleDef,
@@ -47,15 +57,20 @@ export type {
   QuestObjectiveDef,
   QuestStageDef,
   RarityDef,
+  RealmTierDef,
   RoomDef,
   SkillDef,
   SkillModifierDef,
   SkillMoveDef,
   SkillSlotDef,
+  SkillSystemConfig,
+  SkillTierDef,
   SlotDef,
   StatDef,
   StatFormat,
   StatGroupId,
+  StatusBlockedAction,
+  StatusEffectDef,
   ThemeDef,
   UseItemReactionDef,
   WeaponType,
@@ -65,15 +80,19 @@ export type {
   WorldEventDef,
   WorldLifecycleDef,
   WorldManifest,
+  WorldProgressionDef,
 } from './content/types';
 export { LOG_LIMIT } from './state/types';
 export type {
   ActiveDialogueState,
+  ActiveDungeonState,
+  ActiveIdleState,
   AfterlifeState,
   CombatChargeState,
   CombatExchangeStep,
   CombatLogEntry,
   CombatState,
+  DungeonRecord,
   GameState,
   LogEntry,
   LogStyle,
@@ -82,6 +101,7 @@ export type {
   PlayerQuestRecord,
   PlayerSkillRecord,
   PlayerState,
+  PlayerStatusRecord,
   WorldState,
 } from './state/types';
 export { createNewGame } from './state/newGame';
@@ -98,7 +118,29 @@ export {
 export type { StatBreakdown, StatModifierSource } from './systems/stats';
 export { getGameTime } from './systems/time';
 export type { GameTime } from './systems/time';
-export { addToStacks, countItem, removeFromStacks } from './systems/inventory';
+export {
+  addToStacks,
+  canFitItems,
+  countInventorySlots,
+  countItem,
+  getInventoryCapacity,
+  removeFromStacks,
+  resolveItemCategory,
+} from './systems/inventory';
+export type { InventoryCapacityInfo } from './systems/inventory';
+export {
+  resolveActiveCombatSkill,
+  resolveEffectiveSkillMaxLevel,
+  resolvePlayerWeapon,
+  resolveSkillTier,
+} from './systems/skills';
+export {
+  applyPlayerStatus,
+  checkActionBlockedByStatus,
+  clearPlayerStatus,
+  expirePlayerStatuses,
+  findStatusDef,
+} from './systems/status';
 export {
   COMPASS_DIRS,
   DIR_OFFSETS,
@@ -136,11 +178,21 @@ export type {
 } from './view/roomView';
 export { getPlayerView } from './view/playerView';
 export type {
+  AppearanceItemView,
+  PlayerAppearanceView,
   PlayerEquipmentView,
   PlayerInventoryView,
+  PlayerRealmView,
   PlayerStatView,
+  PlayerStatusView,
   PlayerView,
+  RealmTierView,
 } from './view/playerView';
+export type {
+  BreakthroughEvaluation,
+  RealmCostCheck,
+  RealmRequirementCheck,
+} from './systems/progression';
 export { getQuestView } from './view/questView';
 export type {
   QuestItemView,
@@ -163,9 +215,37 @@ export { getSkillView } from './view/skillView';
 export type {
   EquippedSkillSlotView,
   LearnedSkillView,
+  SkillComprehendView,
   SkillMoveView,
   SkillView,
 } from './view/skillView';
+export {
+  checkAndCompleteActiveDungeon,
+  enterDungeon,
+  findDungeonDef,
+  isRoomInDungeonArea,
+  leaveDungeon,
+  resetActiveDungeon,
+} from './systems/dungeon';
+export {
+  findIdleActivityDef,
+  processAllPlayersIdleTick,
+  settleIdleCycles,
+  startIdleActivity,
+  stopIdleActivity,
+} from './systems/idle';
+export { getDungeonView } from './view/dungeonView';
+export type {
+  ActiveDungeonView,
+  DungeonItemView,
+  DungeonView,
+} from './view/dungeonView';
+export { getIdleView } from './view/idleView';
+export type {
+  ActiveIdleView,
+  IdleActivityView,
+  IdleView,
+} from './view/idleView';
 export { getCombatView } from './view/combatView';
 export type {
   CombatActiveMoveView,

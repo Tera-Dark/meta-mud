@@ -1,12 +1,16 @@
 import type { AreaDef } from '@mud/engine-core';
 import { z } from 'zod';
 import '../errors';
-import { itemStackSchema } from './manifest';
+import { backdropKindSchema, backdropSchema, itemStackSchema } from './manifest';
+
+export { backdropKindSchema, backdropSchema };
 
 export const areaSchema = z.object({
   id: z.string().min(1),
   name: z.string().min(1),
   description: z.string().optional(),
+  backdrop: backdropSchema.optional(),
+  isDungeon: z.boolean().optional(),
 });
 
 const flagValueSchema = z.union([z.boolean(), z.number(), z.string()]);
@@ -91,6 +95,7 @@ export const authorRoomSchema = z.object({
   descriptions: z.array(conditionalTextSchema).optional(),
   props: z.array(propSchema).optional(),
   searchEffects: z.array(z.unknown()).optional(),
+  backdrop: backdropSchema.optional(),
 });
 
 export const mapFileSchema = z

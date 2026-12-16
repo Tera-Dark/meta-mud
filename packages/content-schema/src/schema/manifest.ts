@@ -1,6 +1,32 @@
 import { z } from 'zod';
 import '../errors';
 
+export const backdropKindSchema = z.enum([
+  'town_square',
+  'inn_lantern',
+  'forge_ember',
+  'bamboo_mist',
+  'well_courtyard',
+  'cellar_vault',
+  'city_gate',
+  'medicine_hall',
+  'tea_pavilion',
+  'street_market',
+  'mountain_arena',
+  'cyber_skyline',
+  'mystic_realm',
+  'ancient_temple',
+  'sword_tomb',
+  'mine_cavern',
+]);
+
+export const backdropSchema = z.object({
+  kind: backdropKindSchema,
+  tint: z.string().min(1).optional(),
+  intensity: z.number().min(0.05).max(1).optional(),
+  image: z.string().min(1).optional(),
+});
+
 export const itemStackSchema = z.object({
   item: z.string().min(1),
   count: z.number().int().min(1).default(1),
@@ -75,6 +101,8 @@ export const onboardingHighlightSchema = z.enum([
   'quests',
   'clues',
   'inventory',
+  'skills',
+  'character',
 ]);
 
 export const startSkillSchema = z.object({
@@ -174,6 +202,12 @@ export const afterlifeOptionSchema = z.object({
   statPenalties: z.record(z.string().min(1), z.number().min(0)).optional(),
   keepInventory: z.boolean().optional(),
   keepSkills: z.boolean().optional(),
+  applyStatus: z
+    .object({
+      status: z.string().min(1),
+      durationTicks: z.number().int().min(1).optional(),
+    })
+    .optional(),
   message: z.string().optional(),
 });
 
@@ -188,6 +222,192 @@ export const worldAfterlifeSchema = z.object({
 export const lifecycleSchema = z.object({
   birth: worldBirthSchema.optional(),
   afterlife: worldAfterlifeSchema.optional(),
+});
+
+const realmModifierSchema = z.object({
+  stat: z.string().min(1),
+  add: z.number().optional(),
+  mul: z.number().optional(),
+});
+
+export const realmTierSchema = z.object({
+  id: z.string().min(1),
+  name: z.string().min(1),
+  badge: z.string().min(1).optional(),
+  title: z.string().min(1).optional(),
+  description: z.string(),
+  requirements: z.array(z.unknown()).optional(),
+  requirementHints: z.array(z.string().min(1)).optional(),
+  costStats: z.record(z.string().min(1), z.number().positive()).optional(),
+  modifiers: z.array(realmModifierSchema).optional(),
+  onBreakthrough: z.array(z.unknown()).optional(),
+  breakthroughCastMs: z.number().int().min(100).max(10000).optional(),
+});
+
+export const worldProgressionSchema = z.object({
+  label: z.string().min(1).optional(),
+  actionLabel: z.string().min(1).optional(),
+  realms: z.array(realmTierSchema).min(1),
+});
+
+export const portraitPresetSchema = z.enum([
+  'wanderer_m',
+  'wanderer_f',
+  'scholar',
+  'blade_rogue',
+  'songfeng_heir',
+  'grandmaster',
+  'underworld_walker',
+  'cyber_runner',
+  'arcane_sage',
+  'male_01',
+  'male_02',
+  'male_03',
+  'male_04',
+  'male_05',
+  'male_06',
+  'male_07',
+  'male_08',
+  'male_09',
+  'male_10',
+  'female_01',
+  'female_02',
+  'female_03',
+  'female_04',
+  'female_05',
+  'female_06',
+  'female_07',
+  'female_08',
+  'female_09',
+  'female_10',
+  'special_songfeng_heir',
+  'special_grandmaster',
+  'special_underworld',
+  'special_temple_zen',
+  'special_frost_sword',
+  'special_event_star',
+]);
+
+export const appearanceDefSchema = z.object({
+  id: z.string().min(1),
+  name: z.string().min(1),
+  preset: portraitPresetSchema,
+  category: z.enum(['default', 'special']),
+  description: z.string(),
+  gender: z.enum(['male', 'female', 'neutral']).optional(),
+  beautyTier: z.number().int().min(1).max(10).optional(),
+  beautyLabel: z.string().min(1).optional(),
+  image: z.string().min(1).optional(),
+  sourceTag: z.string().min(1).optional(),
+  unlockHint: z.string().min(1).optional(),
+  unlockIf: z.unknown().optional(),
+  accentColor: z.string().min(1).optional(),
+  badge: z.string().min(1).optional(),
+});
+
+export const inventoryConfigSchema = z
+  .object({
+    baseSlots: z.number().int().min(1),
+    maxSlots: z.number().int().min(1),
+    slotLabel: z.string().min(1).optional(),
+  })
+  .refine((v) => v.maxSlots >= v.baseSlots, {
+    message: 'maxSlots 不得小于 baseSlots',
+  });
+
+export const skillTierSchema = z.object({
+  minLevel: z.number().int().min(1),
+  name: z.string().min(1),
+  color: z.string().min(1).optional(),
+  powerBonus: z.number().finite().min(0).optional(),
+});
+
+export const skillSystemSchema = z.object({
+  tiers: z.array(skillTierSchema).min(1).optional(),
+  realmLevelCaps: z.record(z.string().min(1), z.number().int().min(1)).optional(),
+  practiceXp: z.number().int().min(1).optional(),
+  comprehendStat: z.string().min(1).optional(),
+  comprehendCost: z.number().positive().optional(),
+  comprehendXp: z.number().int().min(1).optional(),
+  comprehendLabel: z.string().min(1).optional(),
+});
+
+export const statusBlockedActionSchema = z.enum([
+  'combat_real',
+  'combat_spar',
+  'breakthrough',
+  'practice',
+  'comprehend',
+  'dungeon',
+  'idle_train',
+]);
+
+export const dungeonDefSchema = z.object({
+  id: z.string().min(1),
+  name: z.string().min(1),
+  description: z.string(),
+  areaId: z.string().min(1),
+  entryRoom: z.string().min(1),
+  difficulty: z.enum(['normal', 'hard', 'nightmare', 'event']),
+  recommendedRealm: z.string().min(1).optional(),
+  bossNpcId: z.string().min(1).optional(),
+  clearFlag: z.string().min(1).optional(),
+  resetFlags: z.array(z.string().min(1)).optional(),
+  requires: z.array(z.unknown()).optional(),
+  requirementHints: z.array(z.string().min(1)).optional(),
+  cooldownTicks: z.number().int().min(0).optional(),
+  dailyLimit: z.number().int().min(1).optional(),
+  firstClearRewards: z.array(z.unknown()).optional(),
+  firstClearSummary: z.string().min(1).optional(),
+  repeatRewards: z.array(z.unknown()).optional(),
+  repeatSummary: z.string().min(1).optional(),
+  coverBackdrop: backdropKindSchema.optional(),
+  comingSoon: z.boolean().optional(),
+  unlockAppearanceId: z.string().min(1).optional(),
+});
+
+export const idleDropEntrySchema = z.object({
+  item: z.string().min(1),
+  chance: z.number().min(0).max(1),
+  count: z.number().int().min(1).optional(),
+});
+
+export const idleSkillXpRewardSchema = z.object({
+  slot: z.string().min(1).optional(),
+  skillId: z.string().min(1).optional(),
+  amount: z.number().int().min(1),
+});
+
+export const idleActivityDefSchema = z.object({
+  id: z.string().min(1),
+  name: z.string().min(1),
+  category: z.enum(['meditate', 'gather', 'train', 'craft']),
+  description: z.string(),
+  cycleTicks: z.number().int().min(1),
+  allowedRooms: z.array(z.string().min(1)).optional(),
+  recommendedRoom: z.string().min(1).optional(),
+  allowWhileWeakened: z.boolean().optional(),
+  requires: z.array(z.unknown()).optional(),
+  requirementHint: z.string().min(1).optional(),
+  rewards: z.object({
+    stats: z.record(z.string().min(1), z.number().finite()).optional(),
+    skillXp: idleSkillXpRewardSchema.optional(),
+    dropTable: z.array(idleDropEntrySchema).optional(),
+  }),
+  rewardSummary: z.string().min(1),
+});
+
+export const statusEffectDefSchema = z.object({
+  id: z.string().min(1),
+  name: z.string().min(1),
+  description: z.string(),
+  severity: z.enum(['debuff', 'buff']),
+  durationTicks: z.number().int().min(1),
+  modifiers: z.array(realmModifierSchema).optional(),
+  blockedActions: z.array(statusBlockedActionSchema).optional(),
+  blockedMessage: z.string().min(1).optional(),
+  cureHint: z.string().min(1).optional(),
+  badgeColor: z.string().min(1).optional(),
 });
 
 export const manifestSchema = z.object({
@@ -221,6 +441,13 @@ export const manifestSchema = z.object({
   onboarding: authorOnboardingSchema.optional(),
   mapReveal: z.enum(['all', 'fog']).optional(),
   lifecycle: lifecycleSchema.optional(),
+  progression: worldProgressionSchema.optional(),
+  appearances: z.array(appearanceDefSchema).optional(),
+  inventory: inventoryConfigSchema.optional(),
+  skillSystem: skillSystemSchema.optional(),
+  statusEffects: z.array(statusEffectDefSchema).optional(),
+  dungeons: z.array(dungeonDefSchema).optional(),
+  idleActivities: z.array(idleActivityDefSchema).optional(),
 });
 
 export type AuthorManifest = z.infer<typeof manifestSchema>;

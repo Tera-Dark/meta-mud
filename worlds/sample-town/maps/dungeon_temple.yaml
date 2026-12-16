@@ -1,0 +1,96 @@
+area:
+  id: dungeon_temple
+  name: 荒村古刹
+  description: 隐没在试炼小镇之外残山雾霭中的荒废古刹。断垣残碑间香火已冷，唯有一缕执念化形守护着昔年禅武密卷。
+  isDungeon: true
+  backdrop:
+    kind: ancient_temple
+    intensity: 0.65
+rooms:
+  - id: room.dt_gate
+    name: 破败山门
+    pos: { x: 0, y: 1 }
+    description: 坍塌半边的朱漆山门石阶上长满枯草，一对风化石狮静立两侧。由此向北步入古刹中庭长廊。
+    items:
+      - item: item.pill
+        count: 1
+    exits:
+      - dir: 北
+        to: room.dt_corridor
+    props:
+      - id: prop.dt.lantern_pedestal
+        name: 残破供灯台
+        description: 山门石狮旁一只覆满灰尘的铜铸长明灯座，底座微松。
+        actions:
+          - id: search_base
+            label: 翻检灯座暗格
+            effects:
+              - if:
+                  cond:
+                    flag: dt_pedestal_searched
+                  then:
+                    - text: 供灯台底下已是空空如也。
+                  else:
+                    - setFlag: dt_pedestal_searched
+                    - giveItem: item.zen_beads
+                    - text:
+                        text: 你掀开供灯台底座，摸出一串灵气微存的「古刹檀木念珠」！
+                        style: important
+  - id: room.dt_corridor
+    name: 禅院回廊
+    pos: { x: 0, y: 0 }
+    description: 腐朽的木廊连接东西偏殿与北面主殿，瓦檐下蜘蛛结网。一名提着镔铁戒棍的破戒武僧正死死拦住北去正殿的石门。
+    npcs:
+      - npc.dt_monk_guard
+    exits:
+      - dir: 南
+        to: room.dt_gate
+      - dir: 东
+        to: room.dt_sidehall
+      - dir: 北
+        to: room.dt_sanctum
+        requires:
+          flag: dt_guard_defeated
+        blockedText: 破戒武僧横棍挡住殿门：“未胜过我手里的镔铁戒棍，休想踏入大殿半步！”
+  - id: room.dt_sidehall
+    name: 经卷偏殿
+    pos: { x: 1, y: 0 }
+    description: 偏殿内东倒西歪堆着几架木制经橱，墙角石桌摆着旧伤药瓶与一尊香灰尚温的青铜香炉。
+    items:
+      - item: item.pill
+        count: 1
+      - item: item.tea
+        count: 1
+    exits:
+      - dir: 西
+        to: room.dt_corridor
+    props:
+      - id: prop.dt.incense_burner
+        name: 青铜禅香炉
+        description: 炉壁雕着降魔伏虎纹样的老铜炉，香灰微暖，拂去灰烬似见碑铭心得。
+        actions:
+          - id: read_scripture
+            label: 参悟香炉碑铭
+            effects:
+              - if:
+                  cond:
+                    flag: dt_burner_studied
+                  then:
+                    - text: 香炉上的心法铭文你已默记于心。
+                  else:
+                    - setFlag: dt_burner_studied
+                    - addStat:
+                        stat: 潜能
+                        amount: 18
+                    - text:
+                        text: 你细读炉身铭文，结合行功运气节奏豁然有所悟（潜能 +18）！
+                        style: important
+  - id: room.dt_sanctum
+    name: 古刹大殿
+    pos: { x: 0, y: -1 }
+    description: 挑高大殿虽屋瓦残缺，四壁斑驳罗汉壁画仍令人肃然。正中莲台之上，一缕名为「枯荣禅影」的古刹武意正等待挑战者。
+    npcs:
+      - npc.dt_abbot_shadow
+    exits:
+      - dir: 南
+        to: room.dt_corridor

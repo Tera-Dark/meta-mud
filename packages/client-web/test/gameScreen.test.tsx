@@ -623,7 +623,7 @@ describe('GameScreen 游戏界面交互', () => {
 
     const mapDialog = screen.getByRole('dialog', { name: '区域全图浮层' });
     expect(within(mapDialog).getByRole('heading', { name: /小镇/ })).toBeInTheDocument();
-    expect(within(mapDialog).getByText(/已探索 2\/9 · 22%/)).toBeInTheDocument();
+    expect(within(mapDialog).getByText(/已探索 2\/12 · 17%/)).toBeInTheDocument();
     expect(within(mapDialog).queryByRole('button', { name: '地窖' })).not.toBeInTheDocument();
     expect(within(mapDialog).getByRole('button', { name: '铁匠铺' })).toBeInTheDocument();
     expect(within(mapDialog).getByRole('button', { name: '城门' })).toBeInTheDocument();

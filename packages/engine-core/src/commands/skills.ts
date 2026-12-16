@@ -1,6 +1,11 @@
 import type { CommandHandler } from '../engine/context';
 import { requireSkillDef } from '../engine/events';
-import { grantSkillXp } from '../systems/skills';
+import {
+  grantSkillXp,
+  resolveEffectiveSkillMaxLevel,
+} from '../systems/skills';
+import { getStat } from '../systems/stats';
+import { checkActionBlockedByStatus } from '../systems/status';
 import { requireCommandPlayer } from './helpers';
 
 export const equipSkillCommand: CommandHandler = (cmd, ctx) => {
@@ -70,6 +75,11 @@ export const practiceSkillCommand: CommandHandler = (cmd, ctx) => {
     return player;
   }
 
+  const statusBlock = checkActionBlockedByStatus(ctx.bundle, player, 'practice');
+  if (statusBlock) {
+    return statusBlock;
+  }
+
   const skillId = 'skill' in cmd ? cmd.skill : undefined;
   if (typeof skillId !== 'string' || !Object.hasOwn(player.skills, skillId)) {
     return '你尚未习得这项技能。';
@@ -81,7 +91,15 @@ export const practiceSkillCommand: CommandHandler = (cmd, ctx) => {
     return `「${def.name}」已臻化境（满级 ${def.maxLevel} 重）。`;
   }
 
-  const gain = 10;
+  const capInfo = resolveEffectiveSkillMaxLevel(ctx.bundle, player, def);
+  if (rec.level >= capInfo.effectiveMax) {
+    return `「${def.name}」已达当前境界修习上限（${capInfo.effectiveMax} 重），请先突破至「${capInfo.nextRealmName ?? '更高境界'}」后再继续精进！`;
+  }
+
+  const gain = Math.max(
+    1,
+    Math.floor(ctx.bundle.manifest.skillSystem?.practiceXp ?? 10),
+  );
   const result = grantSkillXp(ctx.bundle, player, def.id, gain, ctx.emit);
   if (!result.leveledUp) {
     ctx.emit({
@@ -91,4 +109,68 @@ export const practiceSkillCommand: CommandHandler = (cmd, ctx) => {
       style: 'normal',
     });
   }
+};
+
+export const comprehendSkillCommand: CommandHandler = (cmd, ctx) => {
+  const player = requireCommandPlayer(ctx);
+  if (typeof player === 'string') {
+    return player;
+  }
+
+  const statusBlock = checkActionBlockedByStatus(
+    ctx.bundle,
+    player,
+    'comprehend',
+  );
+  if (statusBlock) {
+    return statusBlock;
+  }
+
+  const skillId = 'skill' in cmd ? cmd.skill : undefined;
+  if (typeof skillId !== 'string' || !Object.hasOwn(player.skills, skillId)) {
+    return '你尚未习得这项技能。';
+  }
+
+  const cfg = ctx.bundle.manifest.skillSystem;
+  if (!cfg?.comprehendStat) {
+    return '当前世界尚未开启潜能参悟。';
+  }
+
+  const def = requireSkillDef(ctx.bundle, skillId);
+  const rec = player.skills[skillId]!;
+  if (rec.level >= def.maxLevel) {
+    return `「${def.name}」已臻化境（满级 ${def.maxLevel} 重）。`;
+  }
+
+  const capInfo = resolveEffectiveSkillMaxLevel(ctx.bundle, player, def);
+  if (rec.level >= capInfo.effectiveMax) {
+    return `「${def.name}」已达当前境界修习上限（${capInfo.effectiveMax} 重），请先突破至「${capInfo.nextRealmName ?? '更高境界'}」后再继续参悟！`;
+  }
+
+  const statDef = ctx.bundle.manifest.stats.find(
+    (s) => s.id === cfg.comprehendStat,
+  );
+  const statName = statDef?.name ?? cfg.comprehendStat;
+  const cost = Math.max(1, Math.floor(cfg.comprehendCost ?? 10));
+  const currentStat = getStat(ctx.bundle, player, cfg.comprehendStat);
+  if (currentStat < cost) {
+    return `${statName}不足（需要 ${cost}，当前 ${Math.floor(currentStat)}），可通过切磋、历练或完成委托积攒。`;
+  }
+
+  const xpGain = Math.max(1, Math.floor(cfg.comprehendXp ?? 48));
+  ctx.emit({
+    type: 'statSet',
+    playerId: ctx.playerId,
+    stat: cfg.comprehendStat,
+    value: currentStat - cost,
+  });
+
+  const actionLabel = cfg.comprehendLabel ?? '参悟贯通';
+  const result = grantSkillXp(ctx.bundle, player, def.id, xpGain, ctx.emit);
+  ctx.emit({
+    type: 'log',
+    playerId: ctx.playerId,
+    text: `你消耗 ${cost} 点${statName}${actionLabel}「${def.name}」，修为大进（熟练度 +${xpGain}${result.leveledUp ? `，当前第 ${result.level} 重` : ''}）。`,
+    style: result.leveledUp ? 'important' : 'system',
+  });
 };

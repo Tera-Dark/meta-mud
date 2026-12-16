@@ -150,7 +150,7 @@ describe('M7 地府轮回诞生/死亡系统与网页创世工坊全链路', () 
 
     // 进入网页创世工坊
     await user.click(screen.getByRole('button', { name: '创世工坊' }));
-    const studio = screen.getByRole('main', { name: '创世工坊' });
+    const studio = await screen.findByRole('main', { name: '创世工坊' });
 
     const newWorldInput = within(studio).getByLabelText('新世界名称');
     await user.clear(newWorldInput);
@@ -188,6 +188,6 @@ describe('M7 地府轮回诞生/死亡系统与网页创世工坊全链路', () 
 
     // 5) 点击「一键试玩 ▶」直接进入自建世界「星海修真界」存档选择与轮回台！
     await user.click(within(studio).getByRole('button', { name: /一键试玩/ }));
-    expect(screen.getByRole('heading', { name: '星海修真界' })).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { name: '星海修真界' })).toBeInTheDocument();
   });
 });

@@ -52,6 +52,126 @@ quests:
       - addStat:
           stat: 臂力
           amount: 1
+      - addStat:
+          stat: 实战
+          amount: 25
+      - addStat:
+          stat: 潜能
+          amount: 30
+      - addStat:
+          stat: 声望
+          amount: 15
+      - unlockAppearance: app.songfeng_heir
       - text:
-          text: 【旧镇秘闻】已圆满水落石出！你臂力增进 1 点，并获赠盘缠银两 80 两。
+          text: 【旧镇秘闻】已圆满水落石出！你臂力增进 1 点，并获赠盘缠银两 80 两（实战 +25、潜能 +30、声望 +15）。
+          style: important
+
+  - id: quest.songfeng_legacy
+    title: 松风传薪
+    description: 击退城门路霸、携松风旧令前往东门外「松风演武坪」，拜会守山隐士并突破境界与试剑印证。
+    stages:
+      - id: stage_verify
+        title: 呈验旧令
+        description: 持「松风旧令」前往东城门外「松风演武坪」，向松风守山隐士交谈或出示旧令。
+        objectives:
+          - id: verify_medallion
+            text: 向松风守山隐士呈验「松风旧令」
+            doneIf:
+              flag: medallion_verified
+        next: stage_realm
+      - id: stage_realm
+        title: 破境小成
+        description: 积淀实战与潜能，在「人物」界面闭关突破至「小有所成」境界，再赴演武坪切磋试剑。
+        objectives:
+          - id: reach_adept
+            text: 武道境界晋升至「小有所成」
+            doneIf:
+              realmAtLeast: realm.adept
+          - id: spar_hermit
+            text: 在演武坪切磋胜过松风守山隐士
+            doneIf:
+              flag: hermit_spar_won
+    onComplete:
+      - addStat:
+          stat: 实战
+          amount: 40
+      - addStat:
+          stat: 潜能
+          amount: 50
+      - addStat:
+          stat: 声望
+          amount: 30
+      - addStat:
+          stat: 银两
+          amount: 120
+      - text:
+          text: 【松风传薪】支线圆满达成！你声望大振（实战 +40、潜能 +50、声望 +30、银两 +120），足可向「一代宗师」迈进！
+          style: important
+
+  - id: quest.martial_path
+    title: 武道初成
+    description: 循着镇上武林同道留下的晋升路线，从初涉拳脚一路磨砺兵刃、突破境界直至镇外竹林试剑。
+    stages:
+      - id: path_basics
+        title: 初试锋芒
+        description: 佩带一把趁手兵刃，向客栈店小二切磋试手，并在「武学」页将一门主修武学精进至第 3 重。
+        objectives:
+          - id: equip_weapon
+            text: 装备武器（如在客栈拾取「木剑」或向老铁匠购剑）
+            doneIf:
+              hasEquipped:
+                slot: weapon
+          - id: beat_waiter
+            text: 实战积累至 8 点以上（切磋店小二即可达标）
+            doneIf:
+              stat:
+                stat: 实战
+                gte: 8
+          - id: skill_lv3
+            text: 将「松风剑法」或「太祖长拳」修习至第 3 重
+            doneIf:
+              any:
+                - hasSkill:
+                    skill: skill.songfeng_sword
+                    minLevel: 3
+                - hasSkill:
+                    skill: skill.basic_fist
+                    minLevel: 3
+        next: path_adept
+      - id: path_adept
+        title: 磨砺破境
+        description: 攒够 20 点实战与 15 点潜能，在「人物」界面闭关突破至「小有所成」，再备甲出镇击退蒙面路霸。
+        objectives:
+          - id: reach_adept_path
+            text: 武道境界突破至「小有所成」
+            doneIf:
+              realmAtLeast: realm.adept
+          - id: defeat_bandit_path
+            text: 击败镇东城门外的「蒙面路霸」
+            doneIf:
+              flag: bandit_defeated
+        next: path_bamboo
+      - id: path_bamboo
+        title: 竹林试剑
+        description: 出东门后南入「翠竹听风林」，于青竹桩阵无限磨砺身手并切磋胜过竹林游侠沈青崖。
+        objectives:
+          - id: beat_bamboo
+            text: 切磋胜过翠竹听风林的「沈青崖」
+            doneIf:
+              flag: bamboo_swordsman_won
+    onComplete:
+      - addStat:
+          stat: 实战
+          amount: 35
+      - addStat:
+          stat: 潜能
+          amount: 45
+      - addStat:
+          stat: 声望
+          amount: 25
+      - addStat:
+          stat: 银两
+          amount: 100
+      - text:
+          text: 【武道初成】历练圆满！你已真正跻身江湖好手之列，接下来可向「登堂入室」与「松风绝顶」更高巅进发（实战 +35、潜能 +45、声望 +25、银两 +100）！
           style: important

@@ -36,6 +36,41 @@ export const THEME_TOKEN_SPEC: readonly ThemeTokenSpecItem[] = [
 ];
 
 /**
+ * 判断颜色字符串是否为深色底（相对亮度 < 0.35）。
+ */
+export function isDarkColor(color: string): boolean {
+  const c = color.trim();
+  let r: number;
+  let g: number;
+  let b: number;
+
+  const shortHex = /^#([0-9a-f]{3})$/i.exec(c);
+  const fullHex = /^#([0-9a-f]{6})(?:[0-9a-f]{2})?$/i.exec(c);
+  const rgbMatch = /^rgba?\(\s*(\d+)\s*,\s*(\d+)\s*,\s*(\d+)/i.exec(c);
+
+  if (shortHex) {
+    const h = shortHex[1]!;
+    r = parseInt(h[0]! + h[0]!, 16);
+    g = parseInt(h[1]! + h[1]!, 16);
+    b = parseInt(h[2]! + h[2]!, 16);
+  } else if (fullHex) {
+    const h = fullHex[1]!;
+    r = parseInt(h.slice(0, 2), 16);
+    g = parseInt(h.slice(2, 4), 16);
+    b = parseInt(h.slice(4, 6), 16);
+  } else if (rgbMatch) {
+    r = Number(rgbMatch[1]);
+    g = Number(rgbMatch[2]);
+    b = Number(rgbMatch[3]);
+  } else {
+    return false;
+  }
+
+  const luminance = (0.299 * r + 0.587 * g + 0.114 * b) / 255;
+  return luminance < 0.35;
+}
+
+/**
  * 将世界包主题配置应用到根节点 CSS 变量；未配置项恢复默认武侠主题。
  */
 export function applyTheme(
@@ -44,8 +79,10 @@ export function applyTheme(
 ): void {
   const colors = theme?.colors;
   const fonts = theme?.fonts;
+  const paper = colors?.paper ?? DEFAULT_THEME_TOKENS.paper;
 
-  root.style.setProperty('--paper', colors?.paper ?? DEFAULT_THEME_TOKENS.paper);
+  root.dataset.themeMode = isDarkColor(paper) ? 'dark' : 'light';
+  root.style.setProperty('--paper', paper);
   root.style.setProperty(
     '--paper-deep',
     colors?.paperDeep ?? DEFAULT_THEME_TOKENS.paperDeep,

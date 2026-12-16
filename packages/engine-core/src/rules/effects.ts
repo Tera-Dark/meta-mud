@@ -18,9 +18,20 @@ import {
 import { nextRandom } from '../rng';
 import type { LogStyle } from '../state/types';
 import { beginCombatSession } from '../systems/combat';
-import { countItem } from '../systems/inventory';
+import { checkAndCompleteActiveDungeon } from '../systems/dungeon';
+import { countItem, getInventoryCapacity } from '../systems/inventory';
+import {
+  advancePlayerRealm,
+  getCurrentRealmDef,
+  getNextRealmDef,
+} from '../systems/progression';
 import { grantSkillXp } from '../systems/skills';
 import { getStat, getStatMax } from '../systems/stats';
+import {
+  applyPlayerStatus,
+  clearPlayerStatus,
+  expirePlayerStatuses,
+} from '../systems/status';
 import { renderTemplate } from '../systems/template';
 import { isGlobalFlag } from './exprScope';
 
@@ -150,6 +161,9 @@ export const builtinEffects: Record<string, EffectHandler> = {
       flag: params.flag,
       value,
     });
+    if (ctx.playerId) {
+      checkAndCompleteActiveDungeon(ctx);
+    }
   },
 
   giveItem(params, ctx) {
@@ -442,6 +456,7 @@ export const builtinEffects: Record<string, EffectHandler> = {
       Math.round(params.hours * ctx.bundle.manifest.time.ticksPerHour),
     );
     ctx.emit({ type: 'timeAdvanced', ticks });
+    expirePlayerStatuses(ctx);
   },
 
   addAffinity(params, ctx) {
@@ -531,5 +546,114 @@ export const builtinEffects: Record<string, EffectHandler> = {
         style: 'system',
       });
     }
+  },
+
+  unlockAppearance(params, ctx) {
+    if (typeof params.appearance !== 'string') {
+      throw new Error('效果 unlockAppearance 缺少 appearance 字段');
+    }
+    const appearances = ctx.bundle.manifest.appearances ?? [];
+    const def = appearances.find((a) => a.id === params.appearance);
+    if (!def) {
+      throw new Error(`未知容貌形象：${params.appearance}`);
+    }
+    const player = requirePlayer(ctx.state, ctx.playerId);
+    if (def.category !== 'default' && !player.unlockedAppearances?.includes(def.id)) {
+      ctx.emit({
+        type: 'appearanceUnlocked',
+        playerId: ctx.playerId,
+        appearanceId: def.id,
+      });
+      ctx.emit({
+        type: 'log',
+        playerId: ctx.playerId,
+        text: `恭喜解锁全新人物容貌：「${def.name}」！`,
+        style: 'important',
+      });
+    }
+  },
+
+  advanceRealm(params, ctx) {
+    const realms = ctx.bundle.manifest.progression?.realms;
+    if (!realms || realms.length === 0) {
+      return;
+    }
+    const player = requirePlayer(ctx.state, ctx.playerId);
+    const current = getCurrentRealmDef(ctx.bundle, player);
+    const target =
+      typeof params.realm === 'string'
+        ? realms.find((r) => r.id === params.realm)
+        : getNextRealmDef(ctx.bundle, player);
+    if (!target || target.id === current?.id) {
+      return;
+    }
+    advancePlayerRealm(ctx, target, current);
+  },
+
+  expandInventory(params, ctx) {
+    const amountRaw = typeof params.amount === 'number' ? params.amount : 1;
+    const requested = Math.max(1, Math.floor(amountRaw));
+    const player = requirePlayer(ctx.state, ctx.playerId);
+    const cap = getInventoryCapacity(ctx.bundle, player);
+    if (!cap) {
+      ctx.emit({
+        type: 'log',
+        playerId: ctx.playerId,
+        text: '当前世界未启用行囊容量限制，无需扩容。',
+        style: 'system',
+      });
+      return;
+    }
+    if (!cap.canExpand) {
+      ctx.emit({
+        type: 'log',
+        playerId: ctx.playerId,
+        text: `行囊容量已达最大上限（${cap.maxCapacity} ${cap.slotLabel}），无法继续拓展。`,
+        style: 'system',
+      });
+      return;
+    }
+    const actualDelta = Math.min(requested, cap.maxCapacity - cap.capacity);
+    const newCapacity = cap.capacity + actualDelta;
+    ctx.emit({
+      type: 'inventoryExpanded',
+      playerId: ctx.playerId,
+      amount: actualDelta,
+      newCapacity,
+      maxCapacity: cap.maxCapacity,
+    });
+    const customMsg =
+      typeof params.message === 'string' && params.message.length > 0
+        ? renderTemplate(params.message, ctx)
+        : `行囊容量拓展了 ${actualDelta} ${cap.slotLabel}（当前 ${newCapacity}/${cap.maxCapacity} ${cap.slotLabel}）！`;
+    ctx.emit({
+      type: 'log',
+      playerId: ctx.playerId,
+      text: customMsg,
+      style: 'important',
+    });
+  },
+
+  applyStatus(params, ctx) {
+    if (typeof params.status !== 'string') {
+      throw new Error('效果 applyStatus 缺少 status 字段');
+    }
+    const duration =
+      typeof params.durationTicks === 'number' &&
+      Number.isFinite(params.durationTicks)
+        ? params.durationTicks
+        : undefined;
+    const msg =
+      typeof params.message === 'string' ? renderTemplate(params.message, ctx) : undefined;
+    applyPlayerStatus(ctx, params.status, duration, msg);
+  },
+
+  clearStatus(params, ctx) {
+    if (typeof params.status !== 'string') {
+      throw new Error('效果 clearStatus 缺少 status 字段');
+    }
+    const msg =
+      typeof params.message === 'string' ? renderTemplate(params.message, ctx) : undefined;
+    clearPlayerStatus(ctx, params.status, 'cured', msg);
   },
 };

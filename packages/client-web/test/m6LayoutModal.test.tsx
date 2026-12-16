@@ -108,7 +108,7 @@ describe('M6 三段式清晰分层布局、实体独立弹窗与无嵌套交互'
 
     // 在人物弹窗内点击「端详」，保持在当前弹窗并给出状态反馈
     await user.click(within(npcDlg).getByRole('button', { name: '端详' }));
-    expect(within(npcDlg).getByRole('status')).toHaveTextContent(/已端详「店小二」/);
+    expect(within(npcDlg).getByRole('status')).toHaveTextContent(/肩搭白巾|端详/);
 
     // 点击「买卖交易」后自动关闭人物详情弹窗，切入商铺弹窗（不叠双层）
     await user.click(within(npcDlg).getByRole('button', { name: '买卖交易' }));

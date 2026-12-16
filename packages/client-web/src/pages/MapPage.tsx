@@ -117,18 +117,23 @@ export function MapPage({
               {selectedNode.current ? (
                 <span className="map-current-tag">当前所在</span>
               ) : (
-                onTravelTo && (
-                  <button
-                    type="button"
-                    className="btn btn-sm btn-primary"
-                    onClick={() => {
-                      const err = onTravelTo(selectedNode.id);
-                      setTravelError(err);
-                    }}
-                  >
-                    前往此处
-                  </button>
-                )
+                <>
+                  {!selectedNode.visited && (
+                    <span className="clue-category-tag">尚未亲临</span>
+                  )}
+                  {onTravelTo && (
+                    <button
+                      type="button"
+                      className="btn btn-sm btn-primary"
+                      onClick={() => {
+                        const err = onTravelTo(selectedNode.id);
+                        setTravelError(err);
+                      }}
+                    >
+                      前往此处
+                    </button>
+                  )}
+                </>
               )}
             </div>
           </div>

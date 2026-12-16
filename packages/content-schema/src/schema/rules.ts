@@ -22,7 +22,11 @@ export interface RefCheck {
     | 'quest'
     | 'dialogue'
     | 'prop'
-    | 'skill';
+    | 'skill'
+    | 'realm'
+    | 'appearance'
+    | 'status'
+    | 'dungeon';
   id: string;
   path: string;
 }
@@ -160,6 +164,60 @@ export const builtinConditionSpecs: Record<string, RuleSpec> = {
       minLevel: z.number().int().min(1).optional(),
     }),
     refs: (p) => [{ kind: 'skill', id: p.skill as string, path: 'skill' }],
+  },
+  realmAtLeast: {
+    primary: 'realm',
+    params: z.strictObject({
+      realm: z.string().min(1),
+    }),
+    refs: (p) => [{ kind: 'realm', id: p.realm as string, path: 'realm' }],
+  },
+  hasAppearance: {
+    primary: 'appearance',
+    params: z.strictObject({
+      appearance: z.string().min(1),
+    }),
+    refs: (p) => [
+      { kind: 'appearance', id: p.appearance as string, path: 'appearance' },
+    ],
+  },
+  afterlife: {
+    params: z.strictObject({
+      minDeaths: z.number().int().min(0).optional(),
+      minReincarnations: z.number().int().min(1).optional(),
+    }),
+  },
+  hasStatus: {
+    primary: 'status',
+    params: z.strictObject({
+      status: z.string().min(1),
+    }),
+    refs: (p) => [{ kind: 'status', id: p.status as string, path: 'status' }],
+  },
+  hasEquipped: {
+    primary: 'item',
+    params: z.strictObject({
+      item: z.string().min(1).optional(),
+      slot: z.string().min(1).optional(),
+    }),
+    refs: (p) => {
+      const list: RefCheck[] = [];
+      if (typeof p.item === 'string') {
+        list.push({ kind: 'item', id: p.item, path: 'item' });
+      }
+      if (typeof p.slot === 'string') {
+        list.push({ kind: 'slot', id: p.slot, path: 'slot' });
+      }
+      return list;
+    },
+  },
+  dungeonCleared: {
+    primary: 'dungeon',
+    params: z.strictObject({
+      dungeon: z.string().min(1),
+      minClears: z.number().int().min(1).optional(),
+    }),
+    refs: (p) => [{ kind: 'dungeon', id: p.dungeon as string, path: 'dungeon' }],
   },
 };
 
@@ -324,6 +382,49 @@ export const builtinEffectSpecs: Record<string, RuleSpec> = {
       mode: z.enum(['spar', 'real']).optional(),
     }),
     refs: (p) => [{ kind: 'npc', id: p.npc as string, path: 'npc' }],
+  },
+  unlockAppearance: {
+    primary: 'appearance',
+    params: z.strictObject({
+      appearance: z.string().min(1),
+    }),
+    refs: (p) => [
+      { kind: 'appearance', id: p.appearance as string, path: 'appearance' },
+    ],
+  },
+  advanceRealm: {
+    primary: 'realm',
+    params: z.strictObject({
+      realm: z.string().min(1).optional(),
+    }),
+    refs: (p) =>
+      typeof p.realm === 'string'
+        ? [{ kind: 'realm', id: p.realm, path: 'realm' }]
+        : [],
+  },
+  expandInventory: {
+    primary: 'amount',
+    params: z.strictObject({
+      amount: z.number().int().min(1),
+      message: z.string().min(1).optional(),
+    }),
+  },
+  applyStatus: {
+    primary: 'status',
+    params: z.strictObject({
+      status: z.string().min(1),
+      durationTicks: z.number().int().min(1).optional(),
+      message: z.string().min(1).optional(),
+    }),
+    refs: (p) => [{ kind: 'status', id: p.status as string, path: 'status' }],
+  },
+  clearStatus: {
+    primary: 'status',
+    params: z.strictObject({
+      status: z.string().min(1),
+      message: z.string().min(1).optional(),
+    }),
+    refs: (p) => [{ kind: 'status', id: p.status as string, path: 'status' }],
   },
 };
 

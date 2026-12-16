@@ -28,7 +28,7 @@ describe('试炼小镇世界包端到端测试', () => {
     const { bundle } = compiled;
     expect(bundle.manifest.id).toBe('sample-town');
     expect(bundle.manifest.name).toBe('试炼小镇');
-    expect(bundle.manifest.onboarding?.steps).toHaveLength(5);
+    expect(bundle.manifest.onboarding?.steps).toHaveLength(8);
     expect(bundle.manifest.theme?.colors).toBeDefined();
     expect(bundle.manifest.terms).toEqual({
       inventory: '行囊',
@@ -53,7 +53,7 @@ describe('试炼小镇世界包端到端测试', () => {
     expect(initialMap.areaDescription).toBeTruthy();
     expect(initialMap.nodes.some((n) => n.id === 'room.cellar')).toBe(false);
     expect(initialMap.visitedCount).toBe(1);
-    expect(initialMap.totalCount).toBe(9);
+    expect(initialMap.totalCount).toBe(12);
 
     // 测试斜向八方向移动：东北铁匠铺 → 西南广场 → 西北古井院落 → 东南广场 → 东南茶寮 → 西北广场
     const compassMoves = ['东北', '西南', '西北', '东南', '东南', '西北'];

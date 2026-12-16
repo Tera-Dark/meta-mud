@@ -36,6 +36,21 @@ jobs:
       - name: Typecheck workspace
         run: pnpm typecheck
 
+      - name: Pure engine purity guard
+        run: |
+          if grep -rnE 'Math\.random|Date\.now|setTimeout|setInterval|eval\(|new Function|document\.|window\.|内力|气血|门派|武学|银两' packages/engine-core/src --include='*.ts'; then
+            echo "Pure engine purity guard failed"
+            exit 1
+          fi
+
+      - name: Run test suite
+        run: pnpm test
+
+      - name: Validate world bundles
+        run: |
+          pnpm validate ../../worlds/sample-town
+          pnpm validate ../../worlds/_template
+
       - name: Build web client
         run: pnpm --filter @mud/client-web build
 

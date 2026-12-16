@@ -1,14 +1,21 @@
+import type { CSSProperties } from 'react';
 import {
   COMPASS_DIRS,
   type CompassDir,
   type RoomExitView,
   isCompassDir,
 } from '@mud/engine-core';
+import type {
+  BlockedMoveInfo,
+  RoomTransitionInfo,
+} from '../game/useRoomTransition';
 
 export interface CompassPadProps {
   roomName: string;
   exits: readonly RoomExitView[];
   highlighted?: boolean;
+  roomTransition?: RoomTransitionInfo | null;
+  blockedMove?: BlockedMoveInfo | null;
   onMove(dir: string): void;
   onLook(): void;
   onOpenMap?(): void;
@@ -47,6 +54,8 @@ export function CompassPad({
   roomName,
   exits,
   highlighted = false,
+  roomTransition = null,
+  blockedMove = null,
   onMove,
   onLook,
   onOpenMap,
@@ -62,10 +71,28 @@ export function CompassPad({
     }
   }
 
+  const cameraStyle: CSSProperties | undefined = roomTransition
+    ? ({
+        '--cam-x': `${roomTransition.dx * 24}px`,
+        '--cam-y': `${roomTransition.dy * 18}px`,
+      } as CSSProperties)
+    : undefined;
+
   return (
     <section className="scene-tier-map" aria-label="小地图缩影">
       <div className="scene-tier-map-head">
-        <span className="scene-tier-kicker">八方微图</span>
+        <div className="scene-tier-map-title-group">
+          <span className="scene-tier-kicker">八方微图</span>
+          {roomTransition && (
+            <span
+              key={roomTransition.seq}
+              className="compass-travel-toast"
+              aria-live="polite"
+            >
+              {roomTransition.label}
+            </span>
+          )}
+        </div>
         {onOpenMap && (
           <button
             type="button"
@@ -83,85 +110,107 @@ export function CompassPad({
           highlighted ? 'scene-map-stage onboarding-pulse' : 'scene-map-stage'
         }
       >
-        <svg
-          className="scene-map-svg"
-          viewBox="0 0 300 210"
-          preserveAspectRatio="none"
-          aria-hidden="true"
+        <div
+          key={roomTransition ? roomTransition.seq : 'init'}
+          className={
+            roomTransition
+              ? 'scene-map-camera compass-camera-glide'
+              : 'scene-map-camera'
+          }
+          style={cameraStyle}
         >
-          {GRID_SLOTS.map((slot, idx) => {
-            if (slot === 'CENTER') {
-              return null;
-            }
-            const exit = compassMap.get(slot);
-            if (!exit) {
-              return null;
-            }
-            const pt = GRID_CENTERS[idx]!;
-            const isOpenKnown = Boolean(exit.toName) && !exit.locked;
-            return (
-              <line
-                key={`line-${slot}`}
-                x1={150}
-                y1={105}
-                x2={pt.x}
-                y2={pt.y}
-                className={
-                  isOpenKnown
-                    ? 'scene-map-line scene-map-line-open'
-                    : 'scene-map-line scene-map-line-dashed'
-                }
-              />
-            );
-          })}
-        </svg>
-
-        <div className="compass-grid" role="group" aria-label="八方向移动罗盘">
-          {GRID_SLOTS.map((slot) => {
-            if (slot === 'CENTER') {
+          <svg
+            className="scene-map-svg"
+            viewBox="0 0 300 210"
+            preserveAspectRatio="none"
+            aria-hidden="true"
+          >
+            {GRID_SLOTS.map((slot, idx) => {
+              if (slot === 'CENTER') {
+                return null;
+              }
+              const exit = compassMap.get(slot);
+              if (!exit) {
+                return null;
+              }
+              const pt = GRID_CENTERS[idx]!;
+              const isOpenKnown = Boolean(exit.toName) && !exit.locked;
               return (
-                <button
-                  key="CENTER"
-                  type="button"
-                  className="compass-btn compass-center"
-                  aria-label={`当前 ${roomName}`}
-                  title="环顾当前场景"
-                  onClick={onLook}
-                >
-                  <span className="compass-dir-sub">当前</span>
-                  <span className="compass-room-name">{roomName}</span>
-                </button>
-              );
-            }
-
-            const exit = compassMap.get(slot);
-            if (!exit) {
-              return (
-                <div
-                  key={slot}
-                  className="scene-map-spacer"
-                  aria-hidden="true"
+                <line
+                  key={`line-${slot}`}
+                  x1={150}
+                  y1={105}
+                  x2={pt.x}
+                  y2={pt.y}
+                  className={
+                    isOpenKnown
+                      ? 'scene-map-line scene-map-line-open'
+                      : 'scene-map-line scene-map-line-dashed'
+                  }
                 />
               );
-            }
+            })}
+          </svg>
 
-            return (
-              <button
-                key={slot}
-                type="button"
-                className={
-                  exit.locked
-                    ? 'compass-btn compass-btn-active compass-btn-locked'
-                    : 'compass-btn compass-btn-active'
-                }
-                aria-label={`${slot} ${exit.toName ?? '未知'}`}
-                title={
-                  exit.locked
-                    ? `${slot}·${exit.toName ?? '未知地点'}（受阻）`
-                    : `${slot} 前往 ${exit.toName ?? '未知地点'}`
-                }
-                onClick={() => onMove(exit.dir)}
-              >
+          <div className="compass-grid" role="group" aria-label="八方向移动罗盘">
+            {GRID_SLOTS.map((slot) => {
+              if (slot === 'CENTER') {
+                return (
+                  <button
+                    key="CENTER"
+                    type="button"
+                    className={
+                      roomTransition
+                        ? 'compass-btn compass-center compass-center-arrive'
+                        : 'compass-btn compass-center'
+                    }
+                    aria-label={`当前 ${roomName}`}
+                    title="环顾当前场景"
+                    onClick={onLook}
+                  >
+                    <span className="compass-dir-sub">当前</span>
+                    <span className="compass-room-name">{roomName}</span>
+                  </button>
+                );
+              }
+
+              const exit = compassMap.get(slot);
+              if (!exit) {
+                return (
+                  <div
+                    key={slot}
+                    className="scene-map-spacer"
+                    aria-hidden="true"
+                  />
+                );
+              }
+
+              const isBlocked = Boolean(
+                blockedMove && blockedMove.dir === exit.dir,
+              );
+
+              return (
+                <button
+                  key={slot}
+                  type="button"
+                  className={[
+                    'compass-btn',
+                    'compass-btn-active',
+                    exit.locked ? 'compass-btn-locked' : '',
+                    isBlocked
+                      ? `compass-btn-blocked compass-btn-blocked-${blockedMove!.seq % 2}`
+                      : '',
+                  ]
+                    .filter(Boolean)
+                    .join(' ')}
+                  aria-label={`${slot} ${exit.toName ?? '未知'}`}
+                  title={
+                    exit.locked
+                      ? `${slot}·${exit.toName ?? '未知地点'}（受阻）`
+                      : `${slot} 前往 ${exit.toName ?? '未知地点'}`
+                  }
+                  onClick={() => onMove(exit.dir)}
+                >
                 <span className="compass-dir-sub">
                   <span>{exit.dir}</span>
                   {exit.locked && (
@@ -202,8 +251,9 @@ export function CompassPad({
                   {exit.toName ?? '未知'}
                 </span>
               </button>
-            );
-          })}
+              );
+            })}
+          </div>
         </div>
       </div>
 
@@ -211,16 +261,25 @@ export function CompassPad({
         <div className="compass-special-row">
           <span className="scene-row-label">暗道/出入口</span>
           <div className="scene-btn-group">
-            {specialExits.map((exit) => (
-              <button
-                key={`${exit.dir}-${exit.to}`}
-                type="button"
-                className="btn btn-sm scene-map-special-btn"
-                onClick={() => onMove(exit.dir)}
-              >
-                {exit.dir}·{exit.toName ?? '未知'}
-              </button>
-            ))}
+            {specialExits.map((exit) => {
+              const isBlocked = Boolean(
+                blockedMove && blockedMove.dir === exit.dir,
+              );
+              return (
+                <button
+                  key={`${exit.dir}-${exit.to}`}
+                  type="button"
+                  className={
+                    isBlocked
+                      ? `btn btn-sm scene-map-special-btn compass-btn-blocked compass-btn-blocked-${blockedMove!.seq % 2}`
+                      : 'btn btn-sm scene-map-special-btn'
+                  }
+                  onClick={() => onMove(exit.dir)}
+                >
+                  {exit.dir}·{exit.toName ?? '未知'}
+                </button>
+              );
+            })}
           </div>
         </div>
       )}

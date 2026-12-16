@@ -5,11 +5,15 @@ import type {
   WorldBundle,
 } from '../content/types';
 import { fillMissingPlayerStats, seedMissingPropStates } from '../state/newGame';
+import { cleanPlayerAppearanceAndRealm } from '../systems/progression';
 import type {
   ActiveDialogueState,
+  ActiveDungeonState,
+  ActiveIdleState,
   AfterlifeState,
   CombatChargeState,
   CombatState,
+  DungeonRecord,
   GameState,
   LogEntry,
   LogStyle,
@@ -18,6 +22,7 @@ import type {
   PlayerQuestRecord,
   PlayerSkillRecord,
   PlayerState,
+  PlayerStatusRecord,
   WorldState,
 } from '../state/types';
 import { addToStacks } from '../systems/inventory';
@@ -703,6 +708,172 @@ function cleanCombat(
   return cloned;
 }
 
+function cleanStatuses(
+  rawStatuses: unknown,
+  bundle: WorldBundle,
+  worldTick: number,
+): Record<Id, PlayerStatusRecord> {
+  if (!isRecord(rawStatuses)) {
+    return {};
+  }
+  const defs = bundle.manifest.statusEffects ?? [];
+  const validIds = new Set(defs.map((d) => d.id));
+  const out: Record<Id, PlayerStatusRecord> = {};
+  for (const [key, raw] of Object.entries(rawStatuses)) {
+    const id = applyRename(key, bundle.manifest.idRenames);
+    if (!validIds.has(id) || !isRecord(raw)) {
+      continue;
+    }
+    const appliedAt =
+      typeof raw.appliedAtTick === 'number' && Number.isFinite(raw.appliedAtTick)
+        ? Math.max(0, Math.floor(raw.appliedAtTick))
+        : 0;
+    const expiresAt =
+      typeof raw.expiresAtTick === 'number' && Number.isFinite(raw.expiresAtTick)
+        ? Math.max(0, Math.floor(raw.expiresAtTick))
+        : 0;
+    if (expiresAt > worldTick) {
+      setOwnProp(out, id, {
+        statusId: id,
+        appliedAtTick: appliedAt,
+        expiresAtTick: expiresAt,
+      });
+    }
+  }
+  return out;
+}
+
+function cleanActiveDungeon(
+  raw: unknown,
+  bundle: WorldBundle,
+): ActiveDungeonState | null {
+  if (!isRecord(raw) || typeof raw.dungeonId !== 'string') {
+    return null;
+  }
+  const dungeonId = applyRename(raw.dungeonId, bundle.manifest.idRenames);
+  const def = bundle.manifest.dungeons?.find((d) => d.id === dungeonId);
+  if (!def) {
+    return null;
+  }
+  const rawReturn =
+    typeof raw.returnRoomId === 'string'
+      ? applyRename(raw.returnRoomId, bundle.manifest.idRenames)
+      : bundle.manifest.start.room;
+  return {
+    dungeonId: def.id,
+    returnRoomId: Object.hasOwn(bundle.rooms, rawReturn)
+      ? rawReturn
+      : bundle.manifest.start.room,
+    enteredAtTick:
+      typeof raw.enteredAtTick === 'number' && Number.isFinite(raw.enteredAtTick)
+        ? Math.max(0, Math.floor(raw.enteredAtTick))
+        : 0,
+    clearedInRun: raw.clearedInRun === true,
+  };
+}
+
+function cleanDungeonRecords(
+  raw: unknown,
+  bundle: WorldBundle,
+): Record<Id, DungeonRecord> {
+  if (!isRecord(raw)) {
+    return {};
+  }
+  const validIds = new Set(
+    (bundle.manifest.dungeons ?? []).map((d) => d.id),
+  );
+  const out: Record<Id, DungeonRecord> = {};
+  for (const [key, entry] of Object.entries(raw)) {
+    const dungeonId = applyRename(key, bundle.manifest.idRenames);
+    if (!validIds.has(dungeonId) || !isRecord(entry)) {
+      continue;
+    }
+    const clearCount =
+      typeof entry.clearCount === 'number' && Number.isFinite(entry.clearCount)
+        ? Math.max(0, Math.floor(entry.clearCount))
+        : 0;
+    const rec: DungeonRecord = { clearCount };
+    if (
+      typeof entry.firstClearedAtTick === 'number' &&
+      Number.isFinite(entry.firstClearedAtTick)
+    ) {
+      rec.firstClearedAtTick = entry.firstClearedAtTick;
+    }
+    if (
+      typeof entry.lastClearedAtTick === 'number' &&
+      Number.isFinite(entry.lastClearedAtTick)
+    ) {
+      rec.lastClearedAtTick = entry.lastClearedAtTick;
+    }
+    if (
+      typeof entry.lastEnteredAtTick === 'number' &&
+      Number.isFinite(entry.lastEnteredAtTick)
+    ) {
+      rec.lastEnteredAtTick = entry.lastEnteredAtTick;
+    }
+    setOwnProp(out, dungeonId, rec);
+  }
+  return out;
+}
+
+function cleanActiveIdle(
+  raw: unknown,
+  bundle: WorldBundle,
+  worldTick: number,
+): ActiveIdleState | null {
+  if (!isRecord(raw) || typeof raw.activityId !== 'string') {
+    return null;
+  }
+  const activityId = applyRename(raw.activityId, bundle.manifest.idRenames);
+  const def = bundle.manifest.idleActivities?.find((a) => a.id === activityId);
+  if (!def) {
+    return null;
+  }
+  const accumulatedStats: Record<Id, number> = {};
+  if (isRecord(raw.accumulatedStats)) {
+    for (const [k, v] of Object.entries(raw.accumulatedStats)) {
+      if (typeof v === 'number' && Number.isFinite(v)) {
+        setOwnProp(accumulatedStats, applyRename(k, bundle.manifest.idRenames), v);
+      }
+    }
+  }
+  const accumulatedItems: Record<Id, number> = {};
+  if (isRecord(raw.accumulatedItems)) {
+    for (const [k, v] of Object.entries(raw.accumulatedItems)) {
+      if (typeof v === 'number' && Number.isFinite(v)) {
+        setOwnProp(accumulatedItems, applyRename(k, bundle.manifest.idRenames), v);
+      }
+    }
+  }
+  return {
+    activityId: def.id,
+    startedAtTick:
+      typeof raw.startedAtTick === 'number' && Number.isFinite(raw.startedAtTick)
+        ? Math.max(0, Math.floor(raw.startedAtTick))
+        : worldTick,
+    lastSettledTick:
+      typeof raw.lastSettledTick === 'number' &&
+      Number.isFinite(raw.lastSettledTick)
+        ? Math.max(0, Math.floor(raw.lastSettledTick))
+        : worldTick,
+    totalCycles:
+      typeof raw.totalCycles === 'number' && Number.isFinite(raw.totalCycles)
+        ? Math.max(0, Math.floor(raw.totalCycles))
+        : 0,
+    totalTicks:
+      typeof raw.totalTicks === 'number' && Number.isFinite(raw.totalTicks)
+        ? Math.max(0, Math.floor(raw.totalTicks))
+        : 0,
+    accumulatedStats,
+    accumulatedSkillXp:
+      typeof raw.accumulatedSkillXp === 'number' &&
+      Number.isFinite(raw.accumulatedSkillXp)
+        ? Math.max(0, Math.floor(raw.accumulatedSkillXp))
+        : 0,
+    accumulatedItems,
+  };
+}
+
 function cleanPlayer(
   rawPlayer: unknown,
   bundle: WorldBundle,
@@ -710,6 +881,7 @@ function cleanPlayer(
   slotIds: ReadonlySet<Id>,
   warnings: string[],
   warnRemovedItem: (itemId: Id) => void,
+  worldTick: number,
 ): PlayerState {
   if (
     !isRecord(rawPlayer) ||
@@ -765,6 +937,29 @@ function cleanPlayer(
 
   const profile = cleanProfile(rawPlayer.profile, bundle);
   const afterlife = cleanAfterlife(rawPlayer.afterlife, bundle);
+  const realmId =
+    typeof rawPlayer.realmId === 'string'
+      ? applyRename(rawPlayer.realmId, idRenames)
+      : undefined;
+  const appearanceId =
+    typeof rawPlayer.appearanceId === 'string'
+      ? applyRename(rawPlayer.appearanceId, idRenames)
+      : undefined;
+  const unlockedAppearances = Array.isArray(rawPlayer.unlockedAppearances)
+    ? rawPlayer.unlockedAppearances
+        .filter((x): x is string => typeof x === 'string')
+        .map((x) => applyRename(x, idRenames))
+    : undefined;
+
+  const inventoryBonusSlots =
+    typeof rawPlayer.inventoryBonusSlots === 'number' &&
+    Number.isFinite(rawPlayer.inventoryBonusSlots)
+      ? Math.max(0, Math.floor(rawPlayer.inventoryBonusSlots))
+      : 0;
+  const statuses = cleanStatuses(rawPlayer.statuses, bundle, worldTick);
+  const activeDungeon = cleanActiveDungeon(rawPlayer.activeDungeon, bundle);
+  const dungeonRecords = cleanDungeonRecords(rawPlayer.dungeonRecords, bundle);
+  const activeIdle = cleanActiveIdle(rawPlayer.activeIdle, bundle, worldTick);
 
   const player: PlayerState = {
     id: rawPlayer.id,
@@ -772,6 +967,7 @@ function cleanPlayer(
     room,
     stats,
     inventory,
+    inventoryBonusSlots,
     equipment,
     flags: cloneFlags(rawPlayer.flags),
     visitedRooms,
@@ -785,11 +981,20 @@ function cleanPlayer(
     skills,
     equippedSkills,
     combat: cleanCombat(rawPlayer.combat, bundle),
+    statuses,
+    activeDungeon,
+    dungeonRecords,
+    activeIdle,
     ...(profile ? { profile } : {}),
+    ...(realmId ? { realmId } : {}),
+    ...(appearanceId ? { appearanceId } : {}),
+    ...(unlockedAppearances ? { unlockedAppearances } : {}),
     afterlife,
   };
 
-  // 在清理完装备之后补默认属性，确保 resource 上限能读取有效装备修正器
+  cleanPlayerAppearanceAndRealm(player, bundle);
+
+  // 在清理完装备与境界之后补默认属性，确保 resource 上限能读取有效修正器
   fillMissingPlayerStats(bundle, player);
   return player;
 }
@@ -935,6 +1140,7 @@ export function loadSave(json: string, bundle: WorldBundle): LoadSaveResult {
       slotIds,
       warnings,
       warnRemovedItem,
+      rawState.world.tick,
     );
     setOwnProp(players, playerKey, player);
   }

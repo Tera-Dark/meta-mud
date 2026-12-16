@@ -1,3 +1,4 @@
+import type { OnboardingHighlight } from '@mud/engine-core';
 import type {
   ResolvedSystemPage,
   SystemPageId,
@@ -10,9 +11,16 @@ export interface TabBarProps {
   onChange(tab: SystemPageId): void;
   pages: readonly ResolvedSystemPage[];
   badges?: Partial<Record<SystemPageId, number>>;
+  highlightTarget?: OnboardingHighlight;
 }
 
-export function TabBar({ activeTab, onChange, pages, badges }: TabBarProps) {
+export function TabBar({
+  activeTab,
+  onChange,
+  pages,
+  badges,
+  highlightTarget,
+}: TabBarProps) {
   return (
     <nav
       className="tab-bar"
@@ -22,11 +30,14 @@ export function TabBar({ activeTab, onChange, pages, badges }: TabBarProps) {
       {pages.map((page) => {
         const active = activeTab === page.id;
         const badge = badges?.[page.id];
+        const pulsed = !active && highlightTarget === page.id;
         return (
           <button
             key={page.id}
             type="button"
-            className={active ? 'tab-btn tab-btn-active' : 'tab-btn'}
+            className={`${active ? 'tab-btn tab-btn-active' : 'tab-btn'}${
+              pulsed ? ' dock-btn-pulse' : ''
+            }`}
             aria-pressed={active}
             onClick={() => onChange(page.id)}
           >

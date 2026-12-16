@@ -30,6 +30,37 @@ export interface PlayerSkillRecord {
   xp: number;
 }
 
+export interface PlayerStatusRecord {
+  statusId: Id;
+  appliedAtTick: number;
+  expiresAtTick: number;
+}
+
+export interface ActiveDungeonState {
+  dungeonId: Id;
+  returnRoomId: Id;
+  enteredAtTick: number;
+  clearedInRun: boolean;
+}
+
+export interface DungeonRecord {
+  clearCount: number;
+  firstClearedAtTick?: number;
+  lastClearedAtTick?: number;
+  lastEnteredAtTick?: number;
+}
+
+export interface ActiveIdleState {
+  activityId: Id;
+  startedAtTick: number;
+  lastSettledTick: number;
+  totalCycles: number;
+  totalTicks: number;
+  accumulatedStats: Record<Id, number>;
+  accumulatedSkillXp: number;
+  accumulatedItems: Record<Id, number>;
+}
+
 export interface CombatExchangeStep {
   side: 'player' | 'enemy';
   actorName: string;
@@ -45,6 +76,7 @@ export interface CombatExchangeStep {
   text: string;
   charging?: boolean;
   interrupted?: boolean;
+  staggered?: boolean;
 }
 
 export interface CombatChargeState {
@@ -115,6 +147,7 @@ export interface PlayerState {
   /** 保存 base 属性值与 resource 当前值（derived 不存）。 */
   stats: Record<Id, number>;
   inventory: ItemStack[];
+  inventoryBonusSlots?: number;
   equipment: Record<Id, Id | null>;
   flags: Record<Id, FlagValue>;
   visitedRooms: Record<Id, true>;
@@ -130,6 +163,13 @@ export interface PlayerState {
   combat: CombatState | null;
   profile?: PlayerOriginProfile;
   afterlife?: AfterlifeState | null;
+  realmId?: Id;
+  appearanceId?: Id;
+  unlockedAppearances?: Id[];
+  statuses?: Record<Id, PlayerStatusRecord>;
+  activeDungeon?: ActiveDungeonState | null;
+  dungeonRecords?: Record<Id, DungeonRecord>;
+  activeIdle?: ActiveIdleState | null;
 }
 
 export interface WorldState {

@@ -94,8 +94,9 @@ export function getAreaMapView(
     }
   }
 
-  const areas: AreaSummaryView[] = Object.values(src.bundle.areas).map(
-    (area) => {
+  const areas: AreaSummaryView[] = Object.values(src.bundle.areas)
+    .filter((area) => !area.isDungeon || area.id === targetAreaId)
+    .map((area) => {
       const roomsInArea = areaRoomsById.get(area.id) ?? [];
       const visitedCount = roomsInArea.filter((r) =>
         Object.hasOwn(player.visitedRooms, r.id),

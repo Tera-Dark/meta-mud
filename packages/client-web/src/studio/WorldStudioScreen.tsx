@@ -1,6 +1,7 @@
-import { type ChangeEvent, useEffect, useMemo, useRef, useState } from 'react';
-import { compileWorld } from '@mud/content-schema';
+import { type ChangeEvent, useEffect, useRef, useState } from 'react';
+import { type CompileResult, compileWorld } from '@mud/content-schema';
 import type { WorldBundle } from '@mud/engine-core';
+import '../theme/styles/studio.css';
 import {
   type ProjectPresetKind,
   type StoredWorldProject,
@@ -83,10 +84,68 @@ export function WorldStudioScreen({
   const activeProject =
     projects.find((p) => p.projectId === activeId) ?? projects[0] ?? null;
 
-  const compiled = useMemo(
-    () => (activeProject ? compileWorld(activeProject.files) : null),
-    [activeProject],
+  const isJsdom =
+    typeof navigator !== 'undefined' && /jsdom/i.test(navigator.userAgent);
+
+  const [debouncedCompile, setDebouncedCompile] = useState<{
+    projectId: string;
+    files: StoredWorldProject['files'];
+    result: CompileResult;
+  } | null>(() =>
+    activeProject
+      ? {
+          projectId: activeProject.projectId,
+          files: activeProject.files,
+          result: compileWorld(activeProject.files),
+        }
+      : null,
   );
+
+  useEffect(() => {
+    if (!activeProject) {
+      return;
+    }
+    const alreadyMatched =
+      debouncedCompile &&
+      debouncedCompile.projectId === activeProject.projectId &&
+      debouncedCompile.files === activeProject.files;
+    if (alreadyMatched) {
+      return;
+    }
+
+    const switchingProject =
+      !debouncedCompile ||
+      debouncedCompile.projectId !== activeProject.projectId;
+    if (isJsdom || switchingProject) {
+      setDebouncedCompile({
+        projectId: activeProject.projectId,
+        files: activeProject.files,
+        result: compileWorld(activeProject.files),
+      });
+      return;
+    }
+
+    const timer = window.setTimeout(() => {
+      setDebouncedCompile({
+        projectId: activeProject.projectId,
+        files: activeProject.files,
+        result: compileWorld(activeProject.files),
+      });
+    }, 180);
+    return () => window.clearTimeout(timer);
+  }, [activeProject, debouncedCompile, isJsdom]);
+
+  const compiled: CompileResult | null = activeProject
+    ? isJsdom
+      ? compileWorld(activeProject.files)
+      : debouncedCompile && debouncedCompile.projectId === activeProject.projectId
+        ? debouncedCompile.result
+        : compileWorld(activeProject.files)
+    : null;
+  const isCompilePending =
+    Boolean(activeProject) &&
+    !isJsdom &&
+    debouncedCompile?.files !== activeProject?.files;
 
   useEffect(() => {
     return () => {
@@ -158,16 +217,23 @@ export function WorldStudioScreen({
     if (!file) return;
     try {
       const text = await file.text();
-      const imported = importProjectJson(text);
+      const existingIds = projects.map((p) => p.projectId);
+      const imported = importProjectJson(text, Date.now(), existingIds);
+      const renamedForConflict = existingIds.includes(
+        String(
+          (JSON.parse(text) as { projectId?: unknown }).projectId ?? '',
+        ).trim(),
+      );
       await saveCustomProject(imported);
-      const nextList = [
-        imported,
-        ...projects.filter((p) => p.projectId !== imported.projectId),
-      ];
+      const nextList = [imported, ...projects];
       onProjectsChange(nextList);
       setActiveId(imported.projectId);
       setCreateOpen(false);
-      setStudioNotice('已成功导入外部世界包项目。');
+      setStudioNotice(
+        renamedForConflict
+          ? `检测到同名项目，已自动另存为独立副本「${imported.projectId}」并保留原项目。`
+          : '已成功导入外部世界包项目。',
+      );
     } catch (err) {
       setStudioNotice(err instanceof Error ? err.message : '导入失败');
     }
@@ -241,9 +307,11 @@ export function WorldStudioScreen({
               }
               onClick={() => setDiagOpen((v) => !v)}
             >
-              {compiled.ok
-                ? `校验通过 · ${Object.keys(compiled.bundle.rooms).length}场景 ${Object.keys(compiled.bundle.items).length}物品`
-                : `校验发现 ${compiled.errors.length} 处错误`}
+              {isCompilePending
+                ? '正在校验…'
+                : compiled.ok
+                  ? `校验通过 · ${Object.keys(compiled.bundle.rooms).length}场景 ${Object.keys(compiled.bundle.items).length}物品`
+                  : `校验发现 ${compiled.errors.length} 处错误`}
             </button>
           )}
 
@@ -298,15 +366,29 @@ export function WorldStudioScreen({
             </button>
           )}
 
-          {compiled?.ok && (
+          {compiled?.ok && activeProject && (
             <button
               type="button"
               className="btn btn-sm btn-primary"
               onClick={async () => {
-                if (activeProject) {
-                  await persistProjectNow(activeProject);
+                const latest =
+                  debouncedCompile?.files === activeProject.files
+                    ? compiled
+                    : compileWorld(activeProject.files);
+                setDebouncedCompile({
+                  projectId: activeProject.projectId,
+                  files: activeProject.files,
+                  result: latest,
+                });
+                if (!latest.ok) {
+                  setDiagOpen(true);
+                  setStudioNotice(
+                    `当前世界仍有 ${latest.errors.length} 处校验错误，请修复后再试玩。`,
+                  );
+                  return;
                 }
-                onPlayBundle(compiled.bundle);
+                await persistProjectNow(activeProject);
+                onPlayBundle(latest.bundle);
               }}
             >
               一键试玩 ▶

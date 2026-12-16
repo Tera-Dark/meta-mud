@@ -9,10 +9,13 @@ import { requirePlayer } from '../engine/events';
 import type { GameState } from '../state/types';
 import {
   resolveActiveCombatSkill,
+  resolveEffectiveSkillMaxLevel,
   resolvePlayerWeapon,
+  resolveSkillTier,
   skillMatchesWeapon,
   xpForNextSkillLevel,
 } from '../systems/skills';
+import { getStat } from '../systems/stats';
 import { type StatModifierView, resolveRarityView } from './helpers';
 
 export interface SkillMoveView {
@@ -27,6 +30,15 @@ export interface SkillMoveView {
   anim: MoveAnimKind;
 }
 
+export interface SkillComprehendView {
+  label: string;
+  statName: string;
+  cost: number;
+  currentStat: number;
+  xpGain: number;
+  affordable: boolean;
+}
+
 export interface LearnedSkillView {
   id: Id;
   name: string;
@@ -35,8 +47,16 @@ export interface LearnedSkillView {
   description: string;
   level: number;
   maxLevel: number;
+  effectiveMaxLevel: number;
+  cappedByRealm: boolean;
+  nextRealmName?: string;
   xp: number;
   nextXp: number;
+  tierName: string;
+  tierColor?: string;
+  tierPowerBonus: number;
+  nextTierName?: string;
+  nextTierLevel?: number;
   equipped: boolean;
   weaponTypes: WeaponType[];
   matchesCurrentWeapon: boolean;
@@ -45,6 +65,7 @@ export interface LearnedSkillView {
   rarityColor?: string;
   activeModifiers: StatModifierView[];
   moves: SkillMoveView[];
+  comprehend?: SkillComprehendView;
 }
 
 export interface EquippedSkillSlotView {
@@ -55,6 +76,8 @@ export interface EquippedSkillSlotView {
     id: Id;
     name: string;
     level: number;
+    tierName?: string;
+    tierColor?: string;
   };
 }
 
@@ -63,6 +86,11 @@ export interface SkillView {
   currentWeaponType: WeaponType;
   currentWeaponName: string;
   activeCombatSkillName?: string;
+  comprehendResource?: {
+    statId: Id;
+    statName: string;
+    value: number;
+  };
   slots: EquippedSkillSlotView[];
   learned: LearnedSkillView[];
 }
@@ -86,6 +114,16 @@ export function getSkillView(
     slotMap.set(s.id, s);
   }
 
+  const skillCfg = src.bundle.manifest.skillSystem;
+  const compStatDef = skillCfg?.comprehendStat
+    ? src.bundle.manifest.stats.find((s) => s.id === skillCfg.comprehendStat)
+    : undefined;
+  const compStatVal = skillCfg?.comprehendStat
+    ? Math.floor(getStat(src.bundle, player, skillCfg.comprehendStat))
+    : 0;
+  const compCost = Math.max(1, Math.floor(skillCfg?.comprehendCost ?? 10));
+  const compXpGain = Math.max(1, Math.floor(skillCfg?.comprehendXp ?? 48));
+
   const slots: EquippedSkillSlotView[] = slotDefs.map((slotDef) => {
     const eqId = Object.hasOwn(player.equippedSkills, slotDef.id)
       ? player.equippedSkills[slotDef.id]
@@ -102,7 +140,14 @@ export function getSkillView(
       kind: slotDef.kind,
     };
     if (def && rec) {
-      out.skill = { id: def.id, name: def.name, level: rec.level };
+      const tier = resolveSkillTier(src.bundle, rec.level).current;
+      out.skill = {
+        id: def.id,
+        name: def.name,
+        level: rec.level,
+        tierName: tier.name,
+        ...(tier.color !== undefined ? { tierColor: tier.color } : {}),
+      };
     }
     return out;
   });
@@ -151,6 +196,9 @@ export function getSkillView(
       anim: m.anim,
     }));
 
+    const tierInfo = resolveSkillTier(src.bundle, rec.level);
+    const capInfo = resolveEffectiveSkillMaxLevel(src.bundle, player, def);
+
     learned.push({
       id: def.id,
       name: def.name,
@@ -159,8 +207,24 @@ export function getSkillView(
       description: def.description,
       level: rec.level,
       maxLevel: def.maxLevel,
+      effectiveMaxLevel: capInfo.effectiveMax,
+      cappedByRealm: capInfo.cappedByRealm,
+      ...(capInfo.nextRealmName !== undefined
+        ? { nextRealmName: capInfo.nextRealmName }
+        : {}),
       xp: rec.xp,
-      nextXp: rec.level >= def.maxLevel ? 0 : xpForNextSkillLevel(rec.level),
+      nextXp: rec.level >= capInfo.effectiveMax ? 0 : xpForNextSkillLevel(rec.level),
+      tierName: tierInfo.current.name,
+      ...(tierInfo.current.color !== undefined
+        ? { tierColor: tierInfo.current.color }
+        : {}),
+      tierPowerBonus: tierInfo.current.powerBonus ?? 0,
+      ...(tierInfo.next
+        ? {
+            nextTierName: tierInfo.next.name,
+            nextTierLevel: tierInfo.next.minLevel,
+          }
+        : {}),
       equipped,
       weaponTypes: def.weaponTypes ? [...def.weaponTypes] : [defaultType],
       matchesCurrentWeapon:
@@ -170,6 +234,18 @@ export function getSkillView(
       ...resolveRarityView(src.bundle, def.rarity),
       activeModifiers,
       moves,
+      ...(skillCfg?.comprehendStat
+        ? {
+            comprehend: {
+              label: skillCfg.comprehendLabel ?? '参悟突破',
+              statName: compStatDef?.name ?? skillCfg.comprehendStat,
+              cost: compCost,
+              currentStat: compStatVal,
+              xpGain: compXpGain,
+              affordable: compStatVal >= compCost,
+            },
+          }
+        : {}),
     });
   }
 
@@ -179,6 +255,15 @@ export function getSkillView(
     currentWeaponName: weapon.weaponName,
     ...(activeCombat.skill
       ? { activeCombatSkillName: activeCombat.skill.name }
+      : {}),
+    ...(skillCfg?.comprehendStat
+      ? {
+          comprehendResource: {
+            statId: skillCfg.comprehendStat,
+            statName: compStatDef?.name ?? skillCfg.comprehendStat,
+            value: compStatVal,
+          },
+        }
       : {}),
     slots,
     learned,

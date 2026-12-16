@@ -14,7 +14,9 @@ export type QuickButtonAction =
         | 'clues'
         | 'scripts'
         | 'docs'
-        | 'skills';
+        | 'skills'
+        | 'dungeon'
+        | 'idle';
     }
   | { kind: 'item'; itemId: string }
   | { kind: 'script'; scriptId: string }
@@ -60,14 +62,6 @@ export function getShortDockLabel(btn: QuickButtonDef): string {
 export function getDefaultQuickBarConfig(bundle: WorldBundle): QuickBarConfig {
   const buttons: QuickButtonDef[] = [
     {
-      id: 'qb-default-map',
-      label: '全图',
-      shortLabel: '全图',
-      color: 'gold',
-      pinned: true,
-      action: { kind: 'builtin', target: 'map' },
-    },
-    {
       id: 'qb-default-search',
       label: '搜寻',
       shortLabel: '搜寻',
@@ -91,12 +85,53 @@ export function getDefaultQuickBarConfig(bundle: WorldBundle): QuickBarConfig {
 
   buttons.push(
     {
+      id: 'qb-default-map',
+      label: '全图',
+      shortLabel: '全图',
+      color: 'gold',
+      pinned: true,
+      action: { kind: 'builtin', target: 'map' },
+    },
+    ...(bundle.manifest.dungeons && bundle.manifest.dungeons.length > 0
+      ? [
+          {
+            id: 'qb-default-dungeon',
+            label: '秘境',
+            shortLabel: '秘境',
+            color: 'gold' as const,
+            pinned: true,
+            action: { kind: 'builtin' as const, target: 'dungeon' as const },
+          },
+        ]
+      : []),
+    ...(bundle.manifest.idleActivities &&
+    bundle.manifest.idleActivities.length > 0
+      ? [
+          {
+            id: 'qb-default-idle',
+            label: '挂机',
+            shortLabel: '挂机',
+            color: 'jade' as const,
+            pinned: true,
+            action: { kind: 'builtin' as const, target: 'idle' as const },
+          },
+        ]
+      : []),
+    {
       id: 'qb-default-look',
       label: '环顾',
       shortLabel: '环顾',
       color: 'ink',
       pinned: true,
       action: { kind: 'builtin', target: 'look' },
+    },
+    {
+      id: 'qb-default-skills',
+      label: bundle.manifest.terms?.skills ?? '武学',
+      shortLabel: (bundle.manifest.terms?.skills ?? '武学').slice(0, 2),
+      color: 'accent',
+      pinned: true,
+      action: { kind: 'builtin', target: 'skills' },
     },
     {
       id: 'qb-default-scripts',
@@ -113,14 +148,6 @@ export function getDefaultQuickBarConfig(bundle: WorldBundle): QuickBarConfig {
       color: 'gold',
       pinned: false,
       action: { kind: 'builtin', target: 'docs' },
-    },
-    {
-      id: 'qb-default-skills',
-      label: bundle.manifest.terms?.skills ?? '武学',
-      shortLabel: (bundle.manifest.terms?.skills ?? '武学').slice(0, 2),
-      color: 'accent',
-      pinned: false,
-      action: { kind: 'builtin', target: 'skills' },
     },
     {
       id: 'qb-default-quests',
@@ -161,7 +188,9 @@ function isValidAction(raw: unknown): raw is QuickButtonAction {
       obj.target === 'clues' ||
       obj.target === 'scripts' ||
       obj.target === 'docs' ||
-      obj.target === 'skills'
+      obj.target === 'skills' ||
+      obj.target === 'dungeon' ||
+      obj.target === 'idle'
     );
   }
   if (obj.kind === 'item') {
@@ -269,7 +298,7 @@ export function loadQuickBarConfig(bundle: WorldBundle): QuickBarConfig {
       pinned: hasExplicitPinned ? b.pinned !== false : idx < 5,
     }));
 
-    // 若旧版本配置缺少「指令手册」，自动补入「更多」分组以便玩家随时查阅
+    // 若旧版本配置缺少「指令手册 / 秘境 / 挂机」，自动补入以便无缝使用
     if (
       !buttons.some(
         (b) => b.action.kind === 'builtin' && b.action.target === 'docs',
@@ -282,6 +311,38 @@ export function loadQuickBarConfig(bundle: WorldBundle): QuickBarConfig {
         color: 'gold',
         pinned: false,
         action: { kind: 'builtin', target: 'docs' },
+      });
+    }
+    if (
+      bundle.manifest.dungeons &&
+      bundle.manifest.dungeons.length > 0 &&
+      !buttons.some(
+        (b) => b.action.kind === 'builtin' && b.action.target === 'dungeon',
+      )
+    ) {
+      buttons.splice(Math.min(3, buttons.length), 0, {
+        id: 'qb-default-dungeon',
+        label: '秘境',
+        shortLabel: '秘境',
+        color: 'gold',
+        pinned: true,
+        action: { kind: 'builtin', target: 'dungeon' },
+      });
+    }
+    if (
+      bundle.manifest.idleActivities &&
+      bundle.manifest.idleActivities.length > 0 &&
+      !buttons.some(
+        (b) => b.action.kind === 'builtin' && b.action.target === 'idle',
+      )
+    ) {
+      buttons.splice(Math.min(4, buttons.length), 0, {
+        id: 'qb-default-idle',
+        label: '挂机',
+        shortLabel: '挂机',
+        color: 'jade',
+        pinned: true,
+        action: { kind: 'builtin', target: 'idle' },
       });
     }
 
@@ -316,4 +377,51 @@ export function resetQuickBarConfig(bundle: WorldBundle): QuickBarConfig {
   const def = getDefaultQuickBarConfig(bundle);
   saveQuickBarConfig(bundle.manifest.id, def);
   return def;
+}
+
+export function hasItemQuickButton(
+  config: QuickBarConfig,
+  itemId: string,
+): boolean {
+  return config.buttons.some(
+    (b) => b.action.kind === 'item' && b.action.itemId === itemId,
+  );
+}
+
+export function toggleItemQuickButton(
+  config: QuickBarConfig,
+  item: { item: string; name: string; category?: string },
+): { config: QuickBarConfig; added: boolean } {
+  const existing = config.buttons.find(
+    (b) => b.action.kind === 'item' && b.action.itemId === item.item,
+  );
+  if (existing) {
+    return {
+      added: false,
+      config: {
+        ...config,
+        buttons: config.buttons.filter((b) => b.id !== existing.id),
+      },
+    };
+  }
+  const newBtn: QuickButtonDef = {
+    id: `qb-item-${item.item}`,
+    label: item.name,
+    shortLabel: item.name.trim().slice(0, 2) || '物',
+    color: item.category === 'consumable' ? 'jade' : 'gold',
+    pinned: true,
+    action: { kind: 'item', itemId: item.item },
+  };
+  const nextButtons = reorderQuickButtons(
+    [...config.buttons, newBtn],
+    newBtn.id,
+    { targetPinned: true },
+  );
+  return {
+    added: true,
+    config: {
+      ...config,
+      buttons: nextButtons,
+    },
+  };
 }

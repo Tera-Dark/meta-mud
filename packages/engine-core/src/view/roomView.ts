@@ -1,4 +1,4 @@
-import type { Id, WeaponType, WorldBundle } from '../content/types';
+import type { BackdropDef, Id, WeaponType, WorldBundle } from '../content/types';
 import {
   getRoomStacks,
   requireItemDef,
@@ -118,6 +118,7 @@ export interface RoomView {
   npcs: RoomNpcView[];
   props: RoomPropView[];
   searchable: boolean;
+  backdrop?: BackdropDef;
 }
 
 /**
@@ -357,6 +358,7 @@ export function getRoomView(
     (room.searchEffects && room.searchEffects.length > 0) || hasSearchEvent,
   );
 
+  const backdrop = room.backdrop ?? area.backdrop;
   const view: RoomView = {
     id: room.id,
     name: room.name,
@@ -368,6 +370,7 @@ export function getRoomView(
     npcs,
     props,
     searchable,
+    ...(backdrop ? { backdrop } : {}),
   };
   if (area.description !== undefined) {
     view.areaDescription = area.description;

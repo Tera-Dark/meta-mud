@@ -1,4 +1,4 @@
-import { applyTheme } from '../src/theme/applyTheme';
+import { applyTheme, isDarkColor } from '../src/theme/applyTheme';
 
 describe('applyTheme', () => {
   test('仅覆盖部分颜色时其余 CSS 变量恢复默认武侠主题值', () => {
@@ -6,6 +6,7 @@ describe('applyTheme', () => {
 
     applyTheme({ colors: { paper: '#000' } }, el);
 
+    expect(el.dataset.themeMode).toBe('dark');
     expect(el.style.getPropertyValue('--paper')).toBe('#000');
     expect(el.style.getPropertyValue('--ink')).toBe('#2b2622');
     expect(el.style.getPropertyValue('--paper-deep')).toBe('#e6d9bc');
@@ -48,6 +49,7 @@ describe('applyTheme', () => {
 
     applyTheme(undefined, el);
 
+    expect(el.dataset.themeMode).toBe('light');
     expect(el.style.getPropertyValue('--paper')).toBe('#f3ecdc');
     expect(el.style.getPropertyValue('--paper-deep')).toBe('#e6d9bc');
     expect(el.style.getPropertyValue('--ink')).toBe('#2b2622');
@@ -61,5 +63,12 @@ describe('applyTheme', () => {
     expect(el.style.getPropertyValue('--font-title')).toBe(
       '"Noto Serif SC", serif',
     );
+  });
+
+  test('isDarkColor 准确区分浅色宣纸与暗夜赛博底色', () => {
+    expect(isDarkColor('#f3ecdc')).toBe(false);
+    expect(isDarkColor('#0d121a')).toBe(true);
+    expect(isDarkColor('rgb(18, 24, 32)')).toBe(true);
+    expect(isDarkColor('rgb(248, 244, 232)')).toBe(false);
   });
 });

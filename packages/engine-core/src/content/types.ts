@@ -52,11 +52,37 @@ export interface SkillMoveDef {
   cooldown?: number;
   chargeTurns?: number;
   interruptThreshold?: number;
+  interruptBonus?: number;
   castMs?: number;
   anim: MoveAnimKind;
   text: string;
   healRatio?: number;
   effects?: Effect[];
+}
+
+export interface SkillTierDef {
+  minLevel: number;
+  name: string;
+  color?: string;
+  powerBonus?: number;
+}
+
+export interface SkillSystemConfig {
+  tiers?: SkillTierDef[];
+  realmLevelCaps?: Record<Id, number>;
+  practiceXp?: number;
+  comprehendStat?: Id;
+  comprehendCost?: number;
+  comprehendXp?: number;
+  comprehendLabel?: string;
+}
+
+export type ItemCategory = 'equipment' | 'consumable' | 'misc';
+
+export interface InventoryConfig {
+  baseSlots: number;
+  maxSlots: number;
+  slotLabel?: string;
 }
 
 export interface SkillDef {
@@ -319,7 +345,31 @@ export type OnboardingHighlight =
   | 'quickbar'
   | 'quests'
   | 'clues'
-  | 'inventory';
+  | 'inventory'
+  | 'skills'
+  | 'character';
+
+export type StatusBlockedAction =
+  | 'combat_real'
+  | 'combat_spar'
+  | 'breakthrough'
+  | 'practice'
+  | 'comprehend'
+  | 'dungeon'
+  | 'idle_train';
+
+export interface StatusEffectDef {
+  id: Id;
+  name: string;
+  description: string;
+  severity: 'debuff' | 'buff';
+  durationTicks: number;
+  modifiers?: ModifierDef[];
+  blockedActions?: StatusBlockedAction[];
+  blockedMessage?: string;
+  cureHint?: string;
+  badgeColor?: string;
+}
 
 export interface OnboardingStepDef {
   id: Id;
@@ -391,6 +441,10 @@ export interface AfterlifeOptionDef {
   statPenalties?: Record<Id, number>;
   keepInventory?: boolean;
   keepSkills?: boolean;
+  applyStatus?: {
+    status: Id;
+    durationTicks?: number;
+  };
   message?: string;
 }
 
@@ -400,6 +454,160 @@ export interface WorldAfterlifeDef {
   guideName?: string;
   guideLine?: string;
   reviveOptions: AfterlifeOptionDef[];
+}
+
+export type BackdropKind =
+  | 'town_square'
+  | 'inn_lantern'
+  | 'forge_ember'
+  | 'bamboo_mist'
+  | 'well_courtyard'
+  | 'cellar_vault'
+  | 'city_gate'
+  | 'medicine_hall'
+  | 'tea_pavilion'
+  | 'street_market'
+  | 'mountain_arena'
+  | 'cyber_skyline'
+  | 'mystic_realm'
+  | 'ancient_temple'
+  | 'sword_tomb'
+  | 'mine_cavern';
+
+export interface BackdropDef {
+  kind: BackdropKind;
+  tint?: string;
+  intensity?: number;
+  image?: string;
+}
+
+export interface RealmTierDef {
+  id: Id;
+  name: string;
+  badge?: string;
+  title?: string;
+  description: string;
+  requirements?: Condition[];
+  requirementHints?: string[];
+  costStats?: Record<Id, number>;
+  modifiers?: ModifierDef[];
+  onBreakthrough?: Effect[];
+  breakthroughCastMs?: number;
+}
+
+export interface WorldProgressionDef {
+  label?: string;
+  actionLabel?: string;
+  realms: RealmTierDef[];
+}
+
+export type PortraitPresetId =
+  | 'wanderer_m'
+  | 'wanderer_f'
+  | 'scholar'
+  | 'blade_rogue'
+  | 'songfeng_heir'
+  | 'grandmaster'
+  | 'underworld_walker'
+  | 'cyber_runner'
+  | 'arcane_sage'
+  | 'male_01'
+  | 'male_02'
+  | 'male_03'
+  | 'male_04'
+  | 'male_05'
+  | 'male_06'
+  | 'male_07'
+  | 'male_08'
+  | 'male_09'
+  | 'male_10'
+  | 'female_01'
+  | 'female_02'
+  | 'female_03'
+  | 'female_04'
+  | 'female_05'
+  | 'female_06'
+  | 'female_07'
+  | 'female_08'
+  | 'female_09'
+  | 'female_10'
+  | 'special_songfeng_heir'
+  | 'special_grandmaster'
+  | 'special_underworld'
+  | 'special_temple_zen'
+  | 'special_frost_sword'
+  | 'special_event_star';
+
+export interface AppearanceDef {
+  id: Id;
+  name: string;
+  preset: PortraitPresetId;
+  category: 'default' | 'special';
+  description: string;
+  gender?: 'male' | 'female' | 'neutral';
+  beautyTier?: number;
+  beautyLabel?: string;
+  image?: string;
+  sourceTag?: string;
+  unlockHint?: string;
+  unlockIf?: Condition;
+  accentColor?: string;
+  badge?: string;
+}
+
+export interface DungeonDef {
+  id: Id;
+  name: string;
+  description: string;
+  areaId: Id;
+  entryRoom: Id;
+  difficulty: 'normal' | 'hard' | 'nightmare' | 'event';
+  recommendedRealm?: Id;
+  bossNpcId?: Id;
+  clearFlag?: Id;
+  resetFlags?: Id[];
+  requires?: Condition[];
+  requirementHints?: string[];
+  cooldownTicks?: number;
+  dailyLimit?: number;
+  firstClearRewards?: Effect[];
+  firstClearSummary?: string;
+  repeatRewards?: Effect[];
+  repeatSummary?: string;
+  coverBackdrop?: BackdropKind;
+  comingSoon?: boolean;
+  unlockAppearanceId?: Id;
+}
+
+export interface IdleDropEntry {
+  item: Id;
+  chance: number;
+  count?: number;
+}
+
+export interface IdleSkillXpReward {
+  slot?: Id;
+  skillId?: Id;
+  amount: number;
+}
+
+export interface IdleActivityDef {
+  id: Id;
+  name: string;
+  category: 'meditate' | 'gather' | 'train' | 'craft';
+  description: string;
+  cycleTicks: number;
+  allowedRooms?: Id[];
+  recommendedRoom?: Id;
+  allowWhileWeakened?: boolean;
+  requires?: Condition[];
+  requirementHint?: string;
+  rewards: {
+    stats?: Record<Id, number>;
+    skillXp?: IdleSkillXpReward;
+    dropTable?: IdleDropEntry[];
+  };
+  rewardSummary: string;
 }
 
 export interface WorldLifecycleDef {
@@ -439,12 +647,21 @@ export interface WorldManifest {
   onboarding?: OnboardingDef;
   mapReveal?: 'all' | 'fog';
   lifecycle?: WorldLifecycleDef;
+  progression?: WorldProgressionDef;
+  appearances?: AppearanceDef[];
+  inventory?: InventoryConfig;
+  skillSystem?: SkillSystemConfig;
+  statusEffects?: StatusEffectDef[];
+  dungeons?: DungeonDef[];
+  idleActivities?: IdleActivityDef[];
 }
 
 export interface AreaDef {
   id: Id;
   name: string;
   description?: string;
+  backdrop?: BackdropDef;
+  isDungeon?: boolean;
 }
 
 export interface ExitDef {
@@ -467,6 +684,7 @@ export interface RoomDef {
   npcs: Id[];
   props?: PropDef[];
   searchEffects?: Effect[];
+  backdrop?: BackdropDef;
 }
 
 export interface ItemDef {
@@ -482,6 +700,7 @@ export interface ItemDef {
   value: number;
   tags: string[];
   rarity?: string;
+  category?: ItemCategory;
   weaponType?: WeaponType;
   castMs?: number;
 }

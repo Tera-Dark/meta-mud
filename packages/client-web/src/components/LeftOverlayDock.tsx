@@ -11,6 +11,8 @@ import {
 export interface LeftOverlayDockProps {
   config: QuickBarConfig;
   mapOpen: boolean;
+  dungeonOpen?: boolean;
+  idleOpen?: boolean;
   scriptOpen: boolean;
   docsOpen: boolean;
   searchable: boolean;
@@ -57,6 +59,8 @@ function sameButtonOrder(
 export function LeftOverlayDock({
   config,
   mapOpen,
+  dungeonOpen = false,
+  idleOpen = false,
   scriptOpen,
   docsOpen,
   searchable,
@@ -290,6 +294,8 @@ export function LeftOverlayDock({
   function isButtonActive(btn: QuickButtonDef): boolean {
     if (btn.action.kind !== 'builtin') return false;
     if (btn.action.target === 'map') return mapOpen;
+    if (btn.action.target === 'dungeon') return dungeonOpen;
+    if (btn.action.target === 'idle') return idleOpen;
     if (btn.action.target === 'scripts') return scriptOpen;
     if (btn.action.target === 'docs') return docsOpen;
     return false;
@@ -301,7 +307,8 @@ export function LeftOverlayDock({
     return (
       (highlightTarget === 'search' && btn.action.target === 'search') ||
       (highlightTarget === 'map' && btn.action.target === 'map') ||
-      (highlightTarget === 'scripts' && btn.action.target === 'scripts')
+      (highlightTarget === 'scripts' && btn.action.target === 'scripts') ||
+      (highlightTarget === 'skills' && btn.action.target === 'skills')
     );
   }
 

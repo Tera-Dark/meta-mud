@@ -30,6 +30,7 @@ export type Command =
   | { type: 'equipSkill'; playerId: Id; skill: Id }
   | { type: 'unequipSkill'; playerId: Id; slot: Id }
   | { type: 'practiceSkill'; playerId: Id; skill: Id }
+  | { type: 'comprehendSkill'; playerId: Id; skill: Id }
   | { type: 'startCombat'; playerId: Id; npc: Id; mode?: 'spar' | 'real' }
   | {
       type: 'combatTurn';
@@ -49,8 +50,16 @@ export type Command =
         originId?: Id;
         talentIds?: Id[];
         rolledStats?: Record<Id, number>;
+        appearanceId?: Id;
       };
     }
+  | { type: 'breakthrough'; playerId: Id }
+  | { type: 'selectAppearance'; playerId: Id; appearanceId: Id }
+  | { type: 'enterDungeon'; playerId: Id; dungeonId: Id }
+  | { type: 'leaveDungeon'; playerId: Id }
+  | { type: 'resetDungeon'; playerId: Id }
+  | { type: 'startIdle'; playerId: Id; activityId: Id }
+  | { type: 'stopIdle'; playerId: Id }
   | { type: 'tick'; ticks: number }
   | { type: 'debug.goto'; playerId: Id; room: Id }
   | { type: 'debug.give'; playerId: Id; item: Id; count?: number }

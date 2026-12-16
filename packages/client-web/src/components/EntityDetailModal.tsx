@@ -6,6 +6,7 @@ import type {
   RoomPropView,
 } from '@mud/engine-core';
 import { formatModifierTags } from '../utils/formatModifiers';
+import { isProtectedQuestItem } from '../utils/itemTags';
 import { ItemTitle } from './ItemTitle';
 import { ModalSheet } from './ModalSheet';
 
@@ -17,6 +18,7 @@ export type EntityModalTarget =
 export interface EntityDetailModalProps {
   target: EntityModalTarget;
   inventory: readonly PlayerInventoryView[];
+  latestLogText?: string;
   onClose(): void;
   onExamine(targetId: string): void;
   onTake(itemId: string): void;
@@ -37,6 +39,7 @@ export interface EntityDetailModalProps {
 export function EntityDetailModal({
   target,
   inventory,
+  latestLogText,
   onClose,
   onExamine,
   onTake,
@@ -52,6 +55,8 @@ export function EntityDetailModal({
 }: EntityDetailModalProps) {
   const [codeAnswer, setCodeAnswer] = useState('');
   const [feedback, setFeedback] = useState<string | null>(null);
+  const [snapshotLog, setSnapshotLog] = useState<string | undefined>(undefined);
+  const [hasActed, setHasActed] = useState(false);
 
   const targetKey =
     target.kind === 'npc'
@@ -63,11 +68,29 @@ export function EntityDetailModal({
   useEffect(() => {
     setCodeAnswer('');
     setFeedback(null);
+    setSnapshotLog(undefined);
+    setHasActed(false);
   }, [targetKey]);
+
+  const liveFeedback =
+    hasActed && latestLogText && latestLogText !== snapshotLog
+      ? latestLogText
+      : feedback;
+
+  function recordAction(fallbackMessage: string) {
+    setSnapshotLog(latestLogText);
+    setHasActed(true);
+    setFeedback(fallbackMessage);
+  }
+
+  const giftableInventory = inventory.filter(
+    (entry) => !isProtectedQuestItem(entry.tags),
+  );
 
   if (target.kind === 'npc') {
     const { npc } = target;
     const affinityPct = Math.min(100, Math.max(0, npc.affinity));
+    const cleanedGreeting = npc.greeting?.replace(/^[“"「]+|[”"」]+$/g, '');
 
     return (
       <ModalSheet
@@ -98,7 +121,7 @@ export function EntityDetailModal({
           </span>
         </div>
 
-        {npc.greeting && <p className="npc-greeting">“{npc.greeting}”</p>}
+        {cleanedGreeting && <p className="npc-greeting">“{cleanedGreeting}”</p>}
 
         <p className="entity-card-desc">{npc.description}</p>
 
@@ -159,7 +182,7 @@ export function EntityDetailModal({
                 className="btn btn-sm"
                 onClick={() => {
                   onNpcAction(npc.id, act.id);
-                  setFeedback(`已尝试「${act.label}」，详情见江湖见闻。`);
+                  recordAction(`已尝试「${act.label}」。`);
                 }}
               >
                 {act.label}
@@ -171,7 +194,7 @@ export function EntityDetailModal({
             className="btn btn-sm"
             onClick={() => {
               onExamine(npc.id);
-              setFeedback(`已端详「${npc.name}」，详见下方江湖见闻。`);
+              recordAction(`已端详「${npc.name}」。`);
             }}
           >
             端详
@@ -190,7 +213,7 @@ export function EntityDetailModal({
                     className="btn btn-sm"
                     onClick={() => {
                       onUseOn(entry.item, npc.id, 'npc');
-                      setFeedback(`已向「${npc.name}」出示「${entry.name}」。`);
+                      recordAction(`已向「${npc.name}」出示「${entry.name}」。`);
                     }}
                   >
                     出示 {entry.name}
@@ -206,16 +229,16 @@ export function EntityDetailModal({
         {npc.acceptsGifts && onGift && (
           <div className="entity-modal-section">
             <span className="scene-row-label">赠送礼物（增进好感）：</span>
-            {inventory.length > 0 ? (
+            {giftableInventory.length > 0 ? (
               <div className="entity-modal-actions">
-                {inventory.map((entry) => (
+                {giftableInventory.map((entry) => (
                   <button
                     key={entry.item}
                     type="button"
                     className="btn btn-sm"
                     onClick={() => {
                       onGift(npc.id, entry.item);
-                      setFeedback(`已向「${npc.name}」赠予「${entry.name}」。`);
+                      recordAction(`已向「${npc.name}」赠予「${entry.name}」。`);
                     }}
                   >
                     赠予 {entry.name}
@@ -228,9 +251,9 @@ export function EntityDetailModal({
           </div>
         )}
 
-        {feedback && (
+        {liveFeedback && (
           <p className="entity-modal-feedback" role="status">
-            {feedback}
+            {liveFeedback}
           </p>
         )}
       </ModalSheet>
@@ -248,7 +271,7 @@ export function EntityDetailModal({
       }
       onPuzzleAnswer?.(prop.id, trimmed);
       setCodeAnswer('');
-      setFeedback(`已提交口令「${trimmed}」，请留意见闻回应。`);
+      recordAction(`已提交口令「${trimmed}」。`);
     }
 
     return (
@@ -277,7 +300,7 @@ export function EntityDetailModal({
                 className="btn btn-sm"
                 onClick={() => {
                   onInteract?.(prop.id, act.id);
-                  setFeedback(`已触发「${act.label}」。`);
+                  recordAction(`已触发「${act.label}」。`);
                 }}
               >
                 {act.label}
@@ -299,7 +322,7 @@ export function EntityDetailModal({
                     className="btn btn-sm"
                     onClick={() => {
                       onUseOn(entry.item, prop.id, 'prop');
-                      setFeedback(`已对「${prop.name}」使用「${entry.name}」。`);
+                      recordAction(`已对「${prop.name}」使用「${entry.name}」。`);
                     }}
                   >
                     用 {entry.name}
@@ -349,7 +372,7 @@ export function EntityDetailModal({
                       className="btn btn-sm"
                       onClick={() => {
                         onPuzzleStep?.(prop.id, opt);
-                        setFeedback(`已点击步骤「${opt}」。`);
+                        recordAction(`已点击步骤「${opt}」。`);
                       }}
                     >
                       {opt}
@@ -361,9 +384,9 @@ export function EntityDetailModal({
           </div>
         )}
 
-        {feedback && (
+        {liveFeedback && (
           <p className="entity-modal-feedback" role="status">
-            {feedback}
+            {liveFeedback}
           </p>
         )}
       </ModalSheet>

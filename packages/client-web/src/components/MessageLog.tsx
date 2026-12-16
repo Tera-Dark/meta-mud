@@ -1,4 +1,4 @@
-import { useEffect, useRef } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import type { LogEntry } from '@mud/engine-core';
 
 export interface MessageLogProps {
@@ -22,6 +22,9 @@ function getEntryKey(entry: LogEntry): number {
  */
 export function MessageLog({ entries }: MessageLogProps) {
   const containerRef = useRef<HTMLDivElement | null>(null);
+  const [initialHistory] = useState<WeakSet<LogEntry>>(
+    () => new WeakSet(entries),
+  );
 
   useEffect(() => {
     const el = containerRef.current;
@@ -45,14 +48,21 @@ export function MessageLog({ entries }: MessageLogProps) {
         {entries.length === 0 ? (
           <p className="log-empty">风止林静，尚无动静。</p>
         ) : (
-          entries.map((entry) => (
-            <p
-              key={getEntryKey(entry)}
-              className={`log-entry log-${entry.style}`}
-            >
-              {entry.text}
-            </p>
-          ))
+          entries.map((entry) => {
+            const isNew = !initialHistory.has(entry);
+            return (
+              <p
+                key={getEntryKey(entry)}
+                className={
+                  isNew
+                    ? `log-entry log-${entry.style} log-entry-new`
+                    : `log-entry log-${entry.style}`
+                }
+              >
+                {entry.text}
+              </p>
+            );
+          })
         )}
       </section>
     </div>

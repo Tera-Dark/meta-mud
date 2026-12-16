@@ -1,0 +1,80 @@
+area:
+  id: dungeon_sword_tomb
+  name: 寒潭剑冢
+  description: 群峰环抱的一处极寒剑冢秘境。终年玄雾笼罩的深潭之畔插着百余口无主古剑，剑气与机关护法共同镇守绝学传承。
+  isDungeon: true
+  backdrop:
+    kind: sword_tomb
+    intensity: 0.65
+rooms:
+  - id: room.ds_steps
+    name: 碎剑石阶
+    pos: { x: 0, y: 1 }
+    description: 陡峭冰滑的青石阶一直通向雾气弥漫的剑冢外围，台阶两旁插满断刃残锋，风过时发出清越金属鸣响。
+    items:
+      - item: item.pill
+        count: 2
+    exits:
+      - dir: 北
+        to: room.ds_array
+  - id: room.ds_array
+    name: 机关剑阵
+    pos: { x: 0, y: 0 }
+    description: 青石平台四角各立一尊残剑图腾柱，一具手执玄铁重剑的「青铜剑傀」伫立桥头，不击溃它无法通往北部祭坛。
+    npcs:
+      - npc.ds_sword_puppet
+    exits:
+      - dir: 南
+        to: room.ds_steps
+      - dir: 西
+        to: room.ds_spring
+      - dir: 北
+        to: room.ds_altar
+        requires:
+          flag: ds_puppet_defeated
+        blockedText: 青铜剑傀持剑横亘石桥，寒光锁定前路，须先行将其击溃！
+  - id: room.ds_spring
+    name: 冰泉暗窟
+    pos: { x: -1, y: 0 }
+    description: 剑阵西侧掩映着一泓冒着寒烟的冰泉洞窟，池畔一块玉石剑台凝结着历代剑客试剑遗下的精纯剑韵与疗伤丹药。
+    items:
+      - item: item.wine
+        count: 1
+      - item: item.manual_sword_adv
+        count: 1
+    exits:
+      - dir: 东
+        to: room.ds_array
+    props:
+      - id: prop.ds.ice_stele
+        name: 凝霜剑石
+        description: 通体剔透如玉的玄冰石柱，触摸可感凛冽真元洗练经脉。
+        actions:
+          - id: temper_meridians
+            label: 寒泉砥砺真气
+            effects:
+              - if:
+                  cond:
+                    flag: ds_stele_tempered
+                  then:
+                    - text: 你已汲取凝霜剑石本轮灵韵。
+                  else:
+                    - setFlag: ds_stele_tempered
+                    - addStat:
+                        stat: 实战
+                        amount: 15
+                    - addStat:
+                        stat: 潜能
+                        amount: 20
+                    - text:
+                        text: 寒潭玄气透腕而入，助你重温周天剑路（实战 +15、潜能 +20）！
+                        style: important
+  - id: room.ds_altar
+    name: 寒潭剑台
+    pos: { x: 0, y: -1 }
+    description: 冰潭心一块孤立青玉祭坛，冷月清辉洒在插于坛心的虚幻剑影之上，「青霜残魂」持剑静候真正的剑道破关者。
+    npcs:
+      - npc.ds_frost_lord
+    exits:
+      - dir: 南
+        to: room.ds_array

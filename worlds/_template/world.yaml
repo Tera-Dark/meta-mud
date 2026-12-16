@@ -252,7 +252,7 @@ lifecycle:
     rollPool:
       minTotal: 45
       maxTotal: 58
-    maxTalents: 2
+    maxTalents: 1
     origins:
       - id: origin.vanguard
         name: 锋锐卫士
@@ -287,14 +287,121 @@ lifecycle:
     reviveOptions:
       - id: revive_hub
         label: 借魂还阳 · 返回中心广场
-        description: 保留随身物品与修习进度，于中心广场重聚魂魄苏醒。
+        description: 保留随身物品与修习进度于中心广场苏醒，但会陷入 10 分钟「重伤虚弱」（全属性暂时下降 20%，可找医者救治或静养恢复）。
         mode: revive
         room: room.hub
         hpRatio: 0.7
         energyRatio: 0.6
+        applyStatus:
+          status: status.weakened
+          durationTicks: 600
       - id: reincarnate_new
         label: 重入轮回 · 开启全新一世
         description: 重新掷骰并选择出身与天赋，以全新一世再入世界。
         mode: reincarnate
         keepInventory: false
         keepSkills: true
+progression:
+  label: 实力境界
+  actionLabel: 突破晋升
+  realms:
+    - id: realm.initiate
+      name: 初阶旅人
+      title: 启程者
+      description: 刚刚步入这方新天地的基础阶段。
+    - id: realm.awakened
+      name: 融会贯通
+      title: 熟练行者
+      description: 经历基本实战磨砺并解开核心秘境后晋升的新境界。
+      requirements:
+        - stat:
+            stat: 实战
+            gte: 10
+      requirementHints:
+        - 实战经验达到 10
+      modifiers:
+        - stat: 攻击
+          add: 4
+        - stat: 气血
+          add: 30
+      breakthroughCastMs: 650
+appearances:
+  - id: app.default_male
+    name: 游侠旅装
+    preset: wanderer_m
+    category: default
+    description: 干练轻便的常规旅者装束。
+  - id: app.default_female
+    name: 素雅行装
+    preset: wanderer_f
+    category: default
+    description: 敏捷灵动的默认角色容貌。
+  - id: app.special_sage
+    name: 秘境先驱
+    preset: arcane_sage
+    category: special
+    badge: 限定
+    accentColor: "#9c7a3c"
+    description: 突破至「融会贯通」后方可换上的尊贵先行者形象。
+    unlockHint: 境界突破至「融会贯通」后自动解锁
+    unlockIf:
+      realmAtLeast: realm.awakened
+inventory:
+  baseSlots: 10
+  maxSlots: 24
+  slotLabel: 格
+skillSystem:
+  practiceXp: 10
+  tiers:
+    - minLevel: 1
+      name: 初学乍练
+      color: "#6b6157"
+      powerBonus: 0
+    - minLevel: 10
+      name: 初窥门径
+      color: "#2f6f4e"
+      powerBonus: 0.08
+    - minLevel: 25
+      name: 融会贯通
+      color: "#2b5c8f"
+      powerBonus: 0.18
+    - minLevel: 50
+      name: 登峰造极
+      color: "#a8322d"
+      powerBonus: 0.35
+statusEffects:
+  - id: status.weakened
+    name: 重伤虚弱
+    severity: debuff
+    durationTicks: 600
+    badgeColor: "#a8322d"
+    description: 败北还魂后体魄未复，主要基础属性暂时下降 20%，无法强行突破或高强度练武。
+    cureHint: 寻找治疗者花费货币诊治，或等待 10 分钟自然恢复。
+    blockedActions:
+      - combat_real
+      - breakthrough
+      - practice
+      - comprehend
+    modifiers:
+      - stat: 力量
+        mul: -0.2
+      - stat: 体质
+        mul: -0.2
+      - stat: 敏捷
+        mul: -0.2
+      - stat: 悟性
+        mul: -0.2
+      - stat: 气运
+        mul: -0.2
+idleActivities:
+  - id: idle.meditate
+    name: 吐纳调息
+    category: meditate
+    description: 静心调匀呼吸与体魄恢复，稳步积蓄基础状态（示例世界挂机项目，无每日次数限制）。
+    cycleTicks: 10
+    allowWhileWeakened: true
+    rewards:
+      stats:
+        气血: 10
+        能量: 10
+    rewardSummary: 每 10 秒：气血 +10、能量 +10

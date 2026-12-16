@@ -13,6 +13,10 @@ import {
   EntityDetailModal,
   type EntityModalTarget,
 } from '../components/EntityDetailModal';
+import type {
+  BlockedMoveInfo,
+  RoomTransitionInfo,
+} from '../game/useRoomTransition';
 import { MessageLog } from '../components/MessageLog';
 import { OnboardingBanner } from '../components/OnboardingBanner';
 import { ScenePanel } from '../components/ScenePanel';
@@ -24,8 +28,11 @@ export interface ScenePageProps {
   dialogue?: ActiveDialogueView | null;
   onboardingView?: OnboardingView;
   onboardingDismissed?: boolean;
+  hideInlineOnboarding?: boolean;
   highlightTarget?: OnboardingHighlight;
   terms?: Record<string, string>;
+  roomTransition?: RoomTransitionInfo | null;
+  blockedMove?: BlockedMoveInfo | null;
   onDismissOnboarding?(): void;
   onMove(dir: string): void;
   onLook(): void;
@@ -65,8 +72,11 @@ export function ScenePage({
   dialogue = null,
   onboardingView,
   onboardingDismissed = false,
+  hideInlineOnboarding = false,
   highlightTarget,
   terms,
+  roomTransition = null,
+  blockedMove = null,
   onDismissOnboarding,
   onMove,
   onLook,
@@ -107,6 +117,7 @@ export function ScenePage({
       {onboardingView &&
         onboardingView.enabled &&
         !onboardingDismissed &&
+        !hideInlineOnboarding &&
         onDismissOnboarding && (
           <OnboardingBanner
             view={onboardingView}
@@ -117,6 +128,7 @@ export function ScenePage({
       <ScenePanel
         room={room}
         highlightTarget={highlightTarget}
+        roomTransition={roomTransition}
         selectedEntity={
           modalTarget
             ? { kind: activeSelection!.kind, id: activeSelection!.id }
@@ -140,6 +152,8 @@ export function ScenePage({
         roomName={room.name}
         exits={room.exits}
         highlighted={highlightTarget === 'compass'}
+        roomTransition={roomTransition}
+        blockedMove={blockedMove}
         onMove={onMove}
         onLook={onLook}
         onOpenMap={onOpenMap}
@@ -151,6 +165,7 @@ export function ScenePage({
         <EntityDetailModal
           target={modalTarget}
           inventory={inventory}
+          latestLogText={log[log.length - 1]?.text}
           onClose={() => setSelection(null)}
           onExamine={onExamine}
           onTake={onTake}

@@ -22,6 +22,7 @@ export const authorItemSchema = z
     value: z.number().min(0).default(0),
     tags: z.array(z.string().min(1)).default([]),
     rarity: z.string().min(1).optional(),
+    category: z.enum(['equipment', 'consumable', 'misc']).optional(),
     weaponType: z.string().min(1).optional(),
     castMs: z.number().int().min(0).optional(),
   })

@@ -163,6 +163,7 @@ export function exportProjectJson(project: StoredWorldProject): string {
 export function importProjectJson(
   rawJson: string,
   now = Date.now(),
+  existingProjectIds?: Iterable<string>,
 ): StoredWorldProject {
   let parsed: unknown;
   try {
@@ -189,11 +190,23 @@ export function importProjectJson(
     throw new Error('导入失败：项目必须包含 world.yaml。');
   }
 
+  const existingSet = new Set(existingProjectIds ?? []);
   const suffix = now.toString(36);
-  const projectId =
+  const rawProjectId =
     typeof obj.projectId === 'string' && obj.projectId.trim()
       ? obj.projectId.trim()
       : `proj-imp-${suffix}`;
+
+  let projectId = rawProjectId;
+  if (existingSet.has(projectId)) {
+    let candidate = `${rawProjectId}-imp-${suffix}`;
+    let seq = 2;
+    while (existingSet.has(candidate)) {
+      candidate = `${rawProjectId}-imp-${suffix}-${seq}`;
+      seq += 1;
+    }
+    projectId = candidate;
+  }
 
   return {
     projectId,

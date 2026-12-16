@@ -212,7 +212,7 @@ export function CommandDocsModal({
 
           {!debugEnabled && (
             <p className="entity-card-hint">
-              提示：若需查阅 `goto / give / setflag` 等创作者调试指令，请在底部「系统」页签开启调试模式。
+              提示：若需查阅 `goto / give / setflag` 等创作者调试指令，请在「系统」页签开启调试模式。
             </p>
           )}
         </div>

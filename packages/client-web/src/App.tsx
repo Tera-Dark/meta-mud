@@ -1,20 +1,48 @@
-import { useEffect, useMemo, useState } from 'react';
-import { compileWorld } from '@mud/content-schema';
+import { Suspense, lazy, useEffect, useMemo, useState } from 'react';
+import { type CompileResult, compileWorld } from '@mud/content-schema';
 import type { WorldBundle } from '@mud/engine-core';
+
+const projectCompileCache = new WeakMap<
+  StoredWorldProject['files'],
+  CompileResult
+>();
+
+function compileProjectCached(
+  files: StoredWorldProject['files'],
+): CompileResult {
+  const hit = projectCompileCache.get(files);
+  if (hit) return hit;
+  const result = compileWorld(files);
+  projectCompileCache.set(files, result);
+  return result;
+}
 import type { GameSession } from './game/GameSession';
 import {
   type StoredWorldProject,
   listCustomProjects,
 } from './persistence/worldProjectStore';
-import { GameScreen } from './screens/GameScreen';
 import { SlotSelect } from './screens/SlotSelect';
 import {
   type CustomWorldEntry,
   WorldSelect,
 } from './screens/WorldSelect';
-import { WorldStudioScreen } from './studio/WorldStudioScreen';
+import {
+  type LayoutPreference,
+  loadLayoutPreference,
+  saveLayoutPreference,
+  useIsDesktop,
+} from './game/useViewportMode';
 import { applyTheme } from './theme/applyTheme';
 import { loadBuiltinWorlds, type BuiltinWorld } from './worlds/builtinWorlds';
+
+const GameScreen = lazy(() =>
+  import('./screens/GameScreen').then((m) => ({ default: m.GameScreen })),
+);
+const WorldStudioScreen = lazy(() =>
+  import('./studio/WorldStudioScreen').then((m) => ({
+    default: m.WorldStudioScreen,
+  })),
+);
 
 type AppScreen =
   | { kind: 'world-select' }
@@ -34,7 +62,17 @@ export function App({ worlds }: AppProps) {
   const [customProjects, setCustomProjects] = useState<StoredWorldProject[]>(
     [],
   );
+  const [layoutPref, setLayoutPref] = useState<LayoutPreference>(
+    loadLayoutPreference,
+  );
+  const isDesktop = useIsDesktop(layoutPref);
   const [screen, setScreen] = useState<AppScreen>({ kind: 'world-select' });
+
+  function toggleLayoutPref() {
+    const next: LayoutPreference = isDesktop ? 'mobile' : 'desktop';
+    saveLayoutPreference(next);
+    setLayoutPref(next);
+  }
 
   useEffect(() => {
     let active = true;
@@ -53,9 +91,12 @@ export function App({ worlds }: AppProps) {
   }, []);
 
   const customWorlds = useMemo<CustomWorldEntry[]>(() => {
+    if (screen.kind !== 'world-select') {
+      return [];
+    }
     const entries: CustomWorldEntry[] = [];
     for (const proj of customProjects) {
-      const compiled = compileWorld(proj.files);
+      const compiled = compileProjectCached(proj.files);
       if (compiled.ok) {
         entries.push({
           projectId: proj.projectId,
@@ -64,7 +105,7 @@ export function App({ worlds }: AppProps) {
       }
     }
     return entries;
-  }, [customProjects]);
+  }, [customProjects, screen.kind]);
 
   function handlePickWorld(bundle: WorldBundle) {
     applyTheme(bundle.manifest.theme);
@@ -93,17 +134,24 @@ export function App({ worlds }: AppProps) {
     setScreen({ kind: 'world-select' });
   }
 
+  const shellClass =
+    screen.kind === 'studio'
+      ? 'paper-shell studio-shell'
+      : layoutPref === 'mobile'
+        ? 'paper-shell force-mobile-shell'
+        : layoutPref === 'desktop'
+          ? 'paper-shell force-desktop-shell'
+          : 'paper-shell';
+
   return (
-    <div
-      className={
-        screen.kind === 'studio' ? 'paper-shell studio-shell' : 'paper-shell'
-      }
-    >
+    <div className={shellClass}>
       {screen.kind === 'world-select' && (
         <WorldSelect
           worlds={builtinWorlds}
           customWorlds={customWorlds}
           onPick={handlePickWorld}
+          layoutPref={layoutPref}
+          onToggleLayoutPref={toggleLayoutPref}
           onOpenStudio={(projectId) => {
             applyTheme(undefined);
             setScreen({
@@ -115,15 +163,23 @@ export function App({ worlds }: AppProps) {
       )}
 
       {screen.kind === 'studio' && (
-        <WorldStudioScreen
-          projects={customProjects}
-          {...(screen.initialProjectId
-            ? { initialProjectId: screen.initialProjectId }
-            : {})}
-          onProjectsChange={setCustomProjects}
-          onPlayBundle={handlePickWorld}
-          onBack={handleBackToWorlds}
-        />
+        <Suspense
+          fallback={
+            <div className="screen-loading" role="status">
+              正在载入界域…
+            </div>
+          }
+        >
+          <WorldStudioScreen
+            projects={customProjects}
+            {...(screen.initialProjectId
+              ? { initialProjectId: screen.initialProjectId }
+              : {})}
+            onProjectsChange={setCustomProjects}
+            onPlayBundle={handlePickWorld}
+            onBack={handleBackToWorlds}
+          />
+        </Suspense>
       )}
 
       {screen.kind === 'slot-select' && (
@@ -131,15 +187,27 @@ export function App({ worlds }: AppProps) {
           bundle={screen.bundle}
           onStart={handleStartGame}
           onBack={handleBackToWorlds}
+          layoutPref={layoutPref}
+          onToggleLayoutPref={toggleLayoutPref}
         />
       )}
 
       {screen.kind === 'game' && (
-        <GameScreen
-          session={screen.session}
-          onReplaceSession={handleReplaceSession}
-          onBackToTitle={handleBackToWorlds}
-        />
+        <Suspense
+          fallback={
+            <div className="screen-loading" role="status">
+              正在载入界域…
+            </div>
+          }
+        >
+          <GameScreen
+            session={screen.session}
+            onReplaceSession={handleReplaceSession}
+            onBackToTitle={handleBackToWorlds}
+            layoutPref={layoutPref}
+            onToggleLayoutPref={toggleLayoutPref}
+          />
+        </Suspense>
       )}
     </div>
   );

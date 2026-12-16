@@ -2,11 +2,17 @@ area:
   id: core
   name: 枢纽区
   description: 规范模板示范的三连通标准区域：包含中心枢纽、贸易坊市与需破解机关或钥匙方可深入的秘境。
+  backdrop:
+    kind: town_square
+    intensity: 0.55
 
 rooms:
   - id: room.hub
     name: 中心广场
     pos: { x: 0, y: 0 }
+    backdrop:
+      kind: town_square
+      intensity: 0.58
     description: 一方开阔整洁的石砌广场，北接人声微喧的贸易坊市，东通一扇刻着暗纹的秘境石门。广场中央立着一面测试古碑。
     searchEffects:
       - setFlag: hub_searched

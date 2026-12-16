@@ -1,5 +1,6 @@
 import type { CommandHandler } from '../engine/context';
 import { requireRoom } from '../engine/events';
+import { stopIdleActivity } from '../systems/idle';
 import { requireCommandPlayer } from './helpers';
 
 export const moveCommand: CommandHandler = (cmd, ctx) => {
@@ -31,6 +32,10 @@ export const moveCommand: CommandHandler = (cmd, ctx) => {
       style: 'system',
     });
     return;
+  }
+
+  if (player.activeIdle) {
+    stopIdleActivity(ctx, 'move');
   }
 
   const destRoom = requireRoom(ctx.bundle, exit.to);

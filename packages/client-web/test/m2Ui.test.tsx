@@ -68,7 +68,7 @@ describe('M2 纯按钮化交互、右侧侧边栏、脚本预设与系统页签'
     await user.click(screen.getByRole('button', { name: /青石古碑/ }));
     await user.type(screen.getByLabelText('青石古碑口令输入'), '松风');
     await user.click(screen.getByRole('button', { name: '试答' }));
-    expect(screen.getByText(/浅凹槽中缓缓浮现出“松风”二字真印/)).toBeInTheDocument();
+    expect(screen.getAllByText(/浅凹槽中缓缓浮现出“松风”二字真印/).length).toBeGreaterThanOrEqual(1);
 
     // 切换到线索页检查已收录线索
     await user.click(within(nav).getByRole('button', { name: /线索/ }));
@@ -81,7 +81,7 @@ describe('M2 纯按钮化交互、右侧侧边栏、脚本预设与系统页签'
     await user.click(screen.getByRole('button', { name: '交谈' }));
 
     const dlgDialog = screen.getByRole('dialog', { name: '人物对话弹窗' });
-    await user.click(within(dlgDialog).getByRole('button', { name: /听说这镇上藏着一桩旧年秘闻/ }));
+    await user.click(within(dlgDialog).getByRole('button', { name: /听说这镇上藏着一桩旧镇秘闻/ }));
     await user.click(within(dlgDialog).getByRole('button', { name: '结束交谈' }));
     expect(screen.queryByRole('dialog', { name: '人物对话弹窗' })).not.toBeInTheDocument();
 
@@ -153,7 +153,7 @@ describe('M2 纯按钮化交互、右侧侧边栏、脚本预设与系统页签'
     expect(screen.getByText(/已完成（1）/)).toBeInTheDocument();
   }, 20000);
 
-  test('新手引导 5 步自动推进与跳过重启、自定义快捷预设按钮摆放与固定脚本一键执行', async () => {
+  test('新手引导 8 步自动推进与跳过重启、自定义快捷预设按钮摆放与固定脚本一键执行', async () => {
     const user = userEvent.setup();
     const bundle = getSampleTownBundle();
     const state = createNewGame(bundle, {
@@ -174,32 +174,64 @@ describe('M2 纯按钮化交互、右侧侧边栏、脚本预设与系统页签'
     const rail = screen.getByRole('complementary', { name: '快捷功能栏' });
     const nav = screen.getByRole('navigation', { name: '功能页签' });
 
-    // 1. 初始展示新手引导 1/5（搜寻四周），点击左侧快捷栏「搜寻四周」推进到 2/5
-    const banner = screen.getByRole('region', { name: '新手引导' });
-    expect(within(banner).getByText(/初入江湖 1\/5/)).toBeInTheDocument();
+    // 1/8 搜寻四周 -> 2/8
+    const getBanner = () => screen.getByRole('region', { name: '新手引导' });
+    expect(within(getBanner()).getByText(/初入江湖 1\/8/)).toBeInTheDocument();
     await user.click(within(rail).getByRole('button', { name: '搜寻四周' }));
-    expect(within(banner).getByText(/初入江湖 2\/5/)).toBeInTheDocument();
+    expect(within(getBanner()).getByText(/初入江湖 2\/8/)).toBeInTheDocument();
 
-    // 2. 破译青石古碑推进到 3/5 -> 北行客栈推进到 4/5 -> 交谈店小二推进到 5/5 -> 点全图全部完成
+    // 2/8 破译青石古碑 -> 3/8
     await user.click(screen.getByRole('button', { name: /青石古碑/ }));
     await user.type(screen.getByLabelText('青石古碑口令输入'), '松风');
     await user.click(screen.getByRole('button', { name: '试答' }));
-    expect(within(banner).getByText(/初入江湖 3\/5/)).toBeInTheDocument();
+    await user.keyboard('{Escape}');
+    expect(within(getBanner()).getByText(/初入江湖 3\/8/)).toBeInTheDocument();
 
+    // 3/8 北行客栈 -> 4/8
     await user.click(screen.getByRole('button', { name: /^北\s/ }));
-    expect(within(banner).getByText(/初入江湖 4\/5/)).toBeInTheDocument();
+    expect(within(getBanner()).getByText(/初入江湖 4\/8/)).toBeInTheDocument();
 
+    // 4/8 拾取木剑并在行囊装备 -> 5/8
+    await user.click(screen.getByRole('button', { name: '拾取 木剑' }));
+    await user.click(within(nav).getByRole('button', { name: /行囊/ }));
+    await user.click(screen.getByRole('button', { name: '装备' }));
+    await user.click(within(nav).getByRole('button', { name: /场景/ }));
+    expect(within(getBanner()).getByText(/初入江湖 5\/8/)).toBeInTheDocument();
+
+    // 5/8 与店小二交谈接取任务 -> 6/8
     await user.click(screen.getByRole('button', { name: /店小二/ }));
     await user.click(screen.getByRole('button', { name: '交谈' }));
     const dlgDialog = screen.getByRole('dialog', { name: '人物对话弹窗' });
-    await user.click(within(dlgDialog).getByRole('button', { name: /听说这镇上藏着一桩旧年秘闻/ }));
+    await user.click(within(dlgDialog).getByRole('button', { name: /听说这镇上藏着一桩旧镇秘闻/ }));
     await user.click(within(dlgDialog).getByRole('button', { name: '结束交谈' }));
-    expect(within(banner).getByText(/初入江湖 5\/5/)).toBeInTheDocument();
+    expect(within(getBanner()).getByText(/初入江湖 6\/8/)).toBeInTheDocument();
 
+    // 6/8 与店小二切磋胜出获实战 -> 7/8
+    await user.click(screen.getByRole('button', { name: /店小二/ }));
+    await user.click(screen.getByRole('button', { name: '切磋武艺' }));
+    const arena = screen.getByRole('dialog', { name: '比武交手舞台' });
+    for (let i = 0; i < 10; i++) {
+      const exitBtn = within(arena).queryByRole('button', { name: '收剑离场' });
+      if (exitBtn) {
+        await user.click(exitBtn);
+        break;
+      }
+      await user.click(within(arena).getByRole('button', { name: '出招过手' }));
+    }
+    expect(within(getBanner()).getByText(/初入江湖 7\/8/)).toBeInTheDocument();
+
+    // 7/8 武学页潜能参悟升级 -> 8/8
+    await user.click(within(nav).getByRole('button', { name: /武学/ }));
+    const compBtns = screen.getAllByRole('button', { name: /潜能参悟/ });
+    await user.click(compBtns[0]!);
+    await user.click(within(nav).getByRole('button', { name: /场景/ }));
+    expect(within(getBanner()).getByText(/初入江湖 8\/8/)).toBeInTheDocument();
+
+    // 8/8 点全图完成全套 8 步新手教学
     await user.click(within(rail).getByRole('button', { name: '全图' }));
     await user.click(within(screen.getByRole('dialog', { name: '区域全图浮层' })).getByRole('button', { name: '关闭' }));
-    expect(within(banner).getByText(/指引完成 5\/5/)).toBeInTheDocument();
-    await user.click(within(banner).getByRole('button', { name: '收起' }));
+    expect(within(getBanner()).getByText(/指引完成 8\/8/)).toBeInTheDocument();
+    await user.click(within(getBanner()).getByRole('button', { name: '收起' }));
     expect(screen.queryByRole('region', { name: '新手引导' })).not.toBeInTheDocument();
 
     // 系统页支持重新开启新手引导
@@ -271,7 +303,7 @@ describe('M2 纯按钮化交互、右侧侧边栏、脚本预设与系统页签'
     expect(screen.getByText('相识 20')).toBeInTheDocument();
 
     await user.click(screen.getByRole('button', { name: '请教锻体' }));
-    expect(screen.getByText(/永久提升了 1 点/)).toBeInTheDocument();
+    expect(screen.getAllByText(/永久提升了 1 点/).length).toBeGreaterThanOrEqual(1);
 
     // 打开全图浮层选中「广场」，点击「前往此处」自动寻路返回广场
     await user.click(within(rail).getByRole('button', { name: '全图' }));

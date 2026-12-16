@@ -1,8 +1,11 @@
 import type {
   Id,
+  ItemCategory,
+  PortraitPresetId,
   StatDef,
   StatFormat,
   StatGroupId,
+  StatusBlockedAction,
   WorldBundle,
 } from '../content/types';
 import { requireItemDef, requirePlayer } from '../engine/events';
@@ -14,16 +17,30 @@ import type {
 import {
   type GameState,
 } from '../state/types';
-import { groupStacksByItem } from '../systems/inventory';
+import {
+  type InventoryCapacityInfo,
+  getInventoryCapacity,
+  groupStacksByItem,
+  resolveItemCategory,
+} from '../systems/inventory';
+import {
+  type RealmCostCheck,
+  type RealmRequirementCheck,
+  evaluateBreakthrough,
+  isAppearanceUnlocked,
+  resolveInitialAppearance,
+} from '../systems/progression';
 import {
   type StatModifierSource,
   getStat,
   getStatBreakdown,
   getStatMax,
 } from '../systems/stats';
+import { findStatusDef } from '../systems/status';
 import { type GameTime, getGameTime } from '../systems/time';
 import {
   type StatModifierView,
+  createReadonlyChecker,
   resolveModifierViews,
   resolveRarityView,
 } from './helpers';
@@ -57,6 +74,7 @@ export interface PlayerInventoryView {
   rarity: string;
   rarityName?: string;
   rarityColor?: string;
+  category: ItemCategory;
   castMs?: number;
 }
 
@@ -74,6 +92,66 @@ export interface PlayerEquipmentView {
   };
 }
 
+export interface RealmTierView {
+  id: Id;
+  name: string;
+  badge?: string;
+  title?: string;
+  description: string;
+  modifiers: StatModifierView[];
+}
+
+export interface PlayerRealmView {
+  systemLabel: string;
+  actionLabel: string;
+  current: RealmTierView;
+  index: number;
+  total: number;
+  next?: RealmTierView;
+  canBreakthrough: boolean;
+  checks: RealmRequirementCheck[];
+  costs: RealmCostCheck[];
+  castMs?: number;
+}
+
+export interface AppearanceItemView {
+  id: Id;
+  name: string;
+  preset: PortraitPresetId;
+  category: 'default' | 'special';
+  description: string;
+  gender?: 'male' | 'female' | 'neutral';
+  beautyTier?: number;
+  beautyLabel?: string;
+  image?: string;
+  sourceTag?: string;
+  unlockHint?: string;
+  unlocked: boolean;
+  selected: boolean;
+  accentColor?: string;
+  badge?: string;
+}
+
+export interface PlayerAppearanceView {
+  current?: AppearanceItemView;
+  items: AppearanceItemView[];
+  unlockedCount: number;
+  totalCount: number;
+}
+
+export interface PlayerStatusView {
+  id: Id;
+  name: string;
+  description: string;
+  severity: 'debuff' | 'buff';
+  remainingTicks: number;
+  totalTicks: number;
+  cureHint?: string;
+  badgeColor?: string;
+  blockedActions: StatusBlockedAction[];
+  modifiers: StatModifierView[];
+}
+
 export interface PlayerView {
   name: string;
   room: Id;
@@ -81,9 +159,13 @@ export interface PlayerView {
   time: GameTime;
   stats: PlayerStatView[];
   inventory: PlayerInventoryView[];
+  inventoryCapacity?: InventoryCapacityInfo;
   equipment: PlayerEquipmentView[];
   profile?: PlayerOriginProfile;
   afterlife?: AfterlifeState | null;
+  realm?: PlayerRealmView;
+  appearance?: PlayerAppearanceView;
+  statuses: PlayerStatusView[];
 }
 
 /**
@@ -153,6 +235,7 @@ export function getPlayerView(
       modifiers: resolveModifierViews(src.bundle, def.modifiers),
       tags: [...def.tags],
       value: def.value,
+      category: resolveItemCategory(def),
       ...resolveRarityView(src.bundle, def.rarity),
     };
     if (slotName !== undefined) {
@@ -187,15 +270,128 @@ export function getPlayerView(
     },
   );
 
+  const check = createReadonlyChecker(src, playerId);
+
+  let realm: PlayerRealmView | undefined;
+  const progression = manifest.progression;
+  if (progression && progression.realms.length > 0) {
+    const bt = evaluateBreakthrough(src.bundle, src.state, playerId, check);
+    if (bt.current) {
+      const currentView: RealmTierView = {
+        id: bt.current.id,
+        name: bt.current.name,
+        description: bt.current.description,
+        modifiers: resolveModifierViews(src.bundle, bt.current.modifiers ?? []),
+        ...(bt.current.badge !== undefined ? { badge: bt.current.badge } : {}),
+        ...(bt.current.title !== undefined ? { title: bt.current.title } : {}),
+      };
+      const nextView: RealmTierView | undefined = bt.next
+        ? {
+            id: bt.next.id,
+            name: bt.next.name,
+            description: bt.next.description,
+            modifiers: resolveModifierViews(src.bundle, bt.next.modifiers ?? []),
+            ...(bt.next.badge !== undefined ? { badge: bt.next.badge } : {}),
+            ...(bt.next.title !== undefined ? { title: bt.next.title } : {}),
+          }
+        : undefined;
+      realm = {
+        systemLabel: progression.label ?? '境界修为',
+        actionLabel: progression.actionLabel ?? '闭关突破',
+        current: currentView,
+        index: bt.index,
+        total: bt.total,
+        ...(nextView ? { next: nextView } : {}),
+        canBreakthrough: bt.canBreakthrough,
+        checks: bt.checks,
+        costs: bt.costs,
+        ...(bt.next?.breakthroughCastMs !== undefined
+          ? { castMs: bt.next.breakthroughCastMs }
+          : {}),
+      };
+    }
+  }
+
+  let appearance: PlayerAppearanceView | undefined;
+  const appDefs = manifest.appearances ?? [];
+  if (appDefs.length > 0) {
+    const resolvedInit = resolveInitialAppearance(
+      src.bundle,
+      player.appearanceId,
+      player.unlockedAppearances,
+    );
+    const activeId = resolvedInit.appearanceId ?? appDefs[0]!.id;
+    const items: AppearanceItemView[] = appDefs.map((def) => {
+      const unlocked = isAppearanceUnlocked(player, def, check);
+      return {
+        id: def.id,
+        name: def.name,
+        preset: def.preset,
+        category: def.category,
+        description: def.description,
+        unlocked,
+        selected: def.id === activeId,
+        ...(def.gender !== undefined ? { gender: def.gender } : {}),
+        ...(def.beautyTier !== undefined ? { beautyTier: def.beautyTier } : {}),
+        ...(def.beautyLabel !== undefined ? { beautyLabel: def.beautyLabel } : {}),
+        ...(def.image !== undefined ? { image: def.image } : {}),
+        ...(def.sourceTag !== undefined ? { sourceTag: def.sourceTag } : {}),
+        ...(def.unlockHint !== undefined ? { unlockHint: def.unlockHint } : {}),
+        ...(def.accentColor !== undefined ? { accentColor: def.accentColor } : {}),
+        ...(def.badge !== undefined ? { badge: def.badge } : {}),
+      };
+    });
+    const currentItem = items.find((it) => it.selected) ?? items[0];
+    appearance = {
+      ...(currentItem ? { current: currentItem } : {}),
+      items,
+      unlockedCount: items.filter((it) => it.unlocked).length,
+      totalCount: items.length,
+    };
+  }
+
+  const inventoryCapacity = getInventoryCapacity(src.bundle, player);
+  const nowTick = src.state.world.tick;
+  const statuses: PlayerStatusView[] = [];
+  if (player.statuses) {
+    for (const rec of Object.values(player.statuses)) {
+      if (rec.expiresAtTick <= nowTick) {
+        continue;
+      }
+      const def = findStatusDef(src.bundle, rec.statusId);
+      if (!def) {
+        continue;
+      }
+      const remainingTicks = Math.max(0, rec.expiresAtTick - nowTick);
+      const totalTicks = Math.max(1, rec.expiresAtTick - rec.appliedAtTick);
+      statuses.push({
+        id: def.id,
+        name: def.name,
+        description: def.description,
+        severity: def.severity,
+        remainingTicks,
+        totalTicks,
+        ...(def.cureHint !== undefined ? { cureHint: def.cureHint } : {}),
+        ...(def.badgeColor !== undefined ? { badgeColor: def.badgeColor } : {}),
+        blockedActions: def.blockedActions ? [...def.blockedActions] : [],
+        modifiers: resolveModifierViews(src.bundle, def.modifiers ?? []),
+      });
+    }
+  }
+
   const view: PlayerView = {
     name: player.name,
     room: player.room,
     time: getGameTime(src.bundle, src.state.world.tick),
     stats,
     inventory,
+    ...(inventoryCapacity ? { inventoryCapacity } : {}),
     equipment,
+    statuses,
     ...(player.profile ? { profile: structuredClone(player.profile) } : {}),
     ...(player.afterlife !== undefined ? { afterlife: player.afterlife ? structuredClone(player.afterlife) : null } : {}),
+    ...(realm ? { realm } : {}),
+    ...(appearance ? { appearance } : {}),
   };
 
   if (

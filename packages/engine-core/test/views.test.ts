@@ -190,6 +190,7 @@ test('getPlayerView：money、time、非 hidden 属性及 max、背包标记与�
       modifiers: [],
       tags: [],
       value: 0,
+      category: 'consumable',
       rarity: 'common',
     },
   ]);
@@ -216,6 +217,7 @@ test('getPlayerView：money、time、非 hidden 属性及 max、背包标记与�
     ],
     tags: [],
     value: 0,
+    category: 'equipment',
     rarity: 'common',
   });
 
@@ -260,6 +262,7 @@ test('getPlayerView：money、time、非 hidden 属性及 max、背包标记与�
       modifiers: [],
       tags: [],
       value: 0,
+      category: 'misc',
       rarity: 'common',
     },
   ]);

@@ -2,10 +2,16 @@ area:
   id: town
   name: 小镇
   description: 倚山临水的一处清幽江湖边镇。镇中青石长街纵横交错，老客栈、回春药铺与打铁铺烟火相望，市井平淡之下亦藏着旧年江湖遗事。
+  backdrop:
+    kind: town_square
+    intensity: 0.55
 rooms:
   - id: room.square
     name: 广场
     pos: { x: 0, y: 0 }
+    backdrop:
+      kind: town_square
+      intensity: 0.6
     description: 镇心是一片被岁月磨得发亮的青石广场，几株老槐树在微风里沙沙作响。北面客栈挑出的酒旗半卷半舒，东望则能看见斑驳的镇东城门，四方街巷由此向八方延展。
     descriptions:
       - when:
@@ -51,6 +57,18 @@ rooms:
             - text:
                 text: 古碑轻鸣一声，浅凹槽中缓缓浮现出“松风”二字真印！
                 style: important
+      - id: prop.square.board
+        name: 江湖演武告示牌
+        description: 镇中武林同道立于广场一侧的木牌，上面工工整整刻着武学境界晋升渠道、无拘束练功之法与伤病求医须知。
+        actions:
+          - id: read_roadmap
+            label: 查阅武道晋升指引
+            effects:
+              - addClue: clue.progression_guide
+              - startQuest: quest.martial_path
+              - text:
+                  text: 【武道晋升全览】① 武学阶梯：演练修习（免费无限次）与「潜能参悟」提升重数，跨越「初学乍练→初窥门径→略知一二→融会贯通→炉火纯青→登峰造极→返璞归真」七阶；② 境界突破：切磋/打桩/做任务攒「实战」与「潜能」，达标后在「人物」页闭关突破五重境界，可同步提升五维并解锁更高武学重数；③ 战损与求医：生死战力竭还魂会陷入 10 分钟「重伤虚弱」（全属性 -20%），可去西侧回春药铺找坐堂郎中花 30 两银子立即治好！
+                  style: important
     exits:
       - dir: 北
         to: room.inn
@@ -76,6 +94,9 @@ rooms:
   - id: room.inn
     name: 客栈
     pos: { x: 0, y: -1 }
+    backdrop:
+      kind: inn_lantern
+      intensity: 0.62
     description: 推开吱呀作响的木门，迎面扑来陈年花雕与炙肉的香气。大堂里几张八仙桌擦得油亮，柜台旁的兵器架与角落墙根都透着江湖过客留下的痕迹。
     exits:
       - dir: 南
@@ -94,10 +115,22 @@ rooms:
   - id: room.gate
     name: 城门
     pos: { x: 1, y: 0 }
+    backdrop:
+      kind: city_gate
+      intensity: 0.62
     description: 厚重的包铁木门半掩在青砖拱洞下，门外便是蜿蜒通向远山的官道。石阶旁似乎有先前行商匆忙落下的药瓶，晨风吹过扬起几缕尘烟。
+    descriptions:
+      - when:
+          flag: bandit_defeated
+        text: 城门外蒙面路霸已被击退，包铁木门敞向东方官道，远山松林间隐约可见一片开阔的演武石坪。
     exits:
       - dir: 西
         to: room.square
+      - dir: 东
+        to: room.outskirts
+        requires:
+          flag: bandit_defeated
+        blockedText: 蒙面路霸横刀挡在城门洞外：“想从镇东城门出去见世面，先接住我手里的鬼头单刀！”
     items:
       - item: item.pill
         count: 3
@@ -106,6 +139,9 @@ rooms:
   - id: room.pharmacy
     name: 回春药铺
     pos: { x: -1, y: 0 }
+    backdrop:
+      kind: medicine_hall
+      intensity: 0.58
     description: 尚未迈进门槛便闻到一室药草沉香，百子柜整整齐齐靠墙而立。桌案上晾着一叠浆洗干净的粗布行装，似是留给过路受伤侠客换洗之用。
     exits:
       - dir: 东
@@ -120,6 +156,9 @@ rooms:
   - id: room.street
     name: 青石长街
     pos: { x: 0, y: 1 }
+    backdrop:
+      kind: street_market
+      intensity: 0.58
     description: 街面两旁幌子低垂，茶饭摊与货郎担错落相接。老茶棚边总聚着些闲谈的镇民，听说书人拍响惊堂木讲述昔年武林旧闻。
     exits:
       - dir: 北
@@ -131,6 +170,9 @@ rooms:
   - id: room.smithy
     name: 铁匠铺
     pos: { x: 1, y: -1 }
+    backdrop:
+      kind: forge_ember
+      intensity: 0.62
     description: 炉火昼夜不熄，红彤彤的铁水映亮半间屋舍。墙角倚着几坯粗铁剑胎，风箱鼓荡与铁锤叮当声隔着两条街巷都能听见。
     exits:
       - dir: 西南
@@ -145,6 +187,9 @@ rooms:
   - id: room.well
     name: 古井院落
     pos: { x: -1, y: -1 }
+    backdrop:
+      kind: well_courtyard
+      intensity: 0.58
     description: 一方青苔斑驳的小院隐在客栈后侧，院心一口六角古井井沿已被井绳磨出深槽。井台边石缝里半埋着一块温润旧玉，也不知是哪位路人当年遗落。
     exits:
       - dir: 东南
@@ -176,6 +221,9 @@ rooms:
   - id: room.teahouse
     name: 松风茶寮
     pos: { x: 1, y: 1 }
+    backdrop:
+      kind: tea_pavilion
+      intensity: 0.62
     description: 几根竹柱搭成的露天茶寮背靠半坡老松，竹桌上摆着粗瓷茶壶。歇脚的行人多在此处凭栏听风，解乏润喉最是惬意。
     exits:
       - dir: 西北
@@ -187,7 +235,10 @@ rooms:
         count: 1
   - id: room.cellar
     name: 地窖
-    pos: { x: 0, y: 2 }
+    pos: { x: -1, y: 1 }
+    backdrop:
+      kind: cellar_vault
+      intensity: 0.65
     description: 顺着幽暗潮湿的石阶走下，一股陈年土腥味扑鼻而来。借着微光可见四壁砌着青砖，角落的木箱早已腐朽，唯有一枚铜器在尘埃间泛着冷光。
     exits:
       - dir: 上
@@ -218,3 +269,143 @@ rooms:
             - text:
                 text: 随着“青龙、白虎、朱雀”次第沉下，青砖暗格轰然弹开，你取得了一枚「松风旧令」！
                 style: important
+  - id: room.outskirts
+    name: 松风演武坪
+    pos: { x: 2, y: 0 }
+    backdrop:
+      kind: mountain_arena
+      intensity: 0.66
+    description: 出了镇东城门沿石径东行半里，豁然出现一方背倚苍松绝壁的青石演武场。坪心石柱上留着寸许深的剑痕，一位青衣老者正负手独立于松荫之下。
+    searchEffects:
+      - if:
+          cond:
+            flag: outskirts_searched
+          then:
+            - text: 山风穿过松林飒飒作响，试剑坪上的剑痕在日影下越发冷冽。
+          else:
+            - setFlag: outskirts_searched
+            - addStat:
+                stat: 潜能
+                amount: 10
+            - text:
+                text: 你循着演武坪石柱上的旧剑痕细心观摩，隐约悟得几分松风发力玄机（潜能 +10）！
+                style: important
+    exits:
+      - dir: 西
+        to: room.gate
+      - dir: 南
+        to: room.bamboo
+      - dir: 东
+        to: room.peak
+        requires:
+          any:
+            - realmAtLeast: realm.mastery
+            - flag: hermit_spar_won
+        blockedText: 山风如刃扑面而来！东去「松风绝顶」剑压森严，需突破至「登堂入室」或先在演武坪切磋胜过松风守山隐士方能登顶。
+    npcs:
+      - npc.hermit
+    props:
+      - id: prop.outskirts.sword_platform
+        name: 古松试剑石
+        description: 一块经历百年风霜的青灰试剑巨石，上面一道纵贯石面的剑痕至今隐隐带着凌厉剑意。
+        actions:
+          - id: comprehend
+            label: 参悟剑痕
+            effects:
+              - if:
+                  cond:
+                    flag: sword_stone_comprehended
+                  then:
+                    - text: 剑痕意韵你已尽数记在心头，唯有勤修多战方能化为己用。
+                  else:
+                    - setFlag: sword_stone_comprehended
+                    - addStat:
+                        stat: 实战
+                        amount: 12
+                    - addStat:
+                        stat: 潜能
+                        amount: 15
+                    - text:
+                        text: 你凝神细观石面剑痕起落轨迹，心中豁然明朗（实战 +12、潜能 +15）！
+                        style: important
+  - id: room.bamboo
+    name: 翠竹听风林
+    pos: { x: 2, y: 1 }
+    backdrop:
+      kind: bamboo_mist
+      intensity: 0.62
+    description: 演武坪南侧是一片幽深茂密的青翠竹林，微风拂过竹海发出沙沙涛声。林间空地竖着几排被前人劈砍出深痕的青竹练功桩，一位灰衣年轻剑客正坐在竹石上擦拭长剑。
+    searchEffects:
+      - if:
+          cond:
+            flag: bamboo_searched
+          then:
+            - text: 竹影婆娑，石凳上的剑意心得已被你全部记下。
+          else:
+            - setFlag: bamboo_searched
+            - addClue: clue.bamboo_secret
+            - addStat:
+                stat: 潜能
+                amount: 12
+            - text:
+                text: 你在青竹桩底部石缝中寻得半页前人批注的《竹林吐纳札记》（潜能 +12，已收入线索）！
+                style: important
+    exits:
+      - dir: 北
+        to: room.outskirts
+    npcs:
+      - npc.bamboo_swordsman
+    props:
+      - id: prop.bamboo.dummy
+        name: 青竹桩阵
+        description: 借山风摆动节奏错落而立的九根铁木青竹桩，最适合日常毫无拘束地磨砺拳脚兵刃准头与实战节奏。
+        actions:
+          - id: spar_dummy
+            label: 击桩磨砺（无次数限制）
+            effects:
+              - addStat:
+                  stat: 实战
+                  amount: 3
+              - addStat:
+                  stat: 潜能
+                  amount: 4
+              - text: 你踏步穿梭于摆动的青竹桩间，一口气连出十余招听风拆招之势，临敌手感渐熟（实战 +3、潜能 +4）！
+  - id: room.peak
+    name: 松风绝顶
+    pos: { x: 3, y: 0 }
+    backdrop:
+      kind: mystic_realm
+      intensity: 0.68
+    description: 登临千尺崖巅，云海在脚下翻涌，松风呼啸间仿佛有万剑齐鸣。山巅平台中央矗立着一通半人高的青石祖师剑碑，一道虚实难辨的孤高剑影正负剑静立于崖边。
+    exits:
+      - dir: 西
+        to: room.outskirts
+    npcs:
+      - npc.shadow_master
+    props:
+      - id: prop.peak.monument
+        name: 松风祖师剑碑
+        description: 刻满松风门历代绝学总纲的古碑，字体龙飞凤舞如剑划崖石，唯有高境武者方能从中参出深意。
+        actions:
+          - id: study_monument
+            label: 静坐参碑
+            effects:
+              - if:
+                  cond:
+                    flag: peak_monument_studied
+                  then:
+                    - text: 祖师剑碑真意已烙印丹田，余下全凭临敌印证。
+                  else:
+                    - setFlag: peak_monument_studied
+                    - addStat:
+                        stat: 实战
+                        amount: 30
+                    - addStat:
+                        stat: 潜能
+                        amount: 40
+                    - addStat:
+                        stat: 声望
+                        amount: 25
+                    - text:
+                        text: 你盘膝于松风绝顶静观祖师剑碑三刻，周身真气奔涌透体而出（实战 +30、潜能 +40、声望 +25）！
+                        style: important

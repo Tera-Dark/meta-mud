@@ -7,6 +7,7 @@ export interface SkillsPageProps {
   onEquip(skillId: string): void;
   onUnequip(slotId: string): void;
   onPractice(skillId: string): void;
+  onComprehend?(skillId: string): void;
 }
 
 const WEAPON_LABEL_MAP: Record<string, string> = {
@@ -28,15 +29,16 @@ export function SkillsPage({
   onEquip,
   onUnequip,
   onPractice,
+  onComprehend,
 }: SkillsPageProps) {
   return (
     <section className="panel-card skills-page" aria-label={title}>
       <div className="panel-head-row">
         <h2 className="panel-title">{title}</h2>
-        <span className="panel-subtitle">无限制切磋演练 · 随手兵刃相合</span>
+        <span className="panel-subtitle">无每日次数限制 · 演练与参悟双轨精进</span>
       </div>
 
-      {/* 当前兵刃与实战主武学横幅 */}
+      {/* 当前兵刃、实战主武学与潜能横幅 */}
       <div className="skills-banner">
         <div className="skills-banner-item">
           <span className="skills-banner-label">当前兵器</span>
@@ -49,11 +51,21 @@ export function SkillsPage({
           <span className="skills-banner-label">临敌施展</span>
           <strong>{skills.activeCombatSkillName ?? '基础拳脚'}</strong>
         </div>
+        {skills.comprehendResource && (
+          <div className="skills-banner-item">
+            <span className="skills-banner-label">
+              可用{skills.comprehendResource.statName}
+            </span>
+            <strong className="skills-banner-potential">
+              {skills.comprehendResource.value}
+            </strong>
+          </div>
+        )}
       </div>
 
       {/* 已激发武学槽位 */}
       <div className="skills-section">
-        <h3 className="skills-section-title">已激发槽位</h3>
+        <h3 className="skills-section-title">已装配武学槽（激发）</h3>
         {skills.slots.length === 0 ? (
           <p className="empty-hint">当前世界尚未开启武学槽位配置。</p>
         ) : (
@@ -75,7 +87,24 @@ export function SkillsPage({
                 {slot.skill ? (
                   <div className="skill-slot-body">
                     <strong className="skill-equipped-name">{slot.skill.name}</strong>
-                    <span className="skill-level-pill">第 {slot.skill.level} 重</span>
+                    <div className="skill-slot-pills">
+                      {slot.skill.tierName && (
+                        <span
+                          className="skill-tier-badge"
+                          style={
+                            slot.skill.tierColor
+                              ? {
+                                  color: slot.skill.tierColor,
+                                  borderColor: slot.skill.tierColor,
+                                }
+                              : undefined
+                          }
+                        >
+                          {slot.skill.tierName}
+                        </span>
+                      )}
+                      <span className="skill-level-pill">第 {slot.skill.level} 重</span>
+                    </div>
                   </div>
                 ) : (
                   <span className="empty-hint">暂未激发</span>
@@ -94,10 +123,15 @@ export function SkillsPage({
         ) : (
           <ul className="skill-learned-list">
             {skills.learned.map((skill) => {
+              const effectiveMax = skill.effectiveMaxLevel ?? skill.maxLevel;
+              const atCap = skill.level >= effectiveMax;
+              const atAbsoluteMax = skill.level >= skill.maxLevel;
               const xpRatio =
-                skill.nextXp > 0
-                  ? Math.min(100, Math.max(0, (skill.xp / skill.nextXp) * 100))
-                  : 100;
+                atCap
+                  ? 100
+                  : skill.nextXp > 0
+                    ? Math.min(100, Math.max(0, (skill.xp / skill.nextXp) * 100))
+                    : 100;
 
               return (
                 <li
@@ -116,13 +150,37 @@ export function SkillsPage({
                         rarityName={skill.rarityName}
                         rarityColor={skill.rarityColor}
                       />
+                      {skill.tierName && (
+                        <span
+                          className="skill-tier-badge"
+                          style={
+                            skill.tierColor
+                              ? {
+                                  color: skill.tierColor,
+                                  borderColor: skill.tierColor,
+                                }
+                              : undefined
+                          }
+                        >
+                          {skill.tierName}
+                        </span>
+                      )}
                       <span className="skill-slot-tag">{skill.slotName}</span>
                       <span className="skill-level-pill">
-                        Lv.{skill.level}/{skill.maxLevel}
+                        Lv.{skill.level}/{effectiveMax}
+                        {effectiveMax < skill.maxLevel ? `（满${skill.maxLevel}）` : ''}
                       </span>
                       {skill.equipped && (
-                        <span className="skill-active-badge">
-                          {skill.matchesCurrentWeapon ? '已激发 · 趁手' : '已激发 · 兵器不合'}
+                        <span
+                          className={
+                            skill.matchesCurrentWeapon
+                              ? 'skill-active-badge'
+                              : 'skill-active-badge skill-active-standby'
+                          }
+                        >
+                          {skill.matchesCurrentWeapon
+                            ? '已装配 · 趁手'
+                            : '已装配 · 需对应兵刃'}
                         </span>
                       )}
                     </div>
@@ -131,11 +189,29 @@ export function SkillsPage({
                       <button
                         type="button"
                         className="btn btn-sm"
-                        disabled={skill.level >= skill.maxLevel}
+                        disabled={atCap}
                         onClick={() => onPractice(skill.id)}
                       >
-                        {skill.level >= skill.maxLevel ? '已臻圆满' : '演练修习'}
+                        {atAbsoluteMax ? '已臻圆满' : atCap ? '境界已满' : '演练修习'}
                       </button>
+                      {skill.comprehend && onComprehend && (
+                        <button
+                          type="button"
+                          className="btn btn-sm btn-gold"
+                          disabled={atCap || !skill.comprehend.affordable}
+                          title={
+                            atCap
+                              ? '当前境界已修至上限'
+                              : !skill.comprehend.affordable
+                                ? `${skill.comprehend.statName}不足（需 ${skill.comprehend.cost}）`
+                                : `消耗 ${skill.comprehend.cost} 点${skill.comprehend.statName}，熟练度 +${skill.comprehend.xpGain}`
+                          }
+                          onClick={() => onComprehend(skill.id)}
+                        >
+                          {skill.comprehend.label}（-{skill.comprehend.cost}
+                          {skill.comprehend.statName}）
+                        </button>
+                      )}
                       {!skill.equipped ? (
                         <button
                           type="button"
@@ -158,6 +234,27 @@ export function SkillsPage({
 
                   <p className="skill-card-desc">{skill.description}</p>
 
+                  <div className="skill-tier-progress">
+                    <span className="skill-tier-bonus">
+                      当前造诣：{skill.tierName}
+                      {skill.tierPowerBonus > 0
+                        ? ` · 招式威力 +${Math.round(skill.tierPowerBonus * 100)}%`
+                        : ''}
+                    </span>
+                    {skill.nextTierName && skill.nextTierLevel && (
+                      <span className="skill-tier-next">
+                        第 {skill.nextTierLevel} 重晋升「{skill.nextTierName}」
+                      </span>
+                    )}
+                  </div>
+
+                  {skill.cappedByRealm && atCap && (
+                    <div className="skill-cap-notice">
+                      已达当前境界修习上限（{effectiveMax} 重），请前往人物页突破至「
+                      {skill.nextRealmName ?? '更高境界'}」后再行精进。
+                    </div>
+                  )}
+
                   <div className="skill-meta-row">
                     <span className="skill-req-tag">
                       适手兵器：{formatWeaponRequirement(skill.weaponTypes)}
@@ -167,7 +264,7 @@ export function SkillsPage({
                         <div className="skill-xp-fill" style={{ width: `${xpRatio}%` }} />
                       </div>
                       <span className="skill-xp-text">
-                        修为 {skill.xp}/{skill.nextXp}
+                        {atCap ? '已达上限' : `修为 ${skill.xp}/${skill.nextXp}`}
                       </span>
                     </div>
                   </div>

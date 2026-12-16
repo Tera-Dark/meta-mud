@@ -1,5 +1,8 @@
+import type { CSSProperties } from 'react';
 import type { OnboardingHighlight, RoomView } from '@mud/engine-core';
+import type { RoomTransitionInfo } from '../game/useRoomTransition';
 import { ItemTitle } from './ItemTitle';
+import { SceneBackdrop } from './SceneBackdrop';
 
 export type SelectedEntityKey = {
   kind: 'npc' | 'prop' | 'item';
@@ -10,6 +13,7 @@ export interface ScenePanelProps {
   room: RoomView;
   highlightTarget?: OnboardingHighlight;
   selectedEntity?: SelectedEntityKey;
+  roomTransition?: RoomTransitionInfo | null;
   onSelectEntity(target: { kind: 'npc' | 'prop' | 'item'; id: string }): void;
   onTake(itemId: string): void;
   terms?: Record<string, string>;
@@ -22,6 +26,7 @@ export function ScenePanel({
   room,
   highlightTarget,
   selectedEntity = null,
+  roomTransition = null,
   onSelectEntity,
   onTake,
   terms,
@@ -31,17 +36,39 @@ export function ScenePanel({
   const hasContent =
     room.npcs.length > 0 || room.props.length > 0 || room.items.length > 0;
 
+  const isEntering = Boolean(roomTransition && roomTransition.roomId === room.id);
+  const motionStyle: CSSProperties | undefined = isEntering
+    ? ({
+        '--move-x': `${roomTransition!.dx * 22}px`,
+        '--move-y': `${roomTransition!.dy * 16}px`,
+        '--move-scale': roomTransition!.kind === 'compass' ? '1' : '0.975',
+      } as CSSProperties)
+    : undefined;
+
   return (
     <section className="scene-tier-detail" aria-label="当前场景">
-      <div className="scene-title-block">
-        <div className="scene-title-row">
-          <h2 className="scene-title">{room.name}</h2>
-          <span className="scene-area-badge">{room.areaName}</span>
+      <SceneBackdrop backdrop={room.backdrop} />
+      <div
+        key={isEntering ? `${room.id}-${roomTransition!.seq}` : room.id}
+        className={
+          isEntering
+            ? 'scene-detail-motion scene-detail-enter'
+            : 'scene-detail-motion'
+        }
+        data-move-dir={
+          isEntering ? (roomTransition!.dir ?? 'teleport') : undefined
+        }
+        style={motionStyle}
+      >
+        <div className="scene-title-block">
+          <div className="scene-title-row">
+            <h2 className="scene-title">{room.name}</h2>
+            <span className="scene-area-badge">{room.areaName}</span>
+          </div>
+          <div className="scene-divider" aria-hidden="true" />
         </div>
-        <div className="scene-divider" aria-hidden="true" />
-      </div>
 
-      <p className="scene-desc">{room.description}</p>
+        <p className="scene-desc">{room.description}</p>
 
       {hasContent && (
         <div
@@ -172,6 +199,7 @@ export function ScenePanel({
           )}
         </div>
       )}
+      </div>
     </section>
   );
 }

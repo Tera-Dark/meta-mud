@@ -24,6 +24,7 @@ export const resolveAfterlifeCommand: CommandHandler = (cmd, ctx) => {
     if (typeof r.playerName === 'string') rebirth.playerName = r.playerName;
     if (typeof r.identity === 'string') rebirth.identity = r.identity;
     if (typeof r.originId === 'string') rebirth.originId = r.originId;
+    if (typeof r.appearanceId === 'string') rebirth.appearanceId = r.appearanceId;
     if (Array.isArray(r.talentIds)) {
       rebirth.talentIds = r.talentIds.filter(
         (id): id is string => typeof id === 'string',

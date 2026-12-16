@@ -73,7 +73,7 @@ export function StatsLifecycleEditor({ files, onChange }: StudioTabProps) {
             .filter((s) => s.kind === 'base' && s.id !== manifest.currencyStat)
             .slice(0, 4)
             .map((s) => ({ stat: String(s.id), min: 7, max: 15 })),
-          maxTalents: 2,
+          maxTalents: 1,
           origins: [
             {
               id: `origin.custom_${Date.now().toString(36)}`,
@@ -382,7 +382,7 @@ export function StatsLifecycleEditor({ files, onChange }: StudioTabProps) {
                     min={1}
                     max={6}
                     className="text-input"
-                    value={Number(birth.maxTalents ?? 2)}
+                    value={Number(birth.maxTalents ?? 1)}
                     onChange={(e) =>
                       updateBirth({ maxTalents: Math.max(1, Number(e.target.value) || 1) })
                     }

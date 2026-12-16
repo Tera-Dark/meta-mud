@@ -31,6 +31,10 @@ const KIND_LABELS: Record<RefCheck['kind'], string> = {
   dialogue: '对话',
   prop: '物件',
   skill: '技能',
+  realm: '境界',
+  appearance: '容貌',
+  status: '状态',
+  dungeon: '副本',
 };
 
 export interface WorldRegistries {
@@ -69,6 +73,7 @@ function hasId(
   registries: WorldRegistries,
   kind: RefCheck['kind'],
   id: string,
+  manifestData?: WorldManifest,
 ): boolean {
   switch (kind) {
     case 'room':
@@ -93,10 +98,24 @@ function hasId(
       return registries.props?.has(id) ?? false;
     case 'skill':
       return registries.skills?.has(id) ?? false;
+    case 'realm':
+      return (
+        manifestData?.progression?.realms.some((r) => r.id === id) ?? false
+      );
+    case 'appearance':
+      return manifestData?.appearances?.some((a) => a.id === id) ?? false;
+    case 'status':
+      return manifestData?.statusEffects?.some((s) => s.id === id) ?? false;
+    case 'dungeon':
+      return manifestData?.dungeons?.some((d) => d.id === id) ?? false;
   }
 }
 
-function hasAnyKnownId(registries: WorldRegistries, id: string): boolean {
+function hasAnyKnownId(
+  registries: WorldRegistries,
+  id: string,
+  manifestData?: WorldManifest,
+): boolean {
   return (
     registries.rooms.has(id) ||
     registries.items.has(id) ||
@@ -108,7 +127,11 @@ function hasAnyKnownId(registries: WorldRegistries, id: string): boolean {
     (registries.clues?.has(id) ?? false) ||
     (registries.quests?.has(id) ?? false) ||
     (registries.dialogues?.has(id) ?? false) ||
-    (registries.props?.has(id) ?? false)
+    (registries.props?.has(id) ?? false) ||
+    (manifestData?.appearances?.some((a) => a.id === id) ?? false) ||
+    (manifestData?.dungeons?.some((d) => d.id === id) ?? false) ||
+    (manifestData?.statusEffects?.some((s) => s.id === id) ?? false) ||
+    (manifestData?.idleActivities?.some((a) => a.id === id) ?? false)
   );
 }
 
@@ -141,10 +164,18 @@ export function checkCrossRefs(input: CrossRefInput): {
     kind: RefCheck['kind'],
     id: string,
   ): void => {
-    if (!hasManifest && (kind === 'stat' || kind === 'slot')) {
-      return;
-    }
-    if (!hasId(registries, kind, id)) {
+      if (
+        !hasManifest &&
+        (kind === 'stat' ||
+          kind === 'slot' ||
+          kind === 'realm' ||
+          kind === 'appearance' ||
+          kind === 'status' ||
+          kind === 'dungeon')
+      ) {
+        return;
+      }
+    if (!hasId(registries, kind, id, manifest?.data)) {
       errors.push({
         file,
         path,
@@ -302,6 +333,154 @@ export function checkCrossRefs(input: CrossRefInput): {
             );
           }
         }
+        if (opt.applyStatus) {
+          checkRef(
+            file,
+            formatPath([idx, 'applyStatus', 'status'], 'lifecycle.afterlife.reviveOptions'),
+            'status',
+            opt.applyStatus.status,
+          );
+        }
+      });
+    }
+
+    if (data.progression) {
+      data.progression.realms.forEach((realm, rIdx) => {
+        if (realm.costStats) {
+          for (const statId of Object.keys(realm.costStats)) {
+            checkRef(
+              file,
+              formatPath([rIdx, 'costStats', statId], 'progression.realms'),
+              'stat',
+              statId,
+            );
+          }
+        }
+        realm.modifiers?.forEach((mod, mIdx) => {
+          checkRef(
+            file,
+            formatPath([rIdx, 'modifiers', mIdx, 'stat'], 'progression.realms'),
+            'stat',
+            mod.stat,
+          );
+        });
+      });
+    }
+
+    if (data.skillSystem) {
+      if (data.skillSystem.comprehendStat !== undefined) {
+        checkRef(
+          file,
+          'skillSystem.comprehendStat',
+          'stat',
+          data.skillSystem.comprehendStat,
+        );
+      }
+      if (data.skillSystem.realmLevelCaps) {
+        for (const realmId of Object.keys(data.skillSystem.realmLevelCaps)) {
+          checkRef(
+            file,
+            formatPath([realmId], 'skillSystem.realmLevelCaps'),
+            'realm',
+            realmId,
+          );
+        }
+      }
+    }
+
+    if (data.statusEffects) {
+      data.statusEffects.forEach((st, sIdx) => {
+        st.modifiers?.forEach((mod, mIdx) => {
+          checkRef(
+            file,
+            formatPath([sIdx, 'modifiers', mIdx, 'stat'], 'statusEffects'),
+            'stat',
+            mod.stat,
+          );
+        });
+      });
+    }
+
+    if (data.dungeons) {
+      data.dungeons.forEach((dng, dIdx) => {
+        checkRef(file, formatPath([dIdx, 'areaId'], 'dungeons'), 'area', dng.areaId);
+        checkRef(
+          file,
+          formatPath([dIdx, 'entryRoom'], 'dungeons'),
+          'room',
+          dng.entryRoom,
+        );
+        if (dng.recommendedRealm !== undefined) {
+          checkRef(
+            file,
+            formatPath([dIdx, 'recommendedRealm'], 'dungeons'),
+            'realm',
+            dng.recommendedRealm,
+          );
+        }
+        if (dng.bossNpcId !== undefined) {
+          checkRef(
+            file,
+            formatPath([dIdx, 'bossNpcId'], 'dungeons'),
+            'npc',
+            dng.bossNpcId,
+          );
+        }
+        if (dng.unlockAppearanceId !== undefined) {
+          checkRef(
+            file,
+            formatPath([dIdx, 'unlockAppearanceId'], 'dungeons'),
+            'appearance',
+            dng.unlockAppearanceId,
+          );
+        }
+      });
+    }
+
+    if (data.idleActivities) {
+      data.idleActivities.forEach((act, aIdx) => {
+        act.allowedRooms?.forEach((roomId, rIdx) => {
+          checkRef(
+            file,
+            formatPath([aIdx, 'allowedRooms', rIdx], 'idleActivities'),
+            'room',
+            roomId,
+          );
+        });
+        if (act.recommendedRoom !== undefined) {
+          checkRef(
+            file,
+            formatPath([aIdx, 'recommendedRoom'], 'idleActivities'),
+            'room',
+            act.recommendedRoom,
+          );
+        }
+        if (act.rewards.stats) {
+          for (const statId of Object.keys(act.rewards.stats)) {
+            checkRef(
+              file,
+              formatPath([aIdx, 'rewards', 'stats', statId], 'idleActivities'),
+              'stat',
+              statId,
+            );
+          }
+        }
+        if (act.rewards.skillXp?.skillId !== undefined) {
+          checkRef(
+            file,
+            formatPath([aIdx, 'rewards', 'skillXp', 'skillId'], 'idleActivities'),
+            'skill',
+            act.rewards.skillXp.skillId,
+          );
+        }
+        act.rewards.dropTable?.forEach((drop, drIdx) => {
+          checkRef(
+            file,
+            formatPath([aIdx, 'rewards', 'dropTable', drIdx, 'item'], 'idleActivities'),
+            'item',
+            drop.item,
+          );
+        });
       });
     }
 
@@ -325,7 +504,7 @@ export function checkCrossRefs(input: CrossRefInput): {
     }
 
     for (const [oldId, targetId] of Object.entries(data.idRenames)) {
-      if (!hasAnyKnownId(registries, targetId)) {
+      if (!hasAnyKnownId(registries, targetId, data)) {
         warnings.push({
           file,
           path: formatPath([oldId], 'idRenames'),

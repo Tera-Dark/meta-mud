@@ -10,7 +10,13 @@ import type { EffectContext } from '../engine/context';
 import { requirePlayer, requireRoom } from '../engine/events';
 import { nextRandom, type RngHolder } from '../rng';
 import type { PlayerOriginProfile, PlayerState } from '../state/types';
+import {
+  resolveInitialAppearance,
+  resolveInitialRealmId,
+} from './progression';
 import { getStatMax } from './stats';
+import { applyPlayerStatus } from './status';
+import { stopIdleActivity } from './idle';
 
 export interface BirthRollResult {
   stats: Record<Id, number>;
@@ -26,6 +32,7 @@ export interface RebirthInput {
   originId?: Id;
   talentIds?: Id[];
   rolledStats?: Record<Id, number>;
+  appearanceId?: Id;
 }
 
 /**
@@ -138,7 +145,7 @@ export function resolveBirthSelection(
     ? birth?.origins?.find((o) => o.id === opts.originId)
     : undefined;
 
-  const maxTalents = birth?.maxTalents ?? 2;
+  const maxTalents = birth?.maxTalents ?? 1;
   const pickedTalents: BirthTalentDef[] = [];
   const seenTalentIds = new Set<Id>();
   for (const tid of opts.talentIds ?? []) {
@@ -250,6 +257,9 @@ export function enterAfterlife(
   killerName?: string,
 ): void {
   const player = requirePlayer(ctx.state, ctx.playerId);
+  if (player.activeIdle) {
+    stopIdleActivity(ctx, 'afterlife');
+  }
   const currentRoom = requireRoom(ctx.bundle, player.room);
   const realmName =
     ctx.bundle.manifest.lifecycle?.afterlife?.realmName ?? '幽冥境';
@@ -391,6 +401,36 @@ export function resolveAfterlifeChoice(
         `一缕幽魂还归阳身，你于「${destRoom.name}」苏醒重生。`,
       style: 'important',
     });
+
+    if (option.applyStatus) {
+      applyPlayerStatus(
+        ctx,
+        option.applyStatus.status,
+        option.applyStatus.durationTicks,
+      );
+    }
+
+    const latestAfterRevive = requirePlayer(ctx.state, ctx.playerId);
+    for (const app of ctx.bundle.manifest.appearances ?? []) {
+      if (
+        app.category === 'special' &&
+        !latestAfterRevive.unlockedAppearances?.includes(app.id) &&
+        app.unlockIf &&
+        ctx.check(app.unlockIf)
+      ) {
+        ctx.emit({
+          type: 'appearanceUnlocked',
+          playerId: ctx.playerId,
+          appearanceId: app.id,
+        });
+        ctx.emit({
+          type: 'log',
+          playerId: ctx.playerId,
+          text: `经历生死轮回，你解锁了全新容貌：「${app.name}」！`,
+          style: 'important',
+        });
+      }
+    }
     return undefined;
   }
 
@@ -466,6 +506,13 @@ export function resolveAfterlifeChoice(
     }
   }
 
+  const initialRealmId = resolveInitialRealmId(ctx.bundle);
+  const initialAppearance = resolveInitialAppearance(
+    ctx.bundle,
+    rebirth?.appearanceId ?? player.appearanceId,
+    player.unlockedAppearances,
+  );
+
   ctx.emit({
     type: 'playerReincarnated',
     playerId: ctx.playerId,
@@ -478,6 +525,13 @@ export function resolveAfterlifeChoice(
     skills,
     equippedSkills,
     profile: resolved.profile,
+    ...(initialRealmId ? { realmId: initialRealmId } : {}),
+    ...(initialAppearance.appearanceId
+      ? { appearanceId: initialAppearance.appearanceId }
+      : {}),
+    ...(initialAppearance.unlockedAppearances.length > 0
+      ? { unlockedAppearances: initialAppearance.unlockedAppearances }
+      : {}),
   });
 
   const destRoom = requireRoom(ctx.bundle, targetRoom);

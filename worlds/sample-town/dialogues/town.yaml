@@ -7,11 +7,17 @@ dialogues:
         text: 客官请了！今儿个想打尖还是打听些镇上的江湖消息？
         choices:
           - id: ask_rumor
-            text: 听说这镇上藏着一桩旧年秘闻？
+            text: 听说这镇上藏着一桩旧镇秘闻？
             effects:
               - startQuest: quest.old_secret
               - addClue: clue.waiter_rumor
             next: rumor_detail
+          - id: ask_progression
+            text: 初涉江湖，请问武学与境界该如何一步步晋升？
+            effects:
+              - addClue: clue.progression_guide
+              - startQuest: quest.martial_path
+            next: progression_tip
           - id: ask_gear
             text: 镇上哪里能备齐火折子与长绳？
             next: gear_tip
@@ -32,6 +38,12 @@ dialogues:
         choices:
           - id: end_gear
             text: 记下了，告辞
+      - id: progression_tip
+        speaker: 店小二
+        text: 客官算问对人了！晋升分两条路：① 在「武学」页无限制「演练」或花潜能「参悟」把招式重数练高，跨入初窥门径等七阶；② 切磋或去镇外竹林打桩积攒「实战」与「潜能」，达标后在「人物」页闭关突破五大武道境界！若生死战失手陷入「重伤虚弱」，记得赶紧去西街找坐堂郎中花银救治！
+        choices:
+          - id: end_prog
+            text: 原来如此，心里有底了！
 
   - id: dlg.storyteller
     start: root
@@ -94,6 +106,27 @@ dialogues:
         speaker: 坐堂郎中
         text: 少侠气色尚可，行走江湖切莫仗着年轻耗损元气，药铺里粗布衣衫与草药尽可取用。
         choices:
+          - id: cure_weakness_dlg
+            text: 前辈救命！我正陷「重伤虚弱」，请速替我施针诊治（需 30 两，相识半价）
+            visibleIf:
+              hasStatus: status.weakened
+            effects:
+              - if:
+                  cond:
+                    stat:
+                      stat: 银两
+                      gte: 30
+                  then:
+                    - addStat:
+                        stat: 银两
+                        amount: -30
+                    - clearStatus: status.weakened
+                    - addStat:
+                        stat: 气血
+                        amount: 80
+                  else:
+                    - text: 老郎中叹道：“根治重伤虚弱需抓几味名贵参药，随身至少备够 30 两银子（或先打好关系半价）。”
+            next: bye_cured
           - id: pulse
             text: 请郎中顺便替我调理一下气息
             effects:
@@ -103,3 +136,75 @@ dialogues:
               - text: 老郎中替你搭脉理气，你顿觉神清气爽，气血恢复了少许。
           - id: bye
             text: 晚辈记下了
+      - id: bye_cured
+        speaker: 坐堂郎中
+        text: 老夫已尽力施针拔毒，今后遇强敌切记量力而行、留够金创药再上阵。
+        choices:
+          - id: ok_cured
+            text: 谢过郎中救命之恩！
+
+  - id: dlg.hermit
+    start: root
+    nodes:
+      - id: root
+        speaker: 松风守山隐士
+        text: 山风清寂，小友能击退镇外宵小来到此坪，倒也算有几分武道锐气。不知寻老夫何事？
+        choices:
+          - id: present_medallion
+            text: 在下寻得「松风旧令」，特来求见前辈
+            visibleIf:
+              hasItem: item.medallion
+            effects:
+              - setFlag: medallion_verified
+              - startQuest: quest.songfeng_legacy
+              - advanceQuest:
+                  quest: quest.songfeng_legacy
+                  stage: stage_realm
+            next: medallion_accepted
+          - id: ask_realm
+            text: 请问江湖中「武道境界」该如何晋升？
+            effects:
+              - startQuest: quest.songfeng_legacy
+            next: realm_explain
+          - id: leave
+            text: 晚辈先行退下演武
+      - id: medallion_accepted
+        speaker: 松风守山隐士
+        text: 确是故人遗留之物！既承此令，先将自身实战磨砺至 20 点并在人物界面突破「小有所成」，再回此坪与老夫正式试剑！
+        choices:
+          - id: ok_legacy
+            text: 晚辈谨记前辈教诲，这便去勤加历练
+      - id: realm_explain
+        speaker: 松风守山隐士
+        text: 切磋实战可积淀临敌经验与潜能；待实战火候与历练达标，在「人物」界面运功闭关突破境界，气血内力与四维便会脱胎换骨。
+        choices:
+          - id: ok_realm
+            text: 多谢前辈指点迷津
+
+  - id: dlg.bamboo
+    start: root
+    nodes:
+      - id: root
+        speaker: 沈青崖
+        text: 这片翠竹林地气清冽，又有前人立下的青竹桩阵，无论练功还是试剑都再合适不过。
+        choices:
+          - id: ask_training
+            text: 在这竹林该如何高效打磨武学与实战？
+            next: train_detail
+          - id: ask_peak
+            text: 听说演武坪再往东就是「松风绝顶」？
+            next: peak_detail
+          - id: leave
+            text: 先去试两手青竹桩
+      - id: train_detail
+        speaker: 沈青崖
+        text: 镇上店小二、说书人与老铁匠皆可反复切磋练手，这边的「青竹桩阵」也没有次数限制；积攒够实战与潜能，先突破「小有所成」和「登堂入室」，武学便能参悟到四重以上十余招！
+        choices:
+          - id: ok_train
+            text: 受益匪浅，多谢沈兄
+      - id: peak_detail
+        speaker: 沈青崖
+        text: 不错！绝顶剑影威力极大，须配精铁长剑或牛皮护心甲、再备足金创药方才稳妥，胜出后可得松风镇派古剑「青霜」。
+        choices:
+          - id: ok_peak
+            text: 记下了，待实力大成定去闯山

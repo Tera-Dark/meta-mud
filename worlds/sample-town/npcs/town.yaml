@@ -26,6 +26,8 @@ npcs:
           price: 8
         - item: item.torch
           price: 12
+        - item: item.pouch
+          price: 60
     actions:
       - id: gossip
         label: 打听风闻
@@ -57,6 +59,24 @@ npcs:
           power: 1.05
           anim: kick
           text: 店小二借着桌凳势头，斜飞一脚试探下盘！
+        - id: waiter_charge
+          name: 托盘旋风脚
+          type: active
+          power: 1.45
+          cost: 12
+          cooldown: 3
+          chargeTurns: 1
+          interruptThreshold: 12
+          anim: kick
+          text: 店小二借桌台一蹬凌空旋身，这一脚来势汹汹！
+      onDefeat:
+        - addStat:
+            stat: 实战
+            amount: 8
+        - addStat:
+            stat: 潜能
+            amount: 8
+        - text: 店小二笑着退开收招：“客官好身手，这一番比划令您临敌颇有进益（实战 +8、潜能 +8）！”
 
   - id: npc.doctor
     name: 坐堂郎中
@@ -79,6 +99,52 @@ npcs:
         - item: item.tea
           price: 8
     actions:
+      - id: cure_weakness
+        label: 诊治重伤虚弱（30两）
+        visibleIf:
+          hasStatus: status.weakened
+        effects:
+          - if:
+              cond:
+                npcAffinity:
+                  npc: npc.doctor
+                  gte: 15
+              then:
+                - if:
+                    cond:
+                      stat:
+                        stat: 银两
+                        gte: 15
+                    then:
+                      - addStat:
+                          stat: 银两
+                          amount: -15
+                      - clearStatus:
+                          status: status.weakened
+                          message: 老郎中感念旧情仅收半价 15 两诊金，行针落穴片刻后你经脉畅通，「重伤虚弱」彻底痊愈！
+                      - addStat:
+                          stat: 气血
+                          amount: 80
+                    else:
+                      - text: 与郎中相识虽可半价优待，但仍需 15 两银子诊金。
+              else:
+                - if:
+                    cond:
+                      stat:
+                        stat: 银两
+                        gte: 30
+                    then:
+                      - addStat:
+                          stat: 银两
+                          amount: -30
+                      - clearStatus:
+                          status: status.weakened
+                          message: 你付给坐堂郎中 30 两诊金，老郎中银针三落辅以培元汤药，将你体内震伤尽数化去，「重伤虚弱」痊愈（气血 +80）！
+                      - addStat:
+                          stat: 气血
+                          amount: 80
+                    else:
+                      - text: 根治「重伤虚弱」需 30 两银子（若与郎中交好至相识以上可享半价 15 两），你随身银两不足。
       - id: heal_pulse
         label: 把脉调息
         effects:
@@ -150,10 +216,25 @@ npcs:
           - randomBranch:
               - weight: 1
                 effects:
-                  - text: 说书先生醒木一拍：“却说当年松风门少主单剑入幽谷，全凭掌中半枚旧令勘破机关……”
+                  - text: 说书先生醒木一拍：“却说当年松风门少主单剑入幽谷，全凭掌中旧令勘破四象暗格……”
               - weight: 1
                 effects:
-                  - text: 说书先生摇扇轻叹：“江湖路远，兵刃固然要紧，根骨气血与身边人的交情，往往比宝剑更救命。”
+                  - text: 说书先生摇扇轻叹：“江湖路远，神兵固然锋利，但自身境界与经脉气血才是安身立命之本。”
+              - weight: 1
+                effects:
+                  - text: 说书先生压低折扇：“听说镇东城门外那片苍松演武坪上，至今还守着一位深藏不露的松风旧客！”
+          - if:
+              cond:
+                not:
+                  flag: storyteller_first_tale
+              then:
+                - setFlag: storyteller_first_tale
+                - addStat:
+                    stat: 潜能
+                    amount: 5
+                - text:
+                    text: 你听得入神，对武林掌故多了一分领悟（潜能 +5）。
+                    style: system
     gifts:
       - item: item.tea
         delta: 10
@@ -190,6 +271,14 @@ npcs:
           cooldown: 2
           anim: flurry
           text: 说书先生连敲三记韵拍，尺影点点罩向周身！
+      onDefeat:
+        - addStat:
+            stat: 实战
+            amount: 12
+        - addStat:
+            stat: 潜能
+            amount: 12
+        - text: 说书先生收扇拱手：“好快的身法！跟年轻人过招果然受益匪浅（实战 +12、潜能 +12）。”
 
   - id: npc.blacksmith
     name: 老铁匠
@@ -209,6 +298,8 @@ npcs:
       items:
         - item: item.iron_sword
           price: 120
+        - item: item.armor_leather
+          price: 85
         - item: item.sabre
           price: 45
         - item: item.staff
@@ -234,8 +325,14 @@ npcs:
                 - addStat:
                     stat: 臂力
                     amount: 1
+                - addStat:
+                    stat: 实战
+                    amount: 5
+                - addStat:
+                    stat: 潜能
+                    amount: 10
                 - text:
-                    text: 老铁匠喝彩一声，递过八十斤重的铁锤指点你沉肩坠肘、吐气发力！你的【臂力】永久提升了 1 点！
+                    text: 老铁匠喝彩一声，递过八十斤重的铁锤指点你沉肩坠肘、吐气发力！你的【臂力】永久提升了 1 点（实战 +5、潜能 +10）！
                     style: important
     useItem:
       - item: item.jade
@@ -244,6 +341,13 @@ npcs:
           - addClue: clue.jade_origin
           - text:
               text: 老铁匠接过旧玉佩对着炉火仔细端详：“好成色！这云纹分明是松风门故物，地窖里的旧令或许正与它相配。”
+              style: important
+      - item: item.medallion
+        consume: false
+        effects:
+          - addClue: clue.hermit_legacy
+          - text:
+              text: 老铁匠双手接过「松风旧令」，神色肃然道：“竟真是此令！东城门外半里地便是旧年松风演武坪，击退路霸出镇向东，那位守山隐士定会见你。”
               style: important
     gifts:
       - item: item.wine
@@ -281,8 +385,17 @@ npcs:
           cooldown: 3
           chargeTurns: 1
           interruptThreshold: 18
+          interruptBonus: 1.4
           anim: heavy
           text: 老铁匠怒喝一声，八斤锻锤蓄足千钧力道猛然砸落！
+      onDefeat:
+        - addStat:
+            stat: 实战
+            amount: 18
+        - addStat:
+            stat: 潜能
+            amount: 16
+        - text: 老铁匠大笑着竖起大拇指：“不错不错，有两下子！你这把筋骨可算经得起敲打（实战 +18、潜能 +16）！”
 
   - id: npc.bandit
     name: 蒙面路霸
@@ -327,6 +440,12 @@ npcs:
           anim: heavy
           text: 路霸积蓄毕生狠劲，鬼头大刀携狂风之势迎头劈下！
       onDefeat:
+        - addStat:
+            stat: 实战
+            amount: 20
+        - addStat:
+            stat: 潜能
+            amount: 15
         - if:
             cond:
               not:
@@ -336,9 +455,463 @@ npcs:
               - addStat:
                   stat: 银两
                   amount: 50
+              - addStat:
+                  stat: 声望
+                  amount: 10
               - giveItem:
                   item: item.wine
                   count: 1
               - text:
-                  text: 蒙面路霸丢下刀抱拳退开：“好功夫！这五十两银子与一坛十年花雕算作赔礼！”
+                  text: 蒙面路霸捂着胸口连退三步，手中鬼头刀哐当坠地，留下五十两银子与一坛十年花雕狼狈窜入草莽——镇东城门外道路终于畅通（实战 +20、潜能 +15、声望 +10）！
                   style: important
+            else:
+              - text: 蒙面路霸招架不住再度败退（实战 +20、潜能 +15）。
+
+  - id: npc.hermit
+    name: 松风守山隐士
+    title: 松风别院旧守
+    role: 隐世剑客
+    description: 一袭青灰道袍、须发微霜的老剑客，常年独坐镇外苍松演武坪，手中三尺青锋虽已归鞘，眉宇间自有一股渊渟岳峙的宗师气度。
+    greetings:
+      - when:
+          questStatus:
+            quest: quest.songfeng_legacy
+            status: completed
+        text: 松风传薪不断，好！{player.name}小友剑意初成，足可放眼更广阔的江湖天地。
+      - when:
+          hasItem: item.medallion
+        text: 哦？小友怀中似有故友气息……莫非是寻回了昔年的松风旧令？
+      - text: 山门清冷，寻常行人莫近；小友若怀松风信物或有切磋之意，不妨上前一叙。
+    dialogue: dlg.hermit
+    useItem:
+      - item: item.medallion
+        consume: false
+        effects:
+          - setFlag: medallion_verified
+          - startQuest: quest.songfeng_legacy
+          - advanceQuest:
+              quest: quest.songfeng_legacy
+              stage: stage_realm
+          - text:
+              text: 守山隐士接过「松风旧令」细细摩挲：“果然是它！既有此令在手，待你境界步入「小有所成」便再来演武坪与我试剑！”
+              style: important
+    actions:
+      - id: sword_guidance
+        label: 请教松风剑意
+        requires:
+          realmAtLeast: realm.adept
+        blockedText: 守山隐士微微摇头：“你此刻根基尚浅，待境界修至「小有所成」，再来领悟松风高阶剑意不迟。”
+        effects:
+          - if:
+              cond:
+                flag: hermit_guided
+              then:
+                - text: 隐士含笑颔首：“剑意已倾囊相授，接下来全凭自己苦练与实战印证。”
+              else:
+                - setFlag: hermit_guided
+                - addStat:
+                    stat: 潜能
+                    amount: 25
+                - addStat:
+                    stat: 实战
+                    amount: 15
+                - text:
+                    text: 守山隐士随手折松枝演剑三式，点破你招架间的破绽（实战 +15、潜能 +25）！
+                    style: important
+    gifts:
+      - item: item.tea
+        delta: 12
+        response: 守山隐士接过清茶浅啜一口：“山松配清茶，风雅甚合我意。”
+      - item: item.wine
+        delta: 18
+        response: 守山隐士开怀朗笑：“好一口十年花雕，竟能在这荒山松坪饮此佳酿！”
+    combat:
+      hp: 210
+      energy: 140
+      attack: 22
+      defense: 11
+      dodge: 9
+      weaponType: sword
+      weaponName: 松风青锋剑
+      skillName: 松风绝尘剑法
+      sparAllowed: true
+      moves:
+        - id: hermit_pierce
+          name: 松涛迎客
+          power: 1.1
+          anim: thrust
+          text: 守山隐士剑脊轻颤，青锋破风直指你中宫破绽！
+        - id: hermit_flurry
+          name: 听松三叠
+          power: 1.25
+          anim: flurry
+          text: 老剑客手腕微抖，剑影如千重松浪接连罩来！
+        - id: hermit_charge
+          name: 苍松挂月
+          type: active
+          power: 1.85
+          cost: 28
+          cooldown: 3
+          chargeTurns: 1
+          interruptThreshold: 24
+          anim: slash
+          text: 守山隐士气贯长虹，松风剑光如月轮倒挂倾泻而下！
+      onDefeat:
+        - setFlag: hermit_spar_won
+        - addStat:
+            stat: 实战
+            amount: 35
+        - addStat:
+            stat: 潜能
+            amount: 35
+        - addStat:
+            stat: 声望
+            amount: 20
+        - if:
+            cond:
+              questStatus:
+                quest: quest.songfeng_legacy
+                status: active
+            then:
+              - completeQuest: quest.songfeng_legacy
+        - text:
+            text: 守山隐士收剑归鞘抚掌大笑：“后生可畏！松风一脉，今日总算得见传人（实战 +35、潜能 +35、声望 +20）！”
+            style: important
+
+  - id: npc.bamboo_swordsman
+    name: 沈青崖
+    title: 竹林游侠
+    role: 磨剑客
+    description: 一袭灰衣负剑而坐的青年剑客，每日在这片翠竹林中借风练剑、削竹为桩，说话颇为爽利。
+    greetings:
+      - when:
+          flag: bamboo_swordsman_won
+        text: 竹林风急，你的剑势比起初见时又稳了不少！想找人喂招只管开口。
+      - text: 莫要总挤在广场与客栈打转，竹林里的「青竹桩阵」最适合敞开手脚无限磨砺实战！
+    dialogue: dlg.bamboo
+    shop:
+      sellRate: 0.5
+      items:
+        - item: item.manual_sword_adv
+          price: 75
+        - item: item.pill
+          price: 15
+    gifts:
+      - item: item.wine
+        delta: 15
+        response: 沈青崖接过酒坛痛饮一口：“在竹林吹风喝花雕，实乃江湖一大快事！”
+    combat:
+      hp: 165
+      energy: 110
+      attack: 18
+      defense: 8
+      dodge: 8
+      weaponType: sword
+      weaponName: 青竹长剑
+      skillName: 听竹回风剑
+      sparAllowed: true
+      moves:
+        - id: bamboo_slash
+          name: 削竹分风
+          power: 1.08
+          anim: slash
+          text: 沈青崖腕底一抖，青锋贴着竹影直削中路！
+        - id: bamboo_flurry
+          name: 万竿摇翠
+          power: 1.18
+          anim: flurry
+          text: 剑影如竹叶纷飞连刺三记，虚实莫测！
+        - id: bamboo_charge
+          name: 听竹回风剑
+          type: active
+          power: 1.75
+          cost: 22
+          cooldown: 3
+          chargeTurns: 1
+          interruptThreshold: 20
+          anim: thrust
+          text: 沈青崖借风蓄势一剑点出，剑风啸如竹海翻涌！
+      onDefeat:
+        - setFlag: bamboo_swordsman_won
+        - addStat:
+            stat: 实战
+            amount: 25
+        - addStat:
+            stat: 潜能
+            amount: 25
+        - addStat:
+            stat: 声望
+            amount: 10
+        - text:
+            text: 沈青崖退开收剑笑道：“漂亮！招式间已有竹林飒飒之韵（实战 +25、潜能 +25、声望 +10）！”
+            style: important
+
+  - id: npc.shadow_master
+    name: 松风剑影
+    title: 绝顶试炼之影
+    role: 宗师试炼
+    description: 萦绕于祖师剑碑前的一道凛冽剑意虚影，虽非血肉之躯，出招却蕴含松风门全盛时期的绝顶法度。
+    greetings:
+      - when:
+          flag: shadow_master_defeated
+        text: 剑影微颔，似已认可你这位后辈传人，若仍想验证极限可随时再战。
+      - text: 嗡鸣一声，石碑前的苍青剑影缓缓举起三尺剑芒，邀你一试平生所学！
+    combat:
+      hp: 290
+      energy: 180
+      attack: 28
+      defense: 14
+      dodge: 11
+      weaponType: sword
+      weaponName: 苍青剑芒
+      skillName: 九霄松风剑意
+      sparAllowed: true
+      hostile: true
+      moves:
+        - id: shadow_pierce
+          name: 绝顶穿云
+          power: 1.15
+          anim: thrust
+          text: 剑影一闪欺近身前，寒芒直射眉心虚门！
+        - id: shadow_flurry
+          name: 松涛万壑
+          power: 1.3
+          anim: flurry
+          text: 漫天剑气交织成网，声势夺人心魄！
+        - id: shadow_charge
+          name: 九霄松风斩
+          type: active
+          power: 2.05
+          cost: 30
+          cooldown: 3
+          chargeTurns: 1
+          interruptThreshold: 28
+          interruptBonus: 1.5
+          anim: heavy
+          text: 万千松风剑气聚于一点当空劈落，如九霄落雷！
+      onDefeat:
+        - addStat:
+            stat: 实战
+            amount: 50
+        - addStat:
+            stat: 潜能
+            amount: 60
+        - addStat:
+            stat: 声望
+            amount: 35
+        - if:
+            cond:
+              not:
+                flag: shadow_master_defeated
+            then:
+              - setFlag: shadow_master_defeated
+              - giveItem: item.frost_sword
+              - text:
+                  text: 绝顶剑影轰然化作清风散去，剑碑旁石匣弹开，现出松风秘宝「青霜古剑」（实战 +50、潜能 +60、声望 +35）！
+                  style: important
+            else:
+              - text: 你再次印证宗师剑意（实战 +50、潜能 +60、声望 +35）！
+
+  - id: npc.dt_monk_guard
+    name: 破戒武僧
+    title: 古刹外院守卫
+    role: 秘境守卫
+    description: 身披破烂灰袍、提着齐眉镔铁棍的壮硕武僧，双目浑浊发红，正守在古刹长廊之中拦阻闯入者。
+    greetings:
+      - when:
+          flag: dt_guard_defeated
+        text: 破戒武僧抱棍单膝跪地喘息，长廊北去的路已再无阻碍。
+      - text: “阿弥陀佛……闲杂人等止步长廊，想进正殿先吃我三棍再说！”
+    combat:
+      hp: 135
+      energy: 90
+      attack: 16
+      defense: 6
+      dodge: 4
+      weaponType: staff
+      weaponName: 镔铁戒棍
+      skillName: 罗汉降魔棍
+      sparAllowed: false
+      hostile: true
+      moves:
+        - id: monk_sweep
+          name: 横扫山门
+          power: 1.08
+          anim: sweep
+          text: 破戒武僧沉腰喝道，镔铁棍带着恶风横扫下盘！
+        - id: monk_smash
+          name: 怒目降魔
+          type: active
+          power: 1.55
+          cost: 20
+          cooldown: 3
+          chargeTurns: 1
+          interruptThreshold: 18
+          anim: heavy
+          text: 武僧高举戒棍猛地砸落，震得砖石嗡嗡作响！
+      onDefeat:
+        - setFlag: dt_guard_defeated
+        - addStat:
+            stat: 实战
+            amount: 14
+        - addStat:
+            stat: 潜能
+            amount: 10
+        - giveItem:
+            item: item.zen_beads
+            count: 1
+        - text:
+            text: 破戒武僧跌退靠墙，长廊深处大门豁然洞开（实战 +14、潜能 +10，拾得「古刹檀木念珠」）！
+            style: important
+
+  - id: npc.dt_abbot_shadow
+    name: 枯荣禅影
+    title: 古刹大殿执念
+    role: 秘境首领
+    description: 端坐大殿残破莲台前的一缕古老禅修武意，袖袍无风自动，掌风间兼具枯荣轮转之力。
+    greetings:
+      - text: 莲台微亮，那道苍老虚影缓缓起身合十：“既有缘踏足此殿，请赐招吧。”
+    combat:
+      hp: 185
+      energy: 130
+      attack: 20
+      defense: 9
+      dodge: 6
+      weaponType: unarmed
+      weaponName: 枯荣掌风
+      skillName: 大慈悲般若掌
+      sparAllowed: false
+      hostile: true
+      moves:
+        - id: abbot_palm
+          name: 枯木逢春
+          power: 1.12
+          anim: palm
+          text: 枯荣禅影一掌拍出，掌势先柔后刚直透胸臆！
+        - id: abbot_flurry
+          name: 八方禅音
+          power: 1.24
+          anim: flurry
+          text: 掌影重叠如莲瓣绽放，连绵罩住退路！
+        - id: abbot_charge
+          name: 般若金钟破
+          type: active
+          power: 1.8
+          cost: 26
+          cooldown: 3
+          chargeTurns: 1
+          interruptThreshold: 22
+          anim: heavy
+          text: 金色禅芒骤亮，禅影双掌齐推震出滚滚気浪！
+      onDefeat:
+        - setFlag: dt_boss_defeated
+        - addStat:
+            stat: 实战
+            amount: 24
+        - addStat:
+            stat: 潜能
+            amount: 20
+        - text:
+            text: 枯荣禅影双手合十化作一缕青烟散去，你清除了荒村古刹秘境的执念（实战 +24、潜能 +20）！
+            style: important
+
+  - id: npc.ds_sword_puppet
+    name: 青铜剑傀
+    title: 剑阵机关护法
+    role: 秘境守卫
+    description: 以玄铁与青铜铸就的高大傀儡剑士，胸口镶着一块微亮青石核心，手握重剑严守寒潭剑阵通道。
+    greetings:
+      - when:
+          flag: ds_puppet_defeated
+        text: 青铜剑傀已关节卡死垂剑静止，再无阻拦。
+      - text: 齿轮喀喀作响，青铜剑傀举剑指向前路，剑锋冷寒！
+    combat:
+      hp: 225
+      energy: 150
+      attack: 24
+      defense: 12
+      dodge: 6
+      weaponType: sword
+      weaponName: 玄铁重剑
+      skillName: 镇冢机关剑式
+      sparAllowed: false
+      hostile: true
+      moves:
+        - id: puppet_slash
+          name: 铁臂平斩
+          power: 1.12
+          anim: slash
+          text: 青铜剑傀机械拧腰横挥重剑，劲风扑面！
+        - id: puppet_heavy
+          name: 重岳压顶
+          type: active
+          power: 1.78
+          cost: 24
+          cooldown: 3
+          chargeTurns: 1
+          interruptThreshold: 25
+          anim: heavy
+          text: 剑傀核心亮起青光，举起玄铁重剑当头重劈！
+      onDefeat:
+        - setFlag: ds_puppet_defeated
+        - addStat:
+            stat: 实战
+            amount: 25
+        - addStat:
+            stat: 潜能
+            amount: 20
+        - text:
+            text: 一声清脆断裂声中，青铜剑傀胸口核心熄灭，通往祭坛的寒冰石桥显露出来（实战 +25、潜能 +20）！
+            style: important
+
+  - id: npc.ds_frost_lord
+    name: 青霜残魂
+    title: 剑冢寒潭守灵
+    role: 秘境首领
+    description: 盘踞寒潭剑冢最深处的一道冰霜剑灵，执青霜剑影护佑剑冢千年秘藏，出招凌厉如漫天飞雪。
+    greetings:
+      - text: 寒雾凝结成一道仗剑身影，剑鸣声彻冰潭：“想取剑冢奇珍，先接下我这一生剑意！”
+    combat:
+      hp: 310
+      energy: 190
+      attack: 30
+      defense: 15
+      dodge: 11
+      weaponType: sword
+      weaponName: 霜寒剑气
+      skillName: 寒月青霜剑诀
+      sparAllowed: false
+      hostile: true
+      moves:
+        - id: frost_thrust
+          name: 寒星点雪
+          power: 1.15
+          anim: thrust
+          text: 剑影如流星贯月，三道霜寒剑气点向周身要害！
+        - id: frost_flurry
+          name: 千霜绕指
+          power: 1.32
+          anim: flurry
+          text: 冰花伴随剑影纷落，密不透风！
+        - id: frost_charge
+          name: 凛冬碎玉斩
+          type: active
+          power: 2.1
+          cost: 32
+          cooldown: 3
+          chargeTurns: 1
+          interruptThreshold: 30
+          interruptBonus: 1.5
+          anim: heavy
+          text: 寒潭之水骤然凝柱，青霜残魂御剑聚势斩下惊世一剑！
+      onDefeat:
+        - setFlag: ds_boss_defeated
+        - addStat:
+            stat: 实战
+            amount: 45
+        - addStat:
+            stat: 潜能
+            amount: 40
+        - text:
+            text: 青霜残魂于冰雾中收剑微微颔首，寒潭剑冢试炼至此圆满破关（实战 +45、潜能 +40）！
+            style: important

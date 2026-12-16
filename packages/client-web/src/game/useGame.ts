@@ -4,6 +4,8 @@ import {
   type AreaMapView,
   type ClueView,
   type CombatView,
+  type DungeonView,
+  type IdleView,
   type LogEntry,
   type PlayerView,
   type QuestView,
@@ -13,6 +15,8 @@ import {
   getClueView,
   getCombatView,
   getDialogueView,
+  getDungeonView,
+  getIdleView,
   getPlayerView,
   getQuestView,
   getRoomView,
@@ -29,6 +33,8 @@ export interface GameSnapshot {
   skills: SkillView;
   combat: CombatView | null;
   dialogue: ActiveDialogueView | null;
+  dungeon: DungeonView;
+  idle: IdleView;
   log: LogEntry[];
 }
 
@@ -43,6 +49,8 @@ function buildGameSnapshot(session: GameSession): GameSnapshot {
     skills: getSkillView(session.engine, session.playerId),
     combat: getCombatView(session.engine, session.playerId),
     dialogue: getDialogueView(session.engine, session.playerId),
+    dungeon: getDungeonView(session.engine, session.playerId),
+    idle: getIdleView(session.engine, session.playerId),
     log: playerState ? playerState.log.slice() : [],
   };
 }

@@ -8,10 +8,17 @@ import type {
   CombatState,
 } from '../state/types';
 import { countItem } from './inventory';
+import { checkAndCompleteActiveDungeon } from './dungeon';
+import { stopIdleActivity } from './idle';
 import { enterAfterlife } from './lifecycle';
 import { getRoomVisibleNpcs } from './npcs';
-import { grantSkillXp, resolveActiveCombatSkill } from './skills';
+import {
+  grantSkillXp,
+  resolveActiveCombatSkill,
+  resolveSkillTier,
+} from './skills';
 import { getStat, getStatMax } from './stats';
+import { checkActionBlockedByStatus } from './status';
 
 const FALLBACK_MOVE: SkillMoveDef = {
   id: 'basic_strike',
@@ -177,6 +184,15 @@ export function beginCombatSession(
     return '你正在另一场较量中。';
   }
 
+  const statusBlock = checkActionBlockedByStatus(
+    ctx.bundle,
+    player,
+    mode === 'real' ? 'combat_real' : 'combat_spar',
+  );
+  if (statusBlock) {
+    return statusBlock;
+  }
+
   const npc = getRoomVisibleNpcs(
     ctx.bundle,
     ctx.state,
@@ -191,6 +207,10 @@ export function beginCombatSession(
   }
   if (mode === 'spar' && npc.combat.sparAllowed === false) {
     return `${npc.name}不接受点到为止的切磋。`;
+  }
+
+  if (player.activeIdle) {
+    stopIdleActivity(ctx, 'combat');
   }
 
   const enemyWeaponType =
@@ -266,7 +286,10 @@ export function executeCombatTurn(
 
   const res = readCombatResource(ctx.bundle, ctx.playerId, ctx);
   const activeSkill = resolveActiveCombatSkill(ctx.bundle, player);
-  const levelBonus = Math.min(0.8, (activeSkill.level - 1) * 0.02);
+  const skillTierBonus = resolveSkillTier(ctx.bundle, activeSkill.level).current
+    .powerBonus ?? 0;
+  const levelBonus =
+    Math.min(0.8, (activeSkill.level - 1) * 0.015) + skillTierBonus;
 
   // 回合冷却衰减
   const nextCooldowns: Record<Id, number> = {};
@@ -314,6 +337,11 @@ export function executeCombatTurn(
     appendCombatLog(combat, nextTurn, failMsg, 'normal');
   } else if (action === 'defend') {
     combat.playerDefending = true;
+    let canceledChargeName = '';
+    if (combat.playerCharge) {
+      canceledChargeName = combat.playerCharge.moveName;
+      combat.playerCharge = null;
+    }
     const recover = res.energyStat
       ? Math.max(6, Math.round(res.maxEnergy * 0.12))
       : 0;
@@ -326,10 +354,17 @@ export function executeCombatTurn(
         value: playerEnergyAfter,
       });
     }
+    const energyStatName = res.energyStat
+      ? (ctx.bundle.manifest.stats.find((s) => s.id === res.energyStat)?.name ??
+        res.energyStat)
+      : '能量';
+    const cancelPrefix = canceledChargeName
+      ? `散去「${canceledChargeName}」蓄力，`
+      : '';
     const defendText =
       recover > 0
-        ? `${player.name}收势立桩，凝神调息（格挡减伤，回复资源 +${recover}）。`
-        : `${player.name}稳住下盘，架招守御！`;
+        ? `${player.name}${cancelPrefix}收势立桩凝神调息（格挡减伤，回复${energyStatName} +${recover}）。`
+        : `${player.name}${cancelPrefix}稳住下盘架招守御！`;
     combat.lastExchange.push({
       side: 'player',
       actorName: player.name,
@@ -519,15 +554,18 @@ export function executeCombatTurn(
           ctx,
         );
         const minEnemyHp = combat.mode === 'spar' ? 1 : 0;
-        const dmg = strike.hit ? strike.damage : 0;
-        const rawNext = combat.enemyHp - dmg;
-        const sparBeat = combat.mode === 'spar' && rawNext <= 1;
-        combat.enemyHp = sparBeat ? 1 : Math.max(minEnemyHp, rawNext);
-
+        const baseDmg = strike.hit ? strike.damage : 0;
+        let dmg = baseDmg;
         let brokeEnemyCharge = false;
         let brokenEnemyMoveName = '';
-        if (dmg > 0 && combat.enemyCharge) {
-          combat.enemyCharge.damageTaken += dmg;
+        let interruptBonusDmg = 0;
+
+        if (baseDmg > 0 && combat.enemyCharge) {
+          const breakPower = Math.max(
+            1,
+            Math.round(baseDmg * (chosenMove.interruptBonus ?? 1)),
+          );
+          combat.enemyCharge.damageTaken += breakPower;
           if (
             combat.enemyCharge.damageTaken >=
             combat.enemyCharge.interruptThreshold
@@ -536,8 +574,14 @@ export function executeCombatTurn(
             enemyStaggered = true;
             brokenEnemyMoveName = combat.enemyCharge.moveName;
             combat.enemyCharge = null;
+            interruptBonusDmg = Math.max(3, Math.round(baseDmg * 0.25));
+            dmg += interruptBonusDmg;
           }
         }
+
+        const rawNext = combat.enemyHp - dmg;
+        const sparBeat = combat.mode === 'spar' && rawNext <= 1;
+        combat.enemyHp = sparBeat ? 1 : Math.max(minEnemyHp, rawNext);
 
         const moveDesc = formatMoveText(chosenMove.text, {
           attacker: player.name,
@@ -548,7 +592,9 @@ export function executeCombatTurn(
         });
         const stepText = strike.dodged
           ? `${moveDesc} 然而${combat.enemyName}身法一晃闪过此招！`
-          : `${moveDesc}${strike.crit ? '（会心一击！）' : ''}造成 ${dmg} 点伤害。`;
+          : `${moveDesc}${strike.crit ? '（会心一击！）' : ''}造成 ${dmg} 点伤害${
+              brokeEnemyCharge ? `（含破招震慑 +${interruptBonusDmg}）` : ''
+            }。`;
 
         combat.lastExchange.push({
           side: 'player',
@@ -563,19 +609,19 @@ export function executeCombatTurn(
           damage: dmg,
           healed,
           text: stepText,
-          ...(brokeEnemyCharge ? { interrupted: true } : {}),
+          ...(brokeEnemyCharge ? { interrupted: true, staggered: true } : {}),
         });
         appendCombatLog(
           combat,
           nextTurn,
           stepText,
-          strike.crit ? 'important' : 'normal',
+          strike.crit || brokeEnemyCharge ? 'important' : 'normal',
         );
         if (brokeEnemyCharge) {
           appendCombatLog(
             combat,
             nextTurn,
-            `破招成功！猛烈攻势生生打断了${combat.enemyName}蓄力中的「${brokenEnemyMoveName}」！`,
+            `破招成功！你的「${chosenMove.name}」直击空门，震碎并打断了${combat.enemyName}蓄力中的「${brokenEnemyMoveName}」（追加 ${interruptBonusDmg} 点震慑伤害，对手失衡无法还击）！`,
             'important',
           );
         }
@@ -710,7 +756,11 @@ export function executeCombatTurn(
       let brokePlayerCharge = false;
       let brokenPlayerMoveName = '';
       if (dmg > 0 && combat.playerCharge) {
-        combat.playerCharge.damageTaken += dmg;
+        const breakPower = Math.max(
+          1,
+          Math.round(dmg * (enemyMove.interruptBonus ?? 1)),
+        );
+        combat.playerCharge.damageTaken += breakPower;
         if (
           combat.playerCharge.damageTaken >=
           combat.playerCharge.interruptThreshold
@@ -753,7 +803,7 @@ export function executeCombatTurn(
         damage: dmg,
         healed: 0,
         text: enemyStepText,
-        ...(brokePlayerCharge ? { interrupted: true } : {}),
+        ...(brokePlayerCharge ? { interrupted: true, staggered: true } : {}),
       });
       appendCombatLog(combat, nextTurn, enemyStepText, 'normal');
 
@@ -788,6 +838,7 @@ export function executeCombatTurn(
     if (npcCombat.onDefeat && npcCombat.onDefeat.length > 0) {
       ctx.run(npcCombat.onDefeat);
     }
+    checkAndCompleteActiveDungeon(ctx, combat.npcId);
   } else if (combat.outcome === 'defeat') {
     const hasAfterlife = Boolean(ctx.bundle.manifest.lifecycle?.afterlife);
     const loseMsg =
@@ -814,6 +865,14 @@ export function executeCombatTurn(
           value: Math.max(1, Math.round(res.maxHp * 0.3)),
         });
         const startRoom = ctx.bundle.manifest.start.room;
+        if (player.activeDungeon) {
+          ctx.emit({
+            type: 'dungeonLeft',
+            playerId: ctx.playerId,
+            dungeonId: player.activeDungeon.dungeonId,
+            returnRoomId: startRoom,
+          });
+        }
         if (player.room !== startRoom) {
           ctx.emit({
             type: 'playerMoved',

@@ -33,16 +33,27 @@ import {
 } from './combat';
 import { moveCommand } from './move';
 import {
+  breakthroughCommand,
+  selectAppearanceCommand,
+} from './progression';
+import {
   buyCommand,
   giftCommand,
   npcActionCommand,
   sellCommand,
 } from './npc';
 import {
+  comprehendSkillCommand,
   equipSkillCommand,
   practiceSkillCommand,
   unequipSkillCommand,
 } from './skills';
+import {
+  enterDungeonCommand,
+  leaveDungeonCommand,
+  resetDungeonCommand,
+} from './dungeon';
+import { startIdleCommand, stopIdleCommand } from './idle';
 import { tickCommand } from './tick';
 
 export const builtinCommands: Record<string, CommandHandler> = {
@@ -69,10 +80,18 @@ export const builtinCommands: Record<string, CommandHandler> = {
   equipSkill: equipSkillCommand,
   unequipSkill: unequipSkillCommand,
   practiceSkill: practiceSkillCommand,
+  comprehendSkill: comprehendSkillCommand,
   startCombat: startCombatCommand,
   combatTurn: combatTurnCommand,
   closeCombat: closeCombatCommand,
   resolveAfterlife: resolveAfterlifeCommand,
+  breakthrough: breakthroughCommand,
+  selectAppearance: selectAppearanceCommand,
+  enterDungeon: enterDungeonCommand,
+  leaveDungeon: leaveDungeonCommand,
+  resetDungeon: resetDungeonCommand,
+  startIdle: startIdleCommand,
+  stopIdle: stopIdleCommand,
   tick: tickCommand,
   'debug.goto': debugGotoCommand,
   'debug.give': debugGiveCommand,

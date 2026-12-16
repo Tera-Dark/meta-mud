@@ -1,5 +1,9 @@
 import type { FlagValue, ItemStack, WorldBundle } from '../content/types';
 import { resolveBirthSelection } from '../systems/lifecycle';
+import {
+  resolveInitialAppearance,
+  resolveInitialRealmId,
+} from '../systems/progression';
 import { getStatMax } from '../systems/stats';
 import type { GameState, PlayerState, WorldState } from './types';
 
@@ -11,6 +15,7 @@ export interface NewGameOptions {
   originId?: string;
   talentIds?: string[];
   rolledStats?: Record<string, number>;
+  appearanceId?: string;
   reincarnationCount?: number;
   deathCount?: number;
 }
@@ -169,12 +174,16 @@ export function createNewGame(
     });
   }
 
+  const initialRealmId = resolveInitialRealmId(bundle);
+  const initialAppearance = resolveInitialAppearance(bundle, opts.appearanceId);
+
   const player: PlayerState = {
     id: opts.playerId,
     name: opts.playerName,
     room: startRoom,
     stats,
     inventory: initialItems,
+    inventoryBonusSlots: 0,
     equipment,
     flags: { ...(birth?.extraFlags ?? {}) },
     visitedRooms: {
@@ -191,6 +200,17 @@ export function createNewGame(
     equippedSkills,
     combat: null,
     ...(birth ? { profile: birth.profile } : {}),
+    ...(initialRealmId ? { realmId: initialRealmId } : {}),
+    ...(initialAppearance.appearanceId
+      ? { appearanceId: initialAppearance.appearanceId }
+      : {}),
+    ...(initialAppearance.unlockedAppearances.length > 0
+      ? { unlockedAppearances: initialAppearance.unlockedAppearances }
+      : {}),
+    statuses: {},
+    activeDungeon: null,
+    dungeonRecords: {},
+    activeIdle: null,
     afterlife: null,
   };
 

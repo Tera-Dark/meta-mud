@@ -239,10 +239,47 @@ export function createConnectedRoom(
       ? [0, -1]
       : [0, 1];
 
-  const newPos = {
-    x: srcPos.x + dx,
-    y: srcPos.y + dy,
-  };
+  const occupied = new Set<string>();
+  for (const r of rooms) {
+    const pos = r.pos;
+    if (
+      pos &&
+      typeof pos === 'object' &&
+      typeof (pos as Record<string, unknown>).x === 'number' &&
+      typeof (pos as Record<string, unknown>).y === 'number'
+    ) {
+      occupied.add(
+        `${(pos as { x: number; y: number }).x},${(pos as { x: number; y: number }).y}`,
+      );
+    }
+  }
+
+  function findFreePos(): { x: number; y: number } {
+    for (let step = 1; step <= 4; step++) {
+      const cx = srcPos.x + dx * step;
+      const cy = srcPos.y + dy * step;
+      if (!occupied.has(`${cx},${cy}`)) {
+        return { x: cx, y: cy };
+      }
+    }
+    const baseX = srcPos.x + dx;
+    const baseY = srcPos.y + dy;
+    for (let radius = 1; radius <= 12; radius++) {
+      for (let ox = -radius; ox <= radius; ox++) {
+        for (let oy = -radius; oy <= radius; oy++) {
+          if (Math.abs(ox) !== radius && Math.abs(oy) !== radius) continue;
+          const cx = baseX + ox;
+          const cy = baseY + oy;
+          if (!occupied.has(`${cx},${cy}`)) {
+            return { x: cx, y: cy };
+          }
+        }
+      }
+    }
+    return { x: baseX, y: baseY };
+  }
+
+  const newPos = findFreePos();
 
   const srcExits = Array.isArray(srcRoom.exits)
     ? [...(srcRoom.exits as Record<string, unknown>[])]

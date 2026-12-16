@@ -1,0 +1,413 @@
+/* 元MUD 动效语言与全链路微交互手感 */
+:root {
+  --ease-out-expo: cubic-bezier(0.16, 1, 0.3, 1);
+  --ease-out-back: cubic-bezier(0.22, 1.12, 0.36, 1);
+  --dur-press: 110ms;
+  --dur-hover: 150ms;
+  --dur-move: 240ms;
+  --dur-panel: 200ms;
+}
+
+/* 1. 方向感知场景入场（根据移动方向矢量滑入 + 标题朱砂线展开） */
+@keyframes sceneDirectionalEnter {
+  from {
+    opacity: 0.25;
+    transform: translate3d(var(--move-x, 0px), var(--move-y, 8px), 0)
+      scale(var(--move-scale, 1));
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+}
+
+@keyframes sceneDividerDraw {
+  from {
+    transform: scaleX(0.25);
+    opacity: 0.45;
+  }
+  to {
+    transform: scaleX(1);
+    opacity: 1;
+  }
+}
+
+.scene-detail-motion {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.scene-detail-enter {
+  animation: sceneDirectionalEnter var(--dur-move) var(--ease-out-expo) both;
+}
+
+.scene-detail-enter .scene-divider {
+  transform-origin: left center;
+  animation: sceneDividerDraw 320ms var(--ease-out-expo) both;
+}
+
+/* 2. 八方微图镜头平移、中心落定与受阻反馈 */
+.scene-map-stage {
+  overflow: hidden;
+}
+
+.scene-map-camera {
+  position: relative;
+}
+
+@keyframes compassCameraGlide {
+  from {
+    opacity: 0.55;
+    transform: translate3d(var(--cam-x, 0px), var(--cam-y, 0px), 0);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+@keyframes compassCenterSettle {
+  0% {
+    transform: scale(0.92);
+    box-shadow: 0 0 0 0 color-mix(in srgb, var(--accent) 40%, transparent);
+  }
+  60% {
+    transform: scale(1.03);
+    box-shadow: 0 0 0 5px color-mix(in srgb, var(--accent) 12%, transparent);
+  }
+  100% {
+    transform: scale(1);
+    box-shadow: 0 0 0 0 transparent;
+  }
+}
+
+@keyframes compassLineReveal {
+  from {
+    opacity: 0.15;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+@keyframes compassBlockedShake {
+  0%,
+  100% {
+    transform: translateX(0);
+  }
+  22% {
+    transform: translateX(-4px);
+    border-color: var(--accent);
+    box-shadow: 0 0 0 2px color-mix(in srgb, var(--accent) 26%, transparent);
+  }
+  50% {
+    transform: translateX(4px);
+    border-color: var(--accent);
+  }
+  78% {
+    transform: translateX(-2px);
+  }
+}
+
+@keyframes travelToastLife {
+  0% {
+    opacity: 0;
+    transform: translateY(-3px) scale(0.96);
+  }
+  16% {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+  78% {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+  100% {
+    opacity: 0.68;
+    transform: translateY(0) scale(1);
+  }
+}
+
+@keyframes compassBlockedShakeAlt {
+  0%,
+  100% {
+    transform: translateX(0);
+  }
+  22% {
+    transform: translateX(-4px);
+    border-color: var(--accent);
+    box-shadow: 0 0 0 2px color-mix(in srgb, var(--accent) 26%, transparent);
+  }
+  50% {
+    transform: translateX(4px);
+    border-color: var(--accent);
+  }
+  78% {
+    transform: translateX(-2px);
+  }
+}
+
+.compass-camera-glide {
+  animation: compassCameraGlide 260ms var(--ease-out-expo) both;
+}
+
+.compass-camera-glide .scene-map-line {
+  animation: compassLineReveal 260ms ease-out both;
+}
+
+.compass-center-arrive {
+  animation: compassCenterSettle 320ms var(--ease-out-back) both;
+}
+
+.compass-btn-blocked,
+.compass-btn-blocked-0 {
+  animation: compassBlockedShake 260ms ease-in-out;
+}
+
+.compass-btn-blocked-1 {
+  animation: compassBlockedShakeAlt 260ms ease-in-out;
+}
+
+.scene-tier-map-title-group {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+
+.compass-travel-toast {
+  display: inline-flex;
+  align-items: center;
+  padding: 1px 7px;
+  border-radius: 999px;
+  border: 1px solid color-mix(in srgb, var(--accent) 42%, transparent);
+  background-color: color-mix(in srgb, var(--accent) 10%, var(--surface-card));
+  color: var(--accent);
+  font-size: 11px;
+  font-weight: 700;
+  white-space: nowrap;
+  animation: travelToastLife 1.4s var(--ease-out-expo) both;
+}
+
+/* 3. 状态栏地名响应、资源条缓动与读条流光 */
+@keyframes statusLocationFlash {
+  0% {
+    box-shadow: 0 0 0 0 color-mix(in srgb, var(--accent) 35%, transparent);
+    background-color: color-mix(in srgb, var(--accent) 16%, var(--paper-deep));
+  }
+  100% {
+    box-shadow: 0 0 0 6px transparent;
+  }
+}
+
+@keyframes channelShimmer {
+  0% {
+    filter: brightness(1);
+  }
+  50% {
+    filter: brightness(1.16);
+  }
+  100% {
+    filter: brightness(1);
+  }
+}
+
+.status-location-arrive {
+  animation: statusLocationFlash 420ms var(--ease-out-expo);
+}
+
+.resource-bar-fill {
+  transition: width 280ms var(--ease-out-expo);
+}
+
+.activity-channel-fill {
+  transition: width 80ms linear;
+  animation: channelShimmer 900ms ease-in-out infinite;
+}
+
+/* 4. 界面、页签与模态浮层进出场过渡 */
+@keyframes panelSwapIn {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes screenFadeSlide {
+  from {
+    opacity: 0;
+    transform: translateY(5px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes backdropFadeIn {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+.panel-swap-wrap {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  animation: panelSwapIn var(--dur-panel) var(--ease-out-expo) both;
+}
+
+.screen {
+  animation: screenFadeSlide 220ms var(--ease-out-expo);
+}
+
+.modal-overlay {
+  animation: backdropFadeIn 160ms ease-out;
+}
+
+.modal-sheet {
+  animation: modalUnfurl 220ms var(--ease-out-expo);
+}
+
+/* 5. 江湖见闻新日志滑入与重要条目提示 */
+@keyframes logEntrySlideIn {
+  from {
+    opacity: 0;
+    transform: translateX(-8px);
+  }
+  to {
+    opacity: 1;
+    transform: translateX(0);
+  }
+}
+
+@keyframes logEntryImportantFlash {
+  0% {
+    background-color: color-mix(in srgb, var(--accent) 16%, transparent);
+  }
+  100% {
+    background-color: transparent;
+  }
+}
+
+.log-entry-new {
+  animation: logEntrySlideIn 200ms var(--ease-out-expo) both;
+}
+
+.log-entry-new.log-important,
+.log-entry-new.log-combat {
+  animation:
+    logEntrySlideIn 200ms var(--ease-out-expo) both,
+    logEntryImportantFlash 700ms ease-out both;
+}
+
+/* 6. 全站高频按钮、罗盘、实体芯片与卡片悬停/按压手感 */
+.btn,
+.compass-btn-active,
+.entity-chip,
+.entity-chip-main,
+.chip-quick-take,
+.slot-enter-btn,
+.origin-choice-card,
+.origin-talent-chip,
+.tab-btn,
+.desktop-inspector-tab,
+.desktop-quick-btn,
+.studio-nav-btn,
+.studio-list-btn {
+  transition:
+    transform var(--dur-press) var(--ease-out-expo),
+    background-color var(--dur-hover) ease,
+    border-color var(--dur-hover) ease,
+    color var(--dur-hover) ease,
+    box-shadow var(--dur-hover) ease;
+}
+
+.btn:hover:not(:disabled),
+.desktop-quick-btn:hover:not(:disabled) {
+  box-shadow: 0 2px 8px color-mix(in srgb, var(--ink) 12%, transparent);
+}
+
+.btn:active:not(:disabled),
+.compass-btn-active:active:not(:disabled),
+.entity-chip:active:not(:disabled),
+.entity-chip-main:active:not(:disabled),
+.chip-quick-take:active:not(:disabled),
+.desktop-quick-btn:active:not(:disabled),
+.desktop-inspector-tab:active:not(:disabled),
+.tab-btn:active:not(:disabled),
+.origin-choice-card:active:not(:disabled),
+.origin-talent-chip:active:not(:disabled) {
+  transform: scale(0.975);
+}
+
+.compass-btn-active:hover:not(:disabled) {
+  border-color: var(--accent);
+  box-shadow: 0 3px 10px color-mix(in srgb, var(--accent) 16%, transparent);
+}
+
+.entity-chip:hover,
+.entity-chip-group:hover {
+  border-color: var(--accent);
+  box-shadow: 0 2px 6px color-mix(in srgb, var(--accent) 14%, transparent);
+}
+
+.origin-choice-card:hover,
+.origin-talent-chip:hover {
+  border-color: var(--accent);
+  box-shadow: 0 2px 8px color-mix(in srgb, var(--ink) 10%, transparent);
+}
+
+.slot-card {
+  transition:
+    border-color var(--dur-hover) ease,
+    box-shadow var(--dur-hover) ease;
+}
+
+.slot-card:hover {
+  border-color: var(--line-strong);
+  box-shadow: var(--shadow-card);
+}
+
+.world-peek-card {
+  transition:
+    border-color var(--dur-hover) ease,
+    background-color var(--dur-hover) ease,
+    opacity var(--dur-hover) ease;
+}
+
+/* 7. 无障碍减弱动效降级路径：去位移与晃动，保留清晰的透明/色值状态反馈 */
+@media (prefers-reduced-motion: reduce) {
+  .scene-detail-enter,
+  .compass-camera-glide,
+  .compass-center-arrive,
+  .log-entry-new,
+  .panel-swap-wrap,
+  .screen,
+  .scene-backdrop {
+    animation-name: backdropFadeIn !important;
+    animation-duration: 120ms !important;
+  }
+
+  .compass-btn-blocked {
+    animation: none !important;
+    border-color: var(--accent) !important;
+    box-shadow: 0 0 0 2px color-mix(in srgb, var(--accent) 30%, transparent) !important;
+  }
+
+  .btn:active:not(:disabled),
+  .compass-btn-active:active:not(:disabled),
+  .entity-chip:active:not(:disabled) {
+    transform: none !important;
+  }
+}

@@ -20,7 +20,7 @@ interface ModifierTotals {
 }
 
 export interface StatModifierSource {
-  sourceKind: 'equipment' | 'skill';
+  sourceKind: 'equipment' | 'skill' | 'realm' | 'status';
   sourceId: Id;
   sourceName: string;
   stat: Id;
@@ -322,6 +322,47 @@ export function collectModifierSources(
       });
     }
   }
+
+  const realms = bundle.manifest.progression?.realms;
+  if (realms && realms.length > 0) {
+    const realmIdx = player.realmId
+      ? realms.findIndex((r) => r.id === player.realmId)
+      : 0;
+    const realmDef = realms[realmIdx >= 0 ? realmIdx : 0];
+    if (realmDef?.modifiers) {
+      for (const mod of realmDef.modifiers) {
+        sources.push({
+          sourceKind: 'realm',
+          sourceId: realmDef.id,
+          sourceName: `境界 · ${realmDef.name}`,
+          stat: mod.stat,
+          ...(mod.add !== undefined ? { add: mod.add } : {}),
+          ...(mod.mul !== undefined ? { mul: mod.mul } : {}),
+        });
+      }
+    }
+  }
+
+  const statusDefs = bundle.manifest.statusEffects ?? [];
+  if (player.statuses && statusDefs.length > 0) {
+    for (const rec of Object.values(player.statuses)) {
+      const def = statusDefs.find((s) => s.id === rec.statusId);
+      if (!def?.modifiers) {
+        continue;
+      }
+      for (const mod of def.modifiers) {
+        sources.push({
+          sourceKind: 'status',
+          sourceId: def.id,
+          sourceName: def.name,
+          stat: mod.stat,
+          ...(mod.add !== undefined ? { add: mod.add } : {}),
+          ...(mod.mul !== undefined ? { mul: mod.mul } : {}),
+        });
+      }
+    }
+  }
+
   return sources;
 }
 

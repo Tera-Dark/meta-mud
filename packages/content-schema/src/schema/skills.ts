@@ -26,6 +26,7 @@ export const skillMoveSchema = z.object({
   cooldown: z.number().int().min(0).optional(),
   chargeTurns: z.number().int().min(1).optional(),
   interruptThreshold: z.number().finite().min(1).optional(),
+  interruptBonus: z.number().finite().min(0.5).max(5).optional(),
   castMs: z.number().int().min(0).optional(),
   anim: moveAnimSchema.default('palm'),
   text: z.string(),

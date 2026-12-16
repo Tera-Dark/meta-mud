@@ -28,13 +28,16 @@ items:
     rarity: epic
     value: 0
     description: 一把斑驳沉手的古旧铜钥匙，齿痕深重，像是专为镇东那道包铁城门锁芯所铸。
+    tags:
+      - 关键道具
   - id: item.pill
     name: 金创药
     rarity: common
     value: 15
-    description: 江湖常见的疗伤药丸，瓷瓶一启便有淡淡草木清香，专治外伤跌打，服下可迅速恢复气血。
+    description: 江湖常见的疗伤药丸，瓷瓶一启便有淡淡草木清香，服下可恢复 30 点气血。
     stackable: true
     consumable: true
+    category: consumable
     castMs: 850
     use:
       - addStat:
@@ -45,7 +48,9 @@ items:
     name: 火折子
     rarity: uncommon
     value: 12
-    description: 江湖夜行客随身所备的油纸火折子，吹气即燃，最宜在幽暗角落或老街地砖间探查细微机关。
+    description: 江湖夜行客随身所备的油纸火折子，吹气即燃，最宜在广场青石角落或幽暗处探查细微机关。
+    tags:
+      - 关键道具
     stackable: true
     consumable: false
     castMs: 650
@@ -79,9 +84,10 @@ items:
     name: 清茶
     rarity: common
     value: 8
-    description: 刚沏好的粗瓷山泉清茶，茶汤微碧，热气袅袅，饮下一口能令人神清气爽、略复元气。
+    description: 刚沏好的粗瓷山泉清茶，茶汤微碧，热气袅袅，饮下一口可恢复 15 点气血。
     stackable: true
     consumable: true
+    category: consumable
     castMs: 700
     use:
       - addStat:
@@ -95,6 +101,7 @@ items:
     description: 封泥启开便酒香四溢的绍兴老陈酿，饮下暖人肺腑、略助舒气活血，也是老匠人最爱的酒礼。
     stackable: true
     consumable: true
+    category: consumable
     castMs: 800
     use:
       - addStat:
@@ -108,6 +115,7 @@ items:
     description: 一捆结实的浸蜡麻绳，足有数丈长，最合往深井暗处垂吊打捞物件。
     tags:
       - 工具
+      - 关键道具
   - id: item.medallion
     name: 松风旧令
     rarity: legendary
@@ -115,6 +123,7 @@ items:
     description: 一块紫檀木雕琢而成的旧年令符，正面阳刻“松风”二字，背面暗嵌四象星纹，似与昔年镇外侠客遗事干系甚深。
     tags:
       - 信物
+      - 关键道具
   - id: item.sabre
     name: 柳叶单刀
     rarity: rare
@@ -146,6 +155,7 @@ items:
     description: 泛黄线装的刀法口诀手抄本，字里行间绘满劈斩发力图解，翻阅即可领悟「破风刀法」。
     stackable: true
     consumable: true
+    category: misc
     castMs: 1200
     use:
       - if:
@@ -170,6 +180,7 @@ items:
     description: 绘有人形挥棍拆招小图的旧木刻谱册，研读后可修习「太祖盘龙棍」。
     stackable: true
     consumable: true
+    category: misc
     castMs: 1200
     use:
       - if:
@@ -194,6 +205,7 @@ items:
     description: 薄薄几页轻功步法手札，记述着点地腾挪呼吸节奏，研读即可习得「草上飞身法」。
     stackable: true
     consumable: true
+    category: misc
     castMs: 1200
     use:
       - if:
@@ -211,3 +223,94 @@ items:
                 skill: skill.grass_dodge
                 level: 1
             - text: 你按口诀提气纵步，习得了「草上飞身法」！
+  - id: item.pouch
+    name: 行军百宝囊
+    rarity: rare
+    category: misc
+    value: 60
+    description: 缝有暗格暗袋的牛皮百宝囊，佩于腰间可拓宽 4 格随身行囊容量，行走江湖多带药石兵器甚为便利。
+    tags:
+      - 扩容
+    stackable: true
+    consumable: true
+    castMs: 650
+    use:
+      - expandInventory:
+          amount: 4
+          message: 你将「行军百宝囊」稳稳系于腰间，行囊容量拓展了 4 格！
+  - id: item.armor_leather
+    name: 熟牛皮护心甲
+    rarity: rare
+    category: equipment
+    value: 85
+    description: 老铁匠用多层熏烤熟牛皮辅以铜钉嵌制而成的贴身护甲，轻便而不失防锐之功。
+    slot: body
+    modifiers:
+      - stat: 防御
+        add: 5
+      - stat: 气血
+        add: 25
+  - id: item.manual_sword_adv
+    name: 松风进阶剑诀
+    rarity: epic
+    category: misc
+    value: 75
+    description: 记述「松风剑法」中上乘变招与劲力流转的精抄剑册，研读后可大幅增进松风剑法造诣。
+    stackable: true
+    consumable: true
+    castMs: 1100
+    use:
+      - if:
+          cond:
+            hasSkill:
+              skill: skill.songfeng_sword
+              minLevel: 1
+          then:
+            - addSkillXp:
+                skill: skill.songfeng_sword
+                amount: 60
+            - text: 你对照松风剑诀心法反复拆解，只觉剑招愈发纯熟（松风剑法经验 +60）！
+          else:
+            - learnSkill:
+                skill: skill.songfeng_sword
+                level: 1
+            - text: 你逐页悟透这卷剑诀要旨，习得了「松风剑法」！
+  - id: item.frost_sword
+    name: 青霜古剑
+    rarity: legendary
+    category: equipment
+    value: 0
+    description: 剑脊隐泛霜雪寒气的松风秘传古剑，轻灵中含浑厚剑意，唯有胜过松风绝顶剑影者方能执掌。
+    slot: weapon
+    weaponType: sword
+    tags:
+      - 关键道具
+    modifiers:
+      - stat: 臂力
+        add: 6
+      - stat: 攻击
+        mul: 0.22
+      - stat: 身法
+        add: 2
+  - id: item.iron_ore
+    name: 精铁矿石
+    rarity: uncommon
+    category: misc
+    value: 15
+    stackable: true
+    maxStack: 99
+    description: 后山矿洞采出的一块沉手黑铁原石，含铁颇纯，可直接售予铁匠铺或商贩换取盘缠。
+  - id: item.zen_beads
+    name: 古刹檀木念珠
+    rarity: rare
+    category: consumable
+    value: 45
+    stackable: true
+    consumable: true
+    castMs: 600
+    description: 荒村古刹遗落的紫檀木十八子念珠，温润清心，盘玩或焚香祈福可即刻恢复 35 点精力。
+    use:
+      - addStat:
+          stat: 精力
+          amount: 35
+      - text: 你轻拨古刹檀木念珠调匀呼吸，神思顿觉清明（精力 +35）。

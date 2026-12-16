@@ -36,6 +36,7 @@ skills:
         hitBonus: 0.08
         cost: 15
         cooldown: 2
+        interruptBonus: 1.8
         anim: heavy
         text: 吐气开声，聚力于腕打出刚猛一式「劈空崩拳」！
       - id: move.fist_charge
@@ -99,6 +100,7 @@ skills:
         hitBonus: 0.1
         cost: 20
         cooldown: 2
+        interruptBonus: 1.8
         anim: thrust
         text: 内息贯注剑脊，人剑合一化作长虹贯日疾刺！
       - id: move.sword_flurry
@@ -123,6 +125,17 @@ skills:
         interruptThreshold: 18
         anim: thrust
         text: 蓄势既成！{attacker}长剑骤响龙吟，一道「惊风破云」直刺破防！
+      - id: move.sword_dawn
+        name: 松风破晓
+        minLevel: 15
+        type: active
+        power: 2.15
+        hitBonus: 0.14
+        cost: 30
+        cooldown: 3
+        interruptBonus: 1.6
+        anim: slash
+        text: 青锋拂晓而出，一道凛冽松风剑芒破空斩落！
 
   - id: skill.wind_blade
     name: 破风刀法
@@ -161,6 +174,7 @@ skills:
         hitBonus: 0.08
         cost: 22
         cooldown: 2
+        interruptBonus: 1.8
         anim: slash
         text: 刀鸣如啸，白练般的刀气直劈中线！
       - id: move.blade_charge
@@ -216,6 +230,7 @@ skills:
         hitBonus: 0.08
         cost: 18
         cooldown: 2
+        interruptBonus: 1.8
         anim: flurry
         text: 棍影连点虚实三击，最后一记点胸直进！
 

@@ -3,7 +3,7 @@ import {
   getRoomStacks,
   requireItemDef,
 } from '../engine/events';
-import { countItem } from '../systems/inventory';
+import { canFitItems, countItem } from '../systems/inventory';
 import {
   formatCountedName,
   requireCommandPlayer,
@@ -34,6 +34,10 @@ export const takeCommand: CommandHandler = (cmd, ctx) => {
   }
 
   const itemDef = requireItemDef(ctx.bundle, itemId);
+  const fit = canFitItems(ctx.bundle, player, itemId, actualCount);
+  if (!fit.ok) {
+    return fit.reason;
+  }
   ctx.emit({
     type: 'roomItemRemoved',
     room: player.room,
@@ -77,6 +81,10 @@ export const dropCommand: CommandHandler = (cmd, ctx) => {
   }
 
   const itemDef = requireItemDef(ctx.bundle, itemId);
+  const fit = canFitItems(ctx.bundle, player, itemId, actualCount);
+  if (!fit.ok) {
+    return fit.reason;
+  }
   ctx.emit({
     type: 'itemRemoved',
     playerId: ctx.playerId,

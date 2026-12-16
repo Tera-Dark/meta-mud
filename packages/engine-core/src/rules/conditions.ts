@@ -6,6 +6,7 @@ import { countItem } from '../systems/inventory';
 import { getStat } from '../systems/stats';
 import { getGameTime } from '../systems/time';
 import { evalScopedExpr, readFlag } from './exprScope';
+import { getRealmIndex } from '../systems/progression';
 
 function lookupConditionHandler(
   registry: ReadonlyMap<string, ConditionHandler> | Record<string, ConditionHandler>,
@@ -198,5 +199,99 @@ export const builtinConditions: Record<string, ConditionHandler> = {
       return rec.level >= params.minLevel;
     }
     return true;
+  },
+
+  realmAtLeast(params, ctx) {
+    if (typeof params.realm !== 'string') {
+      throw new Error('条件 realmAtLeast 缺少 realm 字段');
+    }
+    const realms = ctx.bundle.manifest.progression?.realms;
+    if (!realms || realms.length === 0) {
+      return false;
+    }
+    const targetIdx = realms.findIndex((r) => r.id === params.realm);
+    if (targetIdx < 0) {
+      return false;
+    }
+    const player = requirePlayer(ctx.state, ctx.playerId);
+    return getRealmIndex(ctx.bundle, player.realmId) >= targetIdx;
+  },
+
+  hasAppearance(params, ctx) {
+    if (typeof params.appearance !== 'string') {
+      throw new Error('条件 hasAppearance 缺少 appearance 字段');
+    }
+    const player = requirePlayer(ctx.state, ctx.playerId);
+    const def = ctx.bundle.manifest.appearances?.find(
+      (a) => a.id === params.appearance,
+    );
+    if (!def) {
+      return false;
+    }
+    if (def.category === 'default') {
+      return true;
+    }
+    return Boolean(player.unlockedAppearances?.includes(def.id));
+  },
+
+  afterlife(params, ctx) {
+    const player = requirePlayer(ctx.state, ctx.playerId);
+    const deaths = player.profile?.deathCount ?? 0;
+    const reincarnations = player.profile?.reincarnationCount ?? 1;
+    if (typeof params.minDeaths === 'number' && deaths < params.minDeaths) {
+      return false;
+    }
+    if (
+      typeof params.minReincarnations === 'number' &&
+      reincarnations < params.minReincarnations
+    ) {
+      return false;
+    }
+    return true;
+  },
+
+  hasStatus(params, ctx) {
+    if (typeof params.status !== 'string') {
+      throw new Error('条件 hasStatus 缺少 status 字段');
+    }
+    const player = requirePlayer(ctx.state, ctx.playerId);
+    const rec =
+      player.statuses && Object.hasOwn(player.statuses, params.status)
+        ? player.statuses[params.status]
+        : undefined;
+    if (!rec) {
+      return false;
+    }
+    return rec.expiresAtTick > ctx.state.world.tick;
+  },
+
+  hasEquipped(params, ctx) {
+    const player = requirePlayer(ctx.state, ctx.playerId);
+    if (typeof params.slot === 'string' && params.slot.length > 0) {
+      const eq = Object.hasOwn(player.equipment, params.slot)
+        ? player.equipment[params.slot]
+        : null;
+      if (typeof params.item === 'string' && params.item.length > 0) {
+        return eq === params.item;
+      }
+      return Boolean(eq);
+    }
+    if (typeof params.item === 'string' && params.item.length > 0) {
+      return Object.values(player.equipment).includes(params.item);
+    }
+    throw new Error('条件 hasEquipped 缺少 item 或 slot 字段');
+  },
+
+  dungeonCleared(params, ctx) {
+    if (typeof params.dungeon !== 'string') {
+      throw new Error('条件 dungeonCleared 缺少 dungeon 字段');
+    }
+    const player = requirePlayer(ctx.state, ctx.playerId);
+    const minClears =
+      typeof params.minClears === 'number' && Number.isFinite(params.minClears)
+        ? Math.max(1, Math.floor(params.minClears))
+        : 1;
+    const count = player.dungeonRecords?.[params.dungeon]?.clearCount ?? 0;
+    return count >= minClears;
   },
 };

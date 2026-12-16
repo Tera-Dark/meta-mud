@@ -33,3 +33,21 @@ events:
     once: true
     effects:
       - text: 镇外打更声随风传入街巷：“天干物燥，小心火烛——”
+  - id: evt.bamboo_enter
+    trigger:
+      type: enterRoom
+      room: room.bamboo
+    once: true
+    effects:
+      - text:
+          text: 踏入翠竹听风林，万竿青竹随山风低伏又齐刷刷弹起，竹桩间隐隐透着久经锤炼的凌厉拳风。
+          style: important
+  - id: evt.peak_enter
+    trigger:
+      type: enterRoom
+      room: room.peak
+    once: true
+    effects:
+      - text:
+          text: 登临松风绝顶，脚下云涛滚滚，祖师剑碑前那道青衫剑影微微转首，凛然剑气直透衣襟！
+          style: important

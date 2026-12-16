@@ -22,6 +22,7 @@ export interface CombatActiveMoveView {
   anim: MoveAnimKind;
   chargeTurns?: number;
   interruptThreshold?: number;
+  interruptBonus?: number;
 }
 
 export interface CombatConsumableView {
@@ -109,6 +110,9 @@ export function getCombatView(
         ...(move.chargeTurns !== undefined ? { chargeTurns: move.chargeTurns } : {}),
         ...(move.interruptThreshold !== undefined
           ? { interruptThreshold: move.interruptThreshold }
+          : {}),
+        ...(move.interruptBonus !== undefined
+          ? { interruptBonus: move.interruptBonus }
           : {}),
       });
     }

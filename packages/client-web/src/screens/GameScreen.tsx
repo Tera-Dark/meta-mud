@@ -1,22 +1,30 @@
 import { useEffect, useState } from 'react';
-import {
-  type GameState,
-  findPathToRoom,
-  getOnboardingView,
-  parseTextCommand,
-} from '@mud/engine-core';
+import type { Command, GameState } from '@mud/engine-core';
 import { AfterlifeModal } from '../components/AfterlifeModal';
+import { AppearanceModal } from '../components/AppearanceModal';
 import { CombatArena } from '../components/CombatArena';
 import { CommandDocsModal } from '../components/CommandDocsModal';
+import { DesktopCommandRail } from '../components/DesktopCommandRail';
+import { DungeonModal } from '../components/DungeonModal';
+import { IdleModal } from '../components/IdleModal';
 import { LeftOverlayDock } from '../components/LeftOverlayDock';
+import { ModalSheet } from '../components/ModalSheet';
 import { QuickBarEditor } from '../components/QuickBarEditor';
-import { ScriptDrawer, type ScriptRunResult } from '../components/ScriptDrawer';
+import { ScriptDrawer } from '../components/ScriptDrawer';
 import { ShopModal } from '../components/ShopModal';
 import { StatusBar } from '../components/StatusBar';
 import { TabBar } from '../components/TabBar';
 import { GameSession, type SessionDeps } from '../game/GameSession';
 import { useActionChannel } from '../game/useActionChannel';
+import { useDesktopHotkeys } from '../game/useDesktopHotkeys';
 import { useGame } from '../game/useGame';
+import { useGameActions } from '../game/useGameActions';
+import { useRoomTransition } from '../game/useRoomTransition';
+import {
+  type LayoutPreference,
+  useHasWideViewport,
+  useIsDesktop,
+} from '../game/useViewportMode';
 import { CharacterPage } from '../pages/CharacterPage';
 import { CluesPage } from '../pages/CluesPage';
 import { InventoryPage } from '../pages/InventoryPage';
@@ -25,23 +33,6 @@ import { QuestsPage } from '../pages/QuestsPage';
 import { ScenePage } from '../pages/ScenePage';
 import { SkillsPage } from '../pages/SkillsPage';
 import { SystemPage } from '../pages/SystemPage';
-import {
-  type OnboardingProgress,
-  loadOnboardingProgress,
-  saveOnboardingProgress,
-} from '../persistence/onboardingStore';
-import {
-  type QuickBarConfig,
-  type QuickButtonDef,
-  loadQuickBarConfig,
-  resetQuickBarConfig,
-  saveQuickBarConfig,
-} from '../persistence/quickBarStore';
-import {
-  type ScriptPreset,
-  getBuiltinScripts,
-  loadCustomScripts,
-} from '../persistence/scriptStore';
 import {
   type SystemPageId,
   resolveSystemPages,
@@ -54,6 +45,8 @@ export interface GameScreenProps {
   onBackToTitle(): void;
   deps?: Partial<SessionDeps>;
   enableActionChannel?: boolean;
+  layoutPref?: LayoutPreference;
+  onToggleLayoutPref?(): void;
 }
 
 export function GameScreen({
@@ -62,23 +55,26 @@ export function GameScreen({
   onBackToTitle,
   deps,
   enableActionChannel,
+  layoutPref = 'auto',
+  onToggleLayoutPref,
 }: GameScreenProps) {
+  const isDesktop = useIsDesktop(layoutPref);
+  const hasWideViewport = useHasWideViewport();
   const [localSessionState, setLocalSessionState] = useState<{
     base: GameSession;
     current: GameSession;
   } | null>(null);
   const [activeTab, setActiveTab] = useState<SystemPageId>('scene');
+  const [inspectorTab, setInspectorTab] = useState<SystemPageId>('character');
   const [mapOpen, setMapOpen] = useState(false);
+  const [dungeonOpen, setDungeonOpen] = useState(false);
+  const [idleOpen, setIdleOpen] = useState(false);
   const [scriptOpen, setScriptOpen] = useState(false);
   const [docsOpen, setDocsOpen] = useState(false);
   const [quickEditorOpen, setQuickEditorOpen] = useState(false);
+  const [appearanceOpen, setAppearanceOpen] = useState(false);
   const [shopNpcId, setShopNpcId] = useState<string | null>(null);
   const [debugEnabled, setDebugEnabled] = useState(() => session.debug);
-  const [quickFeedback, setQuickFeedback] = useState<{
-    ok: boolean;
-    message: string;
-  } | null>(null);
-  const [, setScriptsRevision] = useState(0);
 
   const activeSession = onReplaceSession
     ? session
@@ -93,34 +89,6 @@ export function GameScreen({
     useActionChannel(channelEnabled);
 
   const worldId = activeSession.bundle.manifest.id;
-  const sessionSlot = activeSession.slot;
-
-  const [quickConfigState, setQuickConfigState] = useState<{
-    worldId: string;
-    config: QuickBarConfig;
-  }>(() => ({
-    worldId,
-    config: loadQuickBarConfig(activeSession.bundle),
-  }));
-
-  const quickConfig =
-    quickConfigState.worldId === worldId
-      ? quickConfigState.config
-      : loadQuickBarConfig(activeSession.bundle);
-
-  const [onboardingState, setOnboardingState] = useState<{
-    key: string;
-    progress: OnboardingProgress;
-  }>(() => ({
-    key: `${worldId}:slot${sessionSlot}`,
-    progress: loadOnboardingProgress(worldId, sessionSlot),
-  }));
-
-  const onboardingKey = `${worldId}:slot${sessionSlot}`;
-  const onboardingProgress =
-    onboardingState.key === onboardingKey
-      ? onboardingState.progress
-      : loadOnboardingProgress(worldId, sessionSlot);
 
   useEffect(() => {
     applyTheme(activeSession.bundle.manifest.theme);
@@ -138,72 +106,126 @@ export function GameScreen({
     };
   }, [activeSession]);
 
-  const { room, player, map, quests, clues, skills, combat, dialogue, log } =
-    useGame(activeSession);
+  const {
+    room,
+    player,
+    map,
+    quests,
+    clues,
+    skills,
+    combat,
+    dialogue,
+    dungeon,
+    idle,
+    log,
+  } = useGame(activeSession);
   const { manifest } = activeSession.bundle;
   const terms = manifest.terms;
+  const {
+    roomTransition,
+    blockedMove,
+    recordIntentDir,
+    triggerBlockedMove,
+  } = useRoomTransition(room.id, room.name);
 
-  const manualDoneSet = new Set(onboardingProgress.manualDone);
-  const onboardingView = getOnboardingView(
-    activeSession.engine,
-    activeSession.playerId,
-    manualDoneSet,
-  );
-  const highlightTarget = !onboardingProgress.dismissed
-    ? onboardingView.currentStep?.highlight
-    : undefined;
+  function handleMoveDir(dir: string) {
+    const beforeRoomId =
+      activeSession.engine.state.players[activeSession.playerId]?.room;
+    recordIntentDir(dir);
+    const res = activeSession.dispatch({
+      type: 'move',
+      playerId: activeSession.playerId,
+      dir,
+    });
+    const afterRoomId =
+      activeSession.engine.state.players[activeSession.playerId]?.room;
+    if (!res.ok || afterRoomId === beforeRoomId) {
+      triggerBlockedMove(dir);
+    }
+  }
 
-  const allScripts = [
-    ...getBuiltinScripts(worldId),
-    ...loadCustomScripts(worldId),
-  ];
-  const pinnedScriptIds = new Set(
-    quickConfig.buttons
-      .filter((b) => b.action.kind === 'script')
-      .map((b) => (b.action as { kind: 'script'; scriptId: string }).scriptId),
-  );
+  function handleSelectTab(tab: SystemPageId) {
+    setActiveTab(tab);
+    if (tab !== 'scene') {
+      setInspectorTab(tab);
+    }
+  }
+
+  const {
+    quickConfig,
+    quickFeedback,
+    setQuickFeedback,
+    updateQuickConfig,
+    resetQuickConfig,
+    onboardingProgress,
+    onboardingView,
+    highlightTarget,
+    updateOnboardingProgress,
+    completeMapOnboardingIfNeeded,
+    allScripts,
+    pinnedScriptIds,
+    pinnedItemIds,
+    handleExecuteCommand,
+    handleRunScript,
+    handleTravelTo,
+    handleTogglePinScript,
+    handleToggleQuickItem,
+    handlePinCommand,
+    handleTriggerQuickButton,
+    notifyScriptsChanged,
+  } = useGameActions({
+    activeSession,
+    activeTab,
+    debugEnabled,
+    startChannel,
+    setActiveTab: handleSelectTab,
+    openMapModal: (forceOpen) => openMapModal(forceOpen),
+    closeMapModal: () => setMapOpen(false),
+    openScriptPanel: () => {
+      setMapOpen(false);
+      setDungeonOpen(false);
+      setIdleOpen(false);
+      setDocsOpen(false);
+      setQuickEditorOpen(false);
+      setAppearanceOpen(false);
+      setShopNpcId(null);
+      setScriptOpen(true);
+    },
+    openDocsModal: () => openDocsModal(),
+    openDungeonModal: () => openDungeonModal(),
+    openIdleModal: () => openIdleModal(),
+  });
 
   const pages = resolveSystemPages(terms);
+  const inspectorPages = pages.filter((p) => p.id !== 'scene');
   const labelOf = (id: SystemPageId) =>
     pages.find((p) => p.id === id)?.label ?? id;
+
+  useDesktopHotkeys({
+    enabled: isDesktop,
+    availableExitDirs: room.exits.map((e) => e.dir),
+    inspectorPageIds: inspectorPages.map((p) => p.id),
+    onMove: handleMoveDir,
+    onSearch: () =>
+      startChannel('搜寻四周', 550, () => {
+        activeSession.dispatch({
+          type: 'search',
+          playerId: activeSession.playerId,
+        });
+      }),
+    onLook: () =>
+      activeSession.dispatch({
+        type: 'look',
+        playerId: activeSession.playerId,
+      }),
+    onToggleMap: () => openMapModal(),
+    onSelectPage: (pageId) => handleSelectTab(pageId),
+  });
 
   const currencyLabel = manifest.currencyStat
     ? (manifest.stats.find((s) => s.id === manifest.currencyStat)?.name ??
       manifest.currencyStat)
     : undefined;
-
-  function updateQuickConfig(next: QuickBarConfig) {
-    saveQuickBarConfig(worldId, next);
-    setQuickConfigState({ worldId, config: next });
-  }
-
-  function updateOnboardingProgress(next: OnboardingProgress) {
-    saveOnboardingProgress(worldId, sessionSlot, next);
-    setOnboardingState({ key: onboardingKey, progress: next });
-  }
-
-  function completeMapOnboardingIfNeeded() {
-    const manualSteps = manifest.onboarding?.steps.filter(
-      (s) => s.highlight === 'map' && !s.doneIf,
-    );
-    if (!manualSteps || manualSteps.length === 0) {
-      return;
-    }
-    const nextDone = new Set(onboardingProgress.manualDone);
-    let changed = false;
-    for (const step of manualSteps) {
-      if (!nextDone.has(step.id)) {
-        nextDone.add(step.id);
-        changed = true;
-      }
-    }
-    if (changed) {
-      updateOnboardingProgress({
-        ...onboardingProgress,
-        manualDone: [...nextDone],
-      });
-    }
-  }
 
   async function handleImportState(nextState: GameState) {
     const nextSession = new GameSession(
@@ -221,8 +243,11 @@ export function GameScreen({
     }
     setActiveTab('scene');
     setMapOpen(false);
+    setDungeonOpen(false);
+    setIdleOpen(false);
     setScriptOpen(false);
     setQuickEditorOpen(false);
+    setAppearanceOpen(false);
     setShopNpcId(null);
   }
 
@@ -238,70 +263,13 @@ export function GameScreen({
     setDebugEnabled(enabled);
   }
 
-  function handleExecuteCommand(input: string): string | null {
-    const parsed = parseTextCommand(input, {
-      bundle: activeSession.bundle,
-      state: activeSession.engine.state,
-      playerId: activeSession.playerId,
-      debug: debugEnabled,
-    });
-    if (!parsed.ok) {
-      return parsed.error;
-    }
-    const res = activeSession.dispatch(parsed.command);
-    if (!res.ok) {
-      return res.error ?? '指令执行失败';
-    }
-    return null;
-  }
-
-  function handleRunScript(preset: ScriptPreset): ScriptRunResult {
-    const lines = preset.commands
-      .split(/\r?\n/)
-      .map((line) => line.trim())
-      .filter((line) => line.length > 0 && !line.startsWith('#'));
-
-    if (lines.length === 0) {
-      return { ok: false, message: '脚本中没有任何可执行指令。' };
-    }
-
-    for (let i = 0; i < lines.length; i++) {
-      const line = lines[i]!;
-      const err = handleExecuteCommand(line);
-      if (err) {
-        return {
-          ok: false,
-          message: `第 ${i + 1} 条「${line}」失败：${err}`,
-        };
-      }
-    }
-
-    return {
-      ok: true,
-      message: `脚本「${preset.name}」执行完毕（共 ${lines.length} 条）。`,
-    };
-  }
-
-  function handleRailSearch() {
-    startChannel('搜寻四周', 550, () => {
-      activeSession.dispatch({ type: 'search', playerId: activeSession.playerId });
-      if (activeTab !== 'scene') {
-        setActiveTab('scene');
-      }
-    });
-  }
-
-  function handleRailLook() {
-    activeSession.dispatch({ type: 'look', playerId: activeSession.playerId });
-    if (activeTab !== 'scene') {
-      setActiveTab('scene');
-    }
-  }
-
   function openMapModal(forceOpen?: boolean) {
+    setDungeonOpen(false);
+    setIdleOpen(false);
     setScriptOpen(false);
     setDocsOpen(false);
     setQuickEditorOpen(false);
+    setAppearanceOpen(false);
     setShopNpcId(null);
     setMapOpen((prev) => {
       const next = forceOpen ?? !prev;
@@ -312,54 +280,85 @@ export function GameScreen({
     });
   }
 
-  function openScriptDrawer() {
+  function openDungeonModal() {
     setMapOpen(false);
+    setIdleOpen(false);
+    setScriptOpen(false);
     setDocsOpen(false);
     setQuickEditorOpen(false);
+    setAppearanceOpen(false);
     setShopNpcId(null);
-    setScriptOpen((prev) => !prev);
+    setDungeonOpen(true);
+  }
+
+  function openIdleModal() {
+    setMapOpen(false);
+    setDungeonOpen(false);
+    setScriptOpen(false);
+    setDocsOpen(false);
+    setQuickEditorOpen(false);
+    setAppearanceOpen(false);
+    setShopNpcId(null);
+    setIdleOpen(true);
   }
 
   function openDocsModal() {
     setMapOpen(false);
+    setDungeonOpen(false);
+    setIdleOpen(false);
     setScriptOpen(false);
     setQuickEditorOpen(false);
+    setAppearanceOpen(false);
     setShopNpcId(null);
     setDocsOpen(true);
   }
 
-  function openQuickEditor() {
+  function openAppearanceModal() {
     setMapOpen(false);
+    setDungeonOpen(false);
+    setIdleOpen(false);
     setScriptOpen(false);
     setDocsOpen(false);
+    setQuickEditorOpen(false);
     setShopNpcId(null);
-    setQuickEditorOpen(true);
+    setAppearanceOpen(true);
   }
 
-  function handleTravelTo(targetRoomId: string): string | null {
-    const pathRes = findPathToRoom(
-      activeSession.engine,
-      activeSession.playerId,
-      targetRoomId,
-    );
-    if (!pathRes.ok) {
-      return pathRes.reason;
+  function dispatchWithFeedback(cmd: Command) {
+    const res = activeSession.dispatch(cmd);
+    if (!res.ok) {
+      setQuickFeedback({ ok: false, message: res.error });
     }
-    for (const dir of pathRes.dirs) {
-      const res = activeSession.dispatch({
-        type: 'move',
+    return res;
+  }
+
+  function handleBreakthrough() {
+    const realmView = player.realm;
+    if (!realmView || !realmView.next) {
+      return;
+    }
+    const execBreakthrough = () => {
+      dispatchWithFeedback({
+        type: 'breakthrough',
         playerId: activeSession.playerId,
-        dir,
       });
-      if (!res.ok) {
-        return res.error ?? '行进途中受阻。';
-      }
+    };
+    if (realmView.castMs && realmView.castMs > 0) {
+      startChannel(`${realmView.actionLabel}「${realmView.next.name}」`, realmView.castMs, execBreakthrough);
+    } else {
+      execBreakthrough();
     }
+  }
+
+  function openQuickEditor() {
     setMapOpen(false);
-    if (activeTab !== 'scene') {
-      setActiveTab('scene');
-    }
-    return null;
+    setDungeonOpen(false);
+    setIdleOpen(false);
+    setScriptOpen(false);
+    setDocsOpen(false);
+    setAppearanceOpen(false);
+    setShopNpcId(null);
+    setQuickEditorOpen(true);
   }
 
   function handleBuy(npcId: string, itemId: string): string | null {
@@ -386,111 +385,290 @@ export function GameScreen({
     ? room.npcs.find((n) => n.id === shopNpcId && n.hasShop)
     : undefined;
 
-  function handleTogglePinScript(preset: ScriptPreset) {
-    if (pinnedScriptIds.has(preset.id)) {
-      updateQuickConfig({
-        ...quickConfig,
-        buttons: quickConfig.buttons.filter(
-          (b) => !(b.action.kind === 'script' && b.action.scriptId === preset.id),
-        ),
-      });
-      return;
-    }
-    const id = `qb-script-${preset.id}-${Date.now().toString(36)}`;
-    updateQuickConfig({
-      ...quickConfig,
-      buttons: [
-        ...quickConfig.buttons,
-        {
-          id,
-          label: preset.name,
-          color: 'gold',
-          action: { kind: 'script', scriptId: preset.id },
-        },
-      ],
-    });
-  }
-
-  function handlePinCommand(label: string, command: string) {
-    const id = `qb-cmd-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 5)}`;
-    const nextButton: QuickButtonDef = {
-      id,
-      label,
-      shortLabel: label.slice(0, 2),
-      color: 'accent',
-      pinned: true,
-      action: { kind: 'command', command },
-    };
-    const pinnedPart = quickConfig.buttons.filter((b) => b.pinned !== false);
-    const unpinnedPart = quickConfig.buttons.filter((b) => b.pinned === false);
-    updateQuickConfig({
-      ...quickConfig,
-      buttons: [...pinnedPart, nextButton, ...unpinnedPart],
-    });
-  }
-
-  function handleTriggerQuickButton(btn: QuickButtonDef) {
-    const act = btn.action;
-    if (act.kind === 'builtin') {
-      setQuickFeedback(null);
-      if (act.target === 'search') handleRailSearch();
-      else if (act.target === 'look') handleRailLook();
-      else if (act.target === 'map') openMapModal(true);
-      else if (act.target === 'quests') setActiveTab('quests');
-      else if (act.target === 'clues') setActiveTab('clues');
-      else if (act.target === 'skills') setActiveTab('skills');
-      else if (act.target === 'docs') openDocsModal();
-      else if (act.target === 'scripts') {
-        setMapOpen(false);
-        setDocsOpen(false);
-        setQuickEditorOpen(false);
-        setScriptOpen(true);
+  const sceneElement = (
+    <ScenePage
+      room={room}
+      log={log}
+      inventory={player.inventory}
+      dialogue={dialogue}
+      onboardingView={onboardingView}
+      onboardingDismissed={onboardingProgress.dismissed}
+      hideInlineOnboarding={isDesktop}
+      highlightTarget={highlightTarget}
+      terms={terms}
+      roomTransition={roomTransition}
+      blockedMove={blockedMove}
+      onDismissOnboarding={() =>
+        updateOnboardingProgress({
+          ...onboardingProgress,
+          dismissed: true,
+        })
       }
-      return;
-    }
-
-    if (act.kind === 'item') {
-      const itemDef = activeSession.bundle.items[act.itemId];
-      const castMs = itemDef?.castMs ?? 700;
-      startChannel(`使用「${btn.label}」`, castMs, () => {
-        const res = activeSession.dispatch({
-          type: 'use',
+      onMove={handleMoveDir}
+      onLook={() =>
+        activeSession.dispatch({
+          type: 'look',
           playerId: activeSession.playerId,
-          item: act.itemId,
-        });
-        setQuickFeedback(
-          res.ok
-            ? { ok: true, message: `已使用「${btn.label}」。` }
-            : { ok: false, message: res.error ?? `使用「${btn.label}」失败` },
-        );
-      });
-      return;
-    }
-
-    if (act.kind === 'script') {
-      const latestScripts = [
-        ...getBuiltinScripts(worldId),
-        ...loadCustomScripts(worldId),
-      ];
-      const preset = latestScripts.find((s) => s.id === act.scriptId);
-      if (!preset) {
-        setQuickFeedback({
-          ok: false,
-          message: `未找到脚本「${btn.label}」（可能已被删除）。`,
-        });
-        return;
+        })
       }
-      const result = handleRunScript(preset);
-      setQuickFeedback(result);
-      return;
-    }
+      onOpenMap={() => openMapModal(true)}
+      onExamine={(target) =>
+        activeSession.dispatch({
+          type: 'examine',
+          playerId: activeSession.playerId,
+          target,
+        })
+      }
+      onTake={(item) =>
+        dispatchWithFeedback({
+          type: 'take',
+          playerId: activeSession.playerId,
+          item,
+        })
+      }
+      onTalk={(npc) =>
+        activeSession.dispatch({
+          type: 'talk',
+          playerId: activeSession.playerId,
+          npc,
+        })
+      }
+      onNpcAction={(npc, action) =>
+        activeSession.dispatch({
+          type: 'npcAction',
+          playerId: activeSession.playerId,
+          npc,
+          action,
+        })
+      }
+      onOpenShop={(npcId) => {
+        setMapOpen(false);
+        setDungeonOpen(false);
+        setIdleOpen(false);
+        setScriptOpen(false);
+        setQuickEditorOpen(false);
+        setAppearanceOpen(false);
+        setShopNpcId(npcId);
+      }}
+      onGift={(npc, item) =>
+        activeSession.dispatch({
+          type: 'gift',
+          playerId: activeSession.playerId,
+          npc,
+          item,
+        })
+      }
+      onStartCombat={(npc, mode) => {
+        setMapOpen(false);
+        setDungeonOpen(false);
+        setIdleOpen(false);
+        setScriptOpen(false);
+        setQuickEditorOpen(false);
+        setShopNpcId(null);
+        dispatchWithFeedback({
+          type: 'startCombat',
+          playerId: activeSession.playerId,
+          npc,
+          mode,
+        });
+      }}
+      onChooseDialogue={(choice) =>
+        activeSession.dispatch({
+          type: 'choose',
+          playerId: activeSession.playerId,
+          choice,
+        })
+      }
+      onCloseDialogue={() =>
+        activeSession.dispatch({
+          type: 'closeDialogue',
+          playerId: activeSession.playerId,
+        })
+      }
+      onInteract={(prop, action) =>
+        activeSession.dispatch({
+          type: 'interact',
+          playerId: activeSession.playerId,
+          prop,
+          action,
+        })
+      }
+      onUseOn={(item, target, targetKind) =>
+        activeSession.dispatch({
+          type: 'useOn',
+          playerId: activeSession.playerId,
+          item,
+          target,
+          targetKind,
+        })
+      }
+      onPuzzleStep={(prop, step) =>
+        activeSession.dispatch({
+          type: 'puzzleStep',
+          playerId: activeSession.playerId,
+          prop,
+          step,
+        })
+      }
+      onPuzzleAnswer={(prop, answer) =>
+        activeSession.dispatch({
+          type: 'puzzleAnswer',
+          playerId: activeSession.playerId,
+          prop,
+          answer,
+        })
+      }
+    />
+  );
 
-    const err = handleExecuteCommand(act.command);
-    setQuickFeedback(
-      err
-        ? { ok: false, message: err }
-        : { ok: true, message: `已执行「${btn.label}」。` },
-    );
+  function renderSystemPanel(tab: SystemPageId) {
+    if (tab === 'character') {
+      return (
+        <CharacterPage
+          player={player}
+          title={labelOf('character')}
+          onUnequip={(slot) =>
+            activeSession.dispatch({
+              type: 'unequip',
+              playerId: activeSession.playerId,
+              slot,
+            })
+          }
+          onBreakthrough={player.realm ? handleBreakthrough : undefined}
+          onOpenAppearance={player.appearance ? openAppearanceModal : undefined}
+        />
+      );
+    }
+    if (tab === 'skills') {
+      return (
+        <SkillsPage
+          skills={skills}
+          title={labelOf('skills')}
+          onEquip={(skill) =>
+            activeSession.dispatch({
+              type: 'equipSkill',
+              playerId: activeSession.playerId,
+              skill,
+            })
+          }
+          onUnequip={(slot) =>
+            activeSession.dispatch({
+              type: 'unequipSkill',
+              playerId: activeSession.playerId,
+              slot,
+            })
+          }
+          onPractice={(skill) => {
+            const skillDef = activeSession.bundle.skills?.[skill];
+            startChannel(`演练「${skillDef?.name ?? skill}」`, 650, () => {
+              dispatchWithFeedback({
+                type: 'practiceSkill',
+                playerId: activeSession.playerId,
+                skill,
+              });
+            });
+          }}
+          onComprehend={(skill) => {
+            dispatchWithFeedback({
+              type: 'comprehendSkill',
+              playerId: activeSession.playerId,
+              skill,
+            });
+          }}
+        />
+      );
+    }
+    if (tab === 'inventory') {
+      return (
+        <InventoryPage
+          items={player.inventory}
+          capacity={player.inventoryCapacity}
+          pinnedItemIds={pinnedItemIds}
+          title={labelOf('inventory')}
+          onEquip={(item) =>
+            activeSession.dispatch({
+              type: 'equip',
+              playerId: activeSession.playerId,
+              item,
+            })
+          }
+          onUse={(item) => {
+            const itemDef = activeSession.bundle.items[item];
+            const castMs = itemDef?.castMs ?? 0;
+            startChannel(`使用「${itemDef?.name ?? item}」`, castMs, () => {
+              activeSession.dispatch({
+                type: 'use',
+                playerId: activeSession.playerId,
+                item,
+              });
+            });
+          }}
+          onDrop={(item) =>
+            activeSession.dispatch({
+              type: 'drop',
+              playerId: activeSession.playerId,
+              item,
+              count: 1,
+            })
+          }
+          onExamine={(item) =>
+            activeSession.dispatch({
+              type: 'examine',
+              playerId: activeSession.playerId,
+              target: item,
+            })
+          }
+          onToggleQuickItem={handleToggleQuickItem}
+        />
+      );
+    }
+    if (tab === 'quests') {
+      return <QuestsPage quests={quests} title={labelOf('quests')} />;
+    }
+    if (tab === 'clues') {
+      return <CluesPage clues={clues} title={labelOf('clues')} />;
+    }
+    if (tab === 'system') {
+      return (
+        <SystemPage
+          session={activeSession}
+          title={labelOf('system')}
+          debugEnabled={debugEnabled}
+          showOnboardingRestart={onboardingView.enabled}
+          onToggleDebug={handleToggleDebug}
+          onOpenScripts={() => {
+            setMapOpen(false);
+            setDungeonOpen(false);
+            setIdleOpen(false);
+            setDocsOpen(false);
+            setQuickEditorOpen(false);
+            setAppearanceOpen(false);
+            setShopNpcId(null);
+            setScriptOpen(true);
+          }}
+          onOpenDocs={openDocsModal}
+          onOpenQuickEditor={openQuickEditor}
+          onRestartOnboarding={() => {
+            updateOnboardingProgress({ dismissed: false, manualDone: [] });
+            setActiveTab('scene');
+          }}
+          onTestAfterlife={
+            activeSession.bundle.manifest.lifecycle?.afterlife
+              ? () => {
+                  activeSession.dispatch({
+                    type: 'debug.enterAfterlife',
+                    playerId: activeSession.playerId,
+                    cause: '调试推演：力竭试炼陨落',
+                  });
+                }
+              : undefined
+          }
+          onImportState={handleImportState}
+          onBackToTitle={handleExitToTitle}
+        />
+      );
+    }
+    return null;
   }
 
   return (
@@ -502,357 +680,214 @@ export function GameScreen({
         channel={channel}
         dialogue={dialogue}
         combat={combat}
+        activeIdle={idle.active}
+        activeDungeon={dungeon.active}
+        roomTransitionSeq={roomTransition?.seq ?? 0}
         onCancelChannel={cancelChannel}
+        onStopIdle={() =>
+          dispatchWithFeedback({
+            type: 'stopIdle',
+            playerId: activeSession.playerId,
+          })
+        }
+        onOpenIdle={openIdleModal}
+        onOpenDungeon={openDungeonModal}
+        onResetDungeon={() => {
+          dispatchWithFeedback({
+            type: 'resetDungeon',
+            playerId: activeSession.playerId,
+          });
+        }}
+        onLeaveDungeon={() => {
+          const res = dispatchWithFeedback({
+            type: 'leaveDungeon',
+            playerId: activeSession.playerId,
+          });
+          if (res.ok) {
+            setActiveTab('scene');
+          }
+        }}
         onOpenMap={() => openMapModal(true)}
+        onOpenAppearance={player.appearance ? openAppearanceModal : undefined}
+        onOpenCharacter={() => handleSelectTab('character')}
+        showLayoutToggle={hasWideViewport}
+        isDesktop={isDesktop}
+        onToggleLayoutPref={onToggleLayoutPref}
       />
 
-      <div className="game-stage">
-        <LeftOverlayDock
-          config={quickConfig}
-          mapOpen={mapOpen}
-          scriptOpen={scriptOpen}
-          docsOpen={docsOpen}
-          searchable={room.searchable}
-          highlightTarget={highlightTarget}
-          inventory={player.inventory}
-          onTriggerButton={handleTriggerQuickButton}
-          onUpdateConfig={updateQuickConfig}
-          onResetConfig={() => {
-            const def = resetQuickBarConfig(activeSession.bundle);
-            setQuickConfigState({ worldId, config: def });
-          }}
-          onOpenEditor={openQuickEditor}
-          onOpenDocs={openDocsModal}
-        />
+      {isDesktop ? (
+        <div className="desktop-command-grid">
+          <DesktopCommandRail
+            config={quickConfig}
+            mapOpen={mapOpen}
+            dungeonOpen={dungeonOpen}
+            idleOpen={idleOpen}
+            scriptOpen={scriptOpen}
+            docsOpen={docsOpen}
+            searchable={room.searchable}
+            highlightTarget={highlightTarget}
+            inventory={player.inventory}
+            quests={quests}
+            onboardingView={onboardingView}
+            onboardingDismissed={onboardingProgress.dismissed}
+            onTriggerButton={handleTriggerQuickButton}
+            onOpenMap={() => openMapModal(true)}
+            onOpenScripts={() => {
+              setMapOpen(false);
+              setDungeonOpen(false);
+              setIdleOpen(false);
+              setDocsOpen(false);
+              setQuickEditorOpen(false);
+              setAppearanceOpen(false);
+              setShopNpcId(null);
+              setScriptOpen((v) => !v);
+            }}
+            onOpenDocs={openDocsModal}
+            onOpenEditor={openQuickEditor}
+            onOpenQuestsTab={() => handleSelectTab('quests')}
+            onDismissOnboarding={() =>
+              updateOnboardingProgress({
+                ...onboardingProgress,
+                dismissed: true,
+              })
+            }
+          />
 
-        <div
-          className={
-            quickConfig.collapsedMinimal
-              ? 'game-main game-main-minimal-dock'
-              : 'game-main game-main-dock-padded'
-          }
-        >
-          {activeTab === 'scene' && (
-            <ScenePage
-              room={room}
-              log={log}
-              inventory={player.inventory}
-              dialogue={dialogue}
-              onboardingView={onboardingView}
-              onboardingDismissed={onboardingProgress.dismissed}
-              highlightTarget={highlightTarget}
-              terms={terms}
-              onDismissOnboarding={() =>
-                updateOnboardingProgress({
-                  ...onboardingProgress,
-                  dismissed: true,
-                })
-              }
-              onMove={(dir) =>
-                activeSession.dispatch({
-                  type: 'move',
-                  playerId: activeSession.playerId,
-                  dir,
-                })
-              }
-              onLook={() =>
-                activeSession.dispatch({
-                  type: 'look',
-                  playerId: activeSession.playerId,
-                })
-              }
-              onOpenMap={() => openMapModal(true)}
-              onExamine={(target) =>
-                activeSession.dispatch({
-                  type: 'examine',
-                  playerId: activeSession.playerId,
-                  target,
-                })
-              }
-              onTake={(item) =>
-                activeSession.dispatch({
-                  type: 'take',
-                  playerId: activeSession.playerId,
-                  item,
-                })
-              }
-              onTalk={(npc) =>
-                activeSession.dispatch({
-                  type: 'talk',
-                  playerId: activeSession.playerId,
-                  npc,
-                })
-              }
-              onNpcAction={(npc, action) =>
-                activeSession.dispatch({
-                  type: 'npcAction',
-                  playerId: activeSession.playerId,
-                  npc,
-                  action,
-                })
-              }
-              onOpenShop={(npcId) => {
-                setMapOpen(false);
-                setScriptOpen(false);
-                setQuickEditorOpen(false);
-                setShopNpcId(npcId);
-              }}
-              onGift={(npc, item) =>
-                activeSession.dispatch({
-                  type: 'gift',
-                  playerId: activeSession.playerId,
-                  npc,
-                  item,
-                })
-              }
-              onStartCombat={(npc, mode) => {
-                setMapOpen(false);
-                setScriptOpen(false);
-                setQuickEditorOpen(false);
-                setShopNpcId(null);
-                activeSession.dispatch({
-                  type: 'startCombat',
-                  playerId: activeSession.playerId,
-                  npc,
-                  mode,
-                });
-              }}
-              onChooseDialogue={(choice) =>
-                activeSession.dispatch({
-                  type: 'choose',
-                  playerId: activeSession.playerId,
-                  choice,
-                })
-              }
-              onCloseDialogue={() =>
-                activeSession.dispatch({
-                  type: 'closeDialogue',
-                  playerId: activeSession.playerId,
-                })
-              }
-              onInteract={(prop, action) =>
-                activeSession.dispatch({
-                  type: 'interact',
-                  playerId: activeSession.playerId,
-                  prop,
-                  action,
-                })
-              }
-              onUseOn={(item, target, targetKind) =>
-                activeSession.dispatch({
-                  type: 'useOn',
-                  playerId: activeSession.playerId,
-                  item,
-                  target,
-                  targetKind,
-                })
-              }
-              onPuzzleStep={(prop, step) =>
-                activeSession.dispatch({
-                  type: 'puzzleStep',
-                  playerId: activeSession.playerId,
-                  prop,
-                  step,
-                })
-              }
-              onPuzzleAnswer={(prop, answer) =>
-                activeSession.dispatch({
-                  type: 'puzzleAnswer',
-                  playerId: activeSession.playerId,
-                  prop,
-                  answer,
-                })
-              }
-            />
-          )}
-
-          {activeTab === 'character' && (
-            <CharacterPage
-              player={player}
-              title={labelOf('character')}
-              onUnequip={(slot) =>
-                activeSession.dispatch({
-                  type: 'unequip',
-                  playerId: activeSession.playerId,
-                  slot,
-                })
-              }
-            />
-          )}
-
-          {activeTab === 'skills' && (
-            <SkillsPage
-              skills={skills}
-              title={labelOf('skills')}
-              onEquip={(skill) =>
-                activeSession.dispatch({
-                  type: 'equipSkill',
-                  playerId: activeSession.playerId,
-                  skill,
-                })
-              }
-              onUnequip={(slot) =>
-                activeSession.dispatch({
-                  type: 'unequipSkill',
-                  playerId: activeSession.playerId,
-                  slot,
-                })
-              }
-              onPractice={(skill) => {
-                const skillDef = activeSession.bundle.skills?.[skill];
-                startChannel(
-                  `演练「${skillDef?.name ?? skill}」`,
-                  650,
-                  () => {
-                    activeSession.dispatch({
-                      type: 'practiceSkill',
-                      playerId: activeSession.playerId,
-                      skill,
-                    });
-                  },
-                );
-              }}
-            />
-          )}
-
-          {activeTab === 'inventory' && (
-            <InventoryPage
-              items={player.inventory}
-              title={labelOf('inventory')}
-              onEquip={(item) =>
-                activeSession.dispatch({
-                  type: 'equip',
-                  playerId: activeSession.playerId,
-                  item,
-                })
-              }
-              onUse={(item) => {
-                const itemDef = activeSession.bundle.items[item];
-                const castMs = itemDef?.castMs ?? 0;
-                startChannel(
-                  `使用「${itemDef?.name ?? item}」`,
-                  castMs,
-                  () => {
-                    activeSession.dispatch({
-                      type: 'use',
-                      playerId: activeSession.playerId,
-                      item,
-                    });
-                  },
-                );
-              }}
-              onDrop={(item) =>
-                activeSession.dispatch({
-                  type: 'drop',
-                  playerId: activeSession.playerId,
-                  item,
-                  count: 1,
-                })
-              }
-              onExamine={(item) =>
-                activeSession.dispatch({
-                  type: 'examine',
-                  playerId: activeSession.playerId,
-                  target: item,
-                })
-              }
-            />
-          )}
-
-          {activeTab === 'quests' && (
-            <QuestsPage quests={quests} title={labelOf('quests')} />
-          )}
-
-          {activeTab === 'clues' && (
-            <CluesPage clues={clues} title={labelOf('clues')} />
-          )}
-
-          {activeTab === 'system' && (
-            <SystemPage
-              session={activeSession}
-              title={labelOf('system')}
-              debugEnabled={debugEnabled}
-              showOnboardingRestart={onboardingView.enabled}
-              onToggleDebug={handleToggleDebug}
-              onOpenScripts={() => {
-                setMapOpen(false);
-                setDocsOpen(false);
-                setQuickEditorOpen(false);
-                setScriptOpen(true);
-              }}
-              onOpenDocs={openDocsModal}
-              onOpenQuickEditor={openQuickEditor}
-              onRestartOnboarding={() => {
-                updateOnboardingProgress({ dismissed: false, manualDone: [] });
-                setActiveTab('scene');
-              }}
-              onTestAfterlife={
-                activeSession.bundle.manifest.lifecycle?.afterlife
-                  ? () => {
-                      activeSession.dispatch({
-                        type: 'debug.enterAfterlife',
-                        playerId: activeSession.playerId,
-                        cause: '调试推演：力竭试炼陨落',
-                      });
-                    }
-                  : undefined
-              }
-              onImportState={handleImportState}
-              onBackToTitle={handleExitToTitle}
-            />
-          )}
-
-          {quickFeedback && (
-            <div
-              className={
-                quickFeedback.ok ? 'quick-toast' : 'quick-toast quick-toast-err'
-              }
-              role="status"
-            >
-              <span>{quickFeedback.message}</span>
-              <button
-                type="button"
-                className="btn btn-xs"
-                aria-label="关闭提示"
-                onClick={() => setQuickFeedback(null)}
+          <section className="desktop-center-stage" aria-label="主场景操作台">
+            {sceneElement}
+            {quickFeedback && (
+              <div
+                className={
+                  quickFeedback.ok
+                    ? 'quick-toast'
+                    : 'quick-toast quick-toast-err'
+                }
+                role="status"
               >
-                ×
-              </button>
+                <span>{quickFeedback.message}</span>
+                <button
+                  type="button"
+                  className="btn btn-xs"
+                  aria-label="关闭提示"
+                  onClick={() => setQuickFeedback(null)}
+                >
+                  ×
+                </button>
+              </div>
+            )}
+          </section>
+
+          <aside className="desktop-inspector" aria-label="常驻系统功能坞">
+            <nav className="desktop-inspector-tabs" aria-label="功能页签">
+              {inspectorPages.map((page, idx) => {
+                const active = inspectorTab === page.id;
+                const badge =
+                  page.id === 'quests'
+                    ? quests.active.length
+                    : page.id === 'clues'
+                      ? clues.clues.length
+                      : undefined;
+                return (
+                  <button
+                    key={page.id}
+                    type="button"
+                    className={`${
+                      active
+                        ? 'desktop-inspector-tab desktop-inspector-tab-active'
+                        : 'desktop-inspector-tab'
+                    }${!active && highlightTarget === page.id ? ' dock-btn-pulse' : ''}`}
+                    aria-pressed={active}
+                    onClick={() => handleSelectTab(page.id)}
+                  >
+                    <span className="desktop-tab-hotkey">{idx + 1}</span>
+                    <span>{page.label}</span>
+                    {badge !== undefined && badge > 0 && (
+                      <span className="tab-badge">{badge}</span>
+                    )}
+                  </button>
+                );
+              })}
+            </nav>
+            <div className="desktop-inspector-body">
+              <div key={inspectorTab} className="panel-swap-wrap">
+                {renderSystemPanel(inspectorTab)}
+              </div>
             </div>
-          )}
+          </aside>
         </div>
-      </div>
+      ) : (
+        <div className="game-stage">
+          <LeftOverlayDock
+            config={quickConfig}
+            mapOpen={mapOpen}
+            dungeonOpen={dungeonOpen}
+            idleOpen={idleOpen}
+            scriptOpen={scriptOpen}
+            docsOpen={docsOpen}
+            searchable={room.searchable}
+            highlightTarget={highlightTarget}
+            inventory={player.inventory}
+            onTriggerButton={handleTriggerQuickButton}
+            onUpdateConfig={updateQuickConfig}
+            onResetConfig={resetQuickConfig}
+            onOpenEditor={openQuickEditor}
+            onOpenDocs={openDocsModal}
+          />
 
-      {mapOpen && (
-        <div
-          className="modal-overlay"
-          role="dialog"
-          aria-modal="true"
-          aria-label="区域全图浮层"
-        >
-          <div className="modal-sheet map-modal">
-            <div className="modal-header">
-              <strong className="modal-title">
-                {terms?.map ?? '区域全图'}
-              </strong>
-              <button
-                type="button"
-                className="btn btn-sm"
-                onClick={() => setMapOpen(false)}
+          <div
+            className={
+              quickConfig.collapsedMinimal
+                ? 'game-main game-main-minimal-dock'
+                : 'game-main game-main-dock-padded'
+            }
+          >
+            {activeTab === 'scene' ? (
+              sceneElement
+            ) : (
+              <div key={activeTab} className="panel-swap-wrap">
+                {renderSystemPanel(activeTab)}
+              </div>
+            )}
+
+            {quickFeedback && (
+              <div
+                className={
+                  quickFeedback.ok
+                    ? 'quick-toast'
+                    : 'quick-toast quick-toast-err'
+                }
+                role="status"
               >
-                关闭
-              </button>
-            </div>
-            <div className="modal-body modal-body-flush">
-              <MapPage
-                session={activeSession}
-                currentMap={map}
-                title={terms?.map ?? '地图'}
-                onTravelTo={handleTravelTo}
-              />
-            </div>
+                <span>{quickFeedback.message}</span>
+                <button
+                  type="button"
+                  className="btn btn-xs"
+                  aria-label="关闭提示"
+                  onClick={() => setQuickFeedback(null)}
+                >
+                  ×
+                </button>
+              </div>
+            )}
           </div>
         </div>
+      )}
+
+      {mapOpen && (
+        <ModalSheet
+          ariaLabel="区域全图浮层"
+          title={terms?.map ?? '区域全图'}
+          className="map-modal"
+          bodyClassName="modal-body-flush"
+          onClose={() => setMapOpen(false)}
+        >
+          <MapPage
+            session={activeSession}
+            currentMap={map}
+            title={terms?.map ?? '地图'}
+            onTravelTo={handleTravelTo}
+          />
+        </ModalSheet>
       )}
 
       {scriptOpen && (
@@ -861,7 +896,7 @@ export function GameScreen({
           debugEnabled={debugEnabled}
           pinnedScriptIds={pinnedScriptIds}
           onTogglePin={handleTogglePinScript}
-          onScriptsChanged={() => setScriptsRevision((v) => v + 1)}
+          onScriptsChanged={notifyScriptsChanged}
           onOpenDocs={openDocsModal}
           onClose={() => setScriptOpen(false)}
           onExecuteCommand={handleExecuteCommand}
@@ -883,12 +918,10 @@ export function GameScreen({
           bundle={activeSession.bundle}
           config={quickConfig}
           scripts={allScripts}
+          inventory={player.inventory}
           onChange={updateQuickConfig}
           onOpenDocs={openDocsModal}
-          onReset={() => {
-            const def = resetQuickBarConfig(activeSession.bundle);
-            setQuickConfigState({ worldId, config: def });
-          }}
+          onReset={resetQuickConfig}
           onClose={() => setQuickEditorOpen(false)}
         />
       )}
@@ -902,6 +935,78 @@ export function GameScreen({
           onBuy={handleBuy}
           onSell={handleSell}
           onClose={() => setShopNpcId(null)}
+        />
+      )}
+
+      {appearanceOpen && player.appearance && (
+        <AppearanceModal
+          appearance={player.appearance}
+          onSelect={(appearanceId) => {
+            activeSession.dispatch({
+              type: 'selectAppearance',
+              playerId: activeSession.playerId,
+              appearanceId,
+            });
+          }}
+          onClose={() => setAppearanceOpen(false)}
+        />
+      )}
+
+      {dungeonOpen && (
+        <DungeonModal
+          dungeon={dungeon}
+          onEnter={(dungeonId) => {
+            const res = dispatchWithFeedback({
+              type: 'enterDungeon',
+              playerId: activeSession.playerId,
+              dungeonId,
+            });
+            if (res.ok) {
+              setDungeonOpen(false);
+              setActiveTab('scene');
+            }
+          }}
+          onLeave={() => {
+            const res = dispatchWithFeedback({
+              type: 'leaveDungeon',
+              playerId: activeSession.playerId,
+            });
+            if (res.ok) {
+              setDungeonOpen(false);
+              setActiveTab('scene');
+            }
+          }}
+          onReset={() => {
+            const res = dispatchWithFeedback({
+              type: 'resetDungeon',
+              playerId: activeSession.playerId,
+            });
+            if (res.ok) {
+              setDungeonOpen(false);
+              setActiveTab('scene');
+            }
+          }}
+          onClose={() => setDungeonOpen(false)}
+        />
+      )}
+
+      {idleOpen && (
+        <IdleModal
+          idle={idle}
+          onStart={(activityId) =>
+            dispatchWithFeedback({
+              type: 'startIdle',
+              playerId: activeSession.playerId,
+              activityId,
+            })
+          }
+          onStop={() =>
+            dispatchWithFeedback({
+              type: 'stopIdle',
+              playerId: activeSession.playerId,
+            })
+          }
+          onClose={() => setIdleOpen(false)}
         />
       )}
 
@@ -973,6 +1078,9 @@ export function GameScreen({
                       playerName: rebirth.playerName,
                       ...(rebirth.identity ? { identity: rebirth.identity } : {}),
                       ...(rebirth.originId ? { originId: rebirth.originId } : {}),
+                      ...(rebirth.appearanceId
+                        ? { appearanceId: rebirth.appearanceId }
+                        : {}),
                       talentIds: rebirth.talentIds,
                       rolledStats: rebirth.rolledStats,
                     },
@@ -984,15 +1092,18 @@ export function GameScreen({
         />
       )}
 
-      <TabBar
-        activeTab={activeTab}
-        onChange={setActiveTab}
-        pages={pages}
-        badges={{
-          quests: quests.active.length,
-          clues: clues.clues.length,
-        }}
-      />
+      {!isDesktop && (
+        <TabBar
+          activeTab={activeTab}
+          onChange={handleSelectTab}
+          pages={pages}
+          highlightTarget={highlightTarget}
+          badges={{
+            quests: quests.active.length,
+            clues: clues.clues.length,
+          }}
+        />
+      )}
     </main>
   );
 }
