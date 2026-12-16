@@ -10,11 +10,12 @@
    - `theme.colors`（更换背景、文字、强调色后，UI 的 5 层材质与细滚动条会自动联动）
    - `terms`（重命名“人物 / 气血 / 银两 / 武学 / 行囊”等概念以贴合你的世界观）
    - `stats`（复用 `primary / vital / combat / progression / economy` 五组结构）
-3. 在 `maps/core.yaml`、`items/core.yaml`、`npcs/core.yaml`、`skills/core.yaml`、`dialogues/core.yaml`、`quests/core.yaml`、`clues/core.yaml`、`events/core.yaml` 中扩充你的剧情与内容。
+   - 模板 `world.yaml` 同时预置了 `progression`（境界）、`appearances`（容貌）、`inventory`（行囊容量）、`skillSystem`（武学品阶）、`statusEffects`（状态效果）与 `idleActivities`（挂机活动），并可按需增配 `dungeons` 与 `isDungeon: true` 独立副本地图
+3. 在 `maps/core.yaml`、`items/core.yaml`、`npcs/core.yaml`、`skills/core.yaml`、`dialogues/core.yaml`、`quests/core.yaml`、`clues/core.yaml`、`events/core.yaml` 中扩充你的剧情与内容。剧情或解谜用关键道具请在 `tags` 中加入 `关键道具`，前端会自动禁止误丢弃与误赠予。
 4. 在仓库根目录执行校验命令确认零报错：
 
 ```powershell
 pnpm validate ../../worlds/my-cyber-world
 ```
 
-5. 启动 `pnpm dev` 后即可在「择界而入」卡片轮播中直接游玩你的世界。
+5. 启动 `pnpm dev` 后即可在「择界而入」界面（电脑横屏书架 / 手机卡片轮播）中直接游玩你的世界。

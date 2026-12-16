@@ -18,6 +18,12 @@
 - **第一行（活动状态横幅）**：闲置时显示 `闲庭信步 · 区域·场景` 及右对齐时辰与货币；动作读条时自动变为实时进度条 + 剩余秒数 + `取消` 按钮；切磋/对话/蓄力期同步展示蓄力名称与抗打断阈值。
 - **第二行（身份与位置）**：侠客名 + 可点击打开区域全图的位置胶囊按钮。
 - **第三行（分色三列资源条）**：按序对应血/生命（朱砂 `--status-crimson`）、内力/法力/能量（松烟翠 `--status-jade`）、精力/耐力（古铜金 `--status-ochre`），单行紧凑对齐。
+- **并行状态扩展区**：状态栏支持并存三个独立语义区域——异常/增益状态胶囊（`aria-label="异常与增益状态"`，如复活虚弱倒计时）、挂机进度条（含一键收功）以及独立秘境标识条（`aria-label="秘境标识"`，含一键撤离与重置）。
+
+### 双端响应式布局与空间动效标准
+- **双端布局（[useViewportMode.ts](../packages/client-web/src/game/useViewportMode.ts)）**：视口 `>= 960px` 自动切换为电脑横屏三栏指挥台（左 [DesktopCommandRail.tsx](../packages/client-web/src/components/DesktopCommandRail.tsx) + 中三段主场景 + 右 `1–6` 常驻系统查验区），顶栏保留一键互切按钮；支持 `WASD` / 方向键走图、`F` 搜寻、`L` 环顾、`M` 全图、`1–6` 切页（[useDesktopHotkeys.ts](../packages/client-web/src/game/useDesktopHotkeys.ts)，打开模态弹窗时自动屏蔽不穿透）。
+- **桌面端去重**：桌面端左栏已常驻「江湖追踪」引导卡（附「跳过引导」），主场景中隐藏内联 `OnboardingBanner`；左栏顶排工具条（全图/脚本/手册）与下方快捷网格互不重复。
+- **空间移动与交互动效（[motion.css](../packages/client-web/src/theme/styles/motion.css) + [useRoomTransition.ts](../packages/client-web/src/game/useRoomTransition.ts)）**：移动切换房间触发方向感知入场、罗盘镜头推入与中心落位脉冲、受阻出口轻震、到达微标（`+ 抵「地名」`）及新日志滑入高光，并全面兼容 `prefers-reduced-motion`。
 
 ---
 
@@ -27,18 +33,20 @@
 
 1. **统一弹窗壳（[ModalSheet.tsx](../packages/client-web/src/components/ModalSheet.tsx)）**
    - 外层 `.modal-overlay` 提供半透明暗角 + 4px 背景模糊（`var(--backdrop)` + `backdrop-filter: blur(4px)`），与底层三段界面拉开清晰 Z 轴层级；
-   - 弹窗卡 `.modal-sheet` 顶部带 `3px solid var(--accent)` 印章色顶条与 `180ms` 展开微动效（`modalUnfurl`）；
-   - 统一支持 **`Escape` 键关闭**、**点击遮罩外区关闭** 与右上角「关闭」按钮。
+   - 弹窗卡 `.modal-sheet` 顶部带 `3px solid var(--accent)` 印章色顶条与 `180ms` 展开微动效（`modalUnfurl`），自带打开自动聚焦、Tab 焦点循环陷阱与关闭还原触发焦点；
+   - 统一支持 **`Escape` 键关闭**、**点击遮罩外区关闭** 与右上角「关闭」按钮；[QuickBarEditor.tsx](../packages/client-web/src/components/QuickBarEditor.tsx) 同样通过 `ModalSheet` 渲染并按玩家当前行囊过滤可用道具防剧透。
 2. **实体交互弹窗（[EntityDetailModal.tsx](../packages/client-web/src/components/EntityDetailModal.tsx)）**
    - 分别承担 **人物（NPC）**、**机关/物件（Prop）** 与 **地面物品（Item）** 的完整交互；
    - 弹窗内触发 **「交谈」「买卖交易」「切磋武艺」「出手较量」** 时，先自动关闭实体弹窗，再无缝切入对应的对话/商铺/比斗专题弹窗，**杜绝双层弹窗重叠**；
-   - 触发 **「端详」「赠予」「出示」「机关交互」「解谜试答」** 等不切屏操作时，保持在当前弹窗内并在底部 `role="status"` 提示条给出即时反馈，便于连续交互。
+   - 触发 **「端详」「赠予」「出示」「机关交互」「解谜试答」** 等不切屏操作时，在当前弹窗底部 `role="status"` 区域实时回显最新引擎见闻日志便于连续交互，并在赠送列表自动屏蔽关键道具。
+3. **专题功能弹窗（单层 `ModalSheet` 承载）**
+   - [AppearanceModal.tsx](../packages/client-web/src/components/AppearanceModal.tsx)（全部 / 男侠十档 / 女侠十档 / 特殊限定四类页签，与创角页 [OriginCreationForm.tsx](../packages/client-web/src/components/OriginCreationForm.tsx) 性别联动）、[DungeonModal.tsx](../packages/client-web/src/components/DungeonModal.tsx)（独立副本进入 / 重置 / 首通奖励预览）与 [IdleModal.tsx](../packages/client-web/src/components/IdleModal.tsx)（挂机锻炼选择与周期收益预览）。
 
 ---
 
 ## 三、视觉层级（L0–L5）与细水墨滚动条标准
 
-定义于 [tokens.css](../packages/client-web/src/theme/tokens.css) 与 [global.css](../packages/client-web/src/theme/global.css)，所有衍生层级均通过 `color-mix()` 由 9 个基础主题令牌自动计算，任何世界观换肤皆可自动保持层次感：
+定义于 [tokens.css](../packages/client-web/src/theme/tokens.css)、[global.css](../packages/client-web/src/theme/global.css) 及分模块样式目录 [styles/](../packages/client-web/src/theme/styles/)（`base.css`、`menus.css`、`game.css`、`combat.css`、`studio.css`、`motion.css`），所有衍生层级（含 `[data-theme-mode="dark"]` 深色模式语义变量）均通过 `color-mix()` 由基础主题令牌自动计算，任何世界观换肤皆可自动保持层次感：
 
 | 层级 | CSS 令牌 | 视觉定位 | 典型载体 |
 |---|---|---|---|
@@ -98,6 +106,9 @@ theme:
 - **通用数值分层**：`stats[]` 使用 `group`（`primary` / `vital` / `combat` / `progression` / `economy`）、`description`、`format`（`int` / `decimal` / `percent`）与 `order`，人物页自动按组折叠展示并生成来源拆解卡。
 - **动作读条**：在消耗品或秘籍上配置 `castMs`（单位毫秒，例如 `850`），触发时顶部活动栏自动执行可取消实时读条。
 - **战斗蓄力破招**：在招式上配置 `chargeTurns`（蓄力回合）与 `interruptThreshold`（累计承伤打断阈值），配合 `anim: charge` 自动联动比斗舞台与顶部状态栏。
+- **关键道具防误操作**：`item.tags` 包含 `关键道具`、`信物`、`quest` 或 `key` 时，[itemTags.ts](../packages/client-web/src/utils/itemTags.ts) 会自动在行囊隐藏「丢弃」并在 NPC 赠礼中屏蔽，防止任务/解谜卡关。
+- **静态 WebP 美术资产规范（禁止 SVG 替代）**：场景背景存放在 `packages/client-web/public/assets/backdrops/*.webp`（建议 `960×480` 柔化宣纸底图，由 [SceneBackdrop.tsx](../packages/client-web/src/components/SceneBackdrop.tsx) 淡出渲染），角色立绘存放在 `packages/client-web/public/assets/portraits/*.webp`（建议 `320×320`，由 [PortraitAvatar.tsx](../packages/client-web/src/components/PortraitAvatar.tsx) 渲染，支持男女各十档 `male_01..10` / `female_01..10` 与 `special_*` 限定头像）；前端统一通过 [assetUrl.ts](../packages/client-web/src/utils/assetUrl.ts)（基于 `import.meta.env.BASE_URL`）解析路径，确保 GitHub Pages 子路径兼容。
+- **成长、容貌、状态、副本与挂机顶层配置**：`world.yaml` 支持声明 `progression`（境界突破）、`appearances`（容貌与特殊头像，可用 `idRenames` 映射旧版 ID）、`inventory`（行囊分类搜索与软硬容量上限）、`skillSystem`（武学品阶）、`statusEffects`（如身陨复活虚弱与 `blockedActions` 行为限制）、`dungeons`（独立副本，关联 `isDungeon: true` 地图区域并在 [mapView.ts](../packages/engine-core/src/view/mapView.ts) 中与主世界拓扑隔离，无每日硬限）以及 `idleActivities`（确定性 `world.tick` 挂机结算与读档离线追赶，单次追赶上限 8 小时 / 28,800 tick）。
 - **本地校验与预览**：修改完成后在仓库根目录执行 `pnpm validate ../../worlds/<你的世界文件夹>` 校验通过，启动 `pnpm dev` 即可在「择界而入」选区看到新世界（以 `_` 开头的文件夹如 `_template` 仅作脚手架，不会出现在选区卡片中）。
 
 ---
@@ -108,7 +119,8 @@ theme:
 
 - **`lifecycle.birth`（开局 / 转世创角界面）**：
   - 支持自定义界域名称（如 `幽冥地府 · 轮回司` / `基因克隆舱` / `星界降生坛`）、引渡使者台词、身份称谓、`rollStats` 单项区间与 `rollPool` 总池范围（采用引擎确定性随机数 `rollBirthStats`，支持前端一键重掷）；
-  - 支持多出身（`origins`：叠加属性、携带开局物品/标记、指定初始房间）与先天天赋多选（`talents` + `maxTalents`）；
+  - 支持确定性先天五维掷骰（前端支持「撤销重掷」及悬停/点击实时白话属性说明）；
+  - 支持多出身（`origins`：叠加属性、携带开局物品/标记、指定初始房间）与先天天赋池（默认收紧为单选 `maxTalents: 1`，可按世界配置调整）；
   - 创角结果存入 `player.profile`，在「人物」页顶部展示 `第 N 世`、身份、出身与先天命格。
 - **`lifecycle.afterlife`（战败死亡往生抉择）**：
   - 实战（`mode: real`）战败后，自动进入往生境并在关闭战报后弹出 [AfterlifeModal.tsx](../packages/client-web/src/components/AfterlifeModal.tsx)；
