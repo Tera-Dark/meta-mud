@@ -160,7 +160,12 @@ export const builtinConditions: Record<string, ConditionHandler> = {
     if (typeof params.prop !== 'string' || typeof params.key !== 'string') {
       throw new Error('条件 propState 缺少 prop 或 key 字段');
     }
-    const val = getPropStateValue(ctx.state, params.prop, params.key);
+    const val = getPropStateValue(
+      ctx.state,
+      params.prop,
+      params.key,
+      ctx.playerId,
+    );
     if (params.equals !== undefined) {
       return val === (params.equals as FlagValue);
     }

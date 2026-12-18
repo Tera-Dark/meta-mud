@@ -10,7 +10,7 @@ export interface BuiltinWorld {
 }
 
 const rawWorldFiles = import.meta.glob<string>(
-  '../../../../worlds/*/**/*.{yaml,yml}',
+  '../../../../worlds/*/**/*.{yaml,yml,ink}',
   {
     query: '?raw',
     import: 'default',

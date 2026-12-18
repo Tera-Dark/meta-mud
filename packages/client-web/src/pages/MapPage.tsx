@@ -1,10 +1,10 @@
 import { useState } from 'react';
-import { type AreaMapView, getAreaMapView } from '@mud/engine-core';
+import type { AreaMapView } from '@mud/engine-core';
 import { MiniMap } from '../components/MiniMap';
-import type { GameSession } from '../game/GameSession';
+import type { GameSessionLike } from '../game/sessionTypes';
 
 export interface MapPageProps {
-  session: GameSession;
+  session: GameSessionLike;
   currentMap: AreaMapView;
   title?: string;
   onTravelTo?(roomId: string): string | null;
@@ -29,7 +29,7 @@ export function MapPage({
   const displayedMap =
     activeAreaId === currentMap.areaId
       ? currentMap
-      : getAreaMapView(session.engine, session.playerId, activeAreaId);
+      : session.getAreaMapView(activeAreaId);
 
   const knownNodes = displayedMap.nodes.filter((n) => n.name !== '未知地点');
   const selectedNode =

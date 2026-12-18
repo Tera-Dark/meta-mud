@@ -54,6 +54,19 @@ import {
   resetDungeonCommand,
 } from './dungeon';
 import { startIdleCommand, stopIdleCommand } from './idle';
+import {
+  acceptChallengeCommand,
+  challengePlayerCommand,
+  closePvpCommand,
+  declineChallengeCommand,
+  pvpActionCommand,
+} from './pvp';
+import {
+  inspectPlayerCommand,
+  sayCommand,
+  whisperCommand,
+  worldChatCommand,
+} from './social';
 import { tickCommand } from './tick';
 
 export const builtinCommands: Record<string, CommandHandler> = {
@@ -92,6 +105,15 @@ export const builtinCommands: Record<string, CommandHandler> = {
   resetDungeon: resetDungeonCommand,
   startIdle: startIdleCommand,
   stopIdle: stopIdleCommand,
+  say: sayCommand,
+  worldChat: worldChatCommand,
+  whisper: whisperCommand,
+  inspectPlayer: inspectPlayerCommand,
+  challengePlayer: challengePlayerCommand,
+  acceptChallenge: acceptChallengeCommand,
+  declineChallenge: declineChallengeCommand,
+  pvpAction: pvpActionCommand,
+  closePvp: closePvpCommand,
   tick: tickCommand,
   'debug.goto': debugGotoCommand,
   'debug.give': debugGiveCommand,

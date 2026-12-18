@@ -4,6 +4,7 @@ import type {
   ItemStack,
   WorldBundle,
 } from '../content/types';
+import { buildDungeonInstanceState } from '../engine/events';
 import { fillMissingPlayerStats, seedMissingPropStates } from '../state/newGame';
 import { cleanPlayerAppearanceAndRealm } from '../systems/progression';
 import type {
@@ -28,10 +29,17 @@ import type {
 import { addToStacks } from '../systems/inventory';
 
 export const SAVE_FORMAT = 'meta-mud-save';
+export const PLAYER_SAVE_FORMAT = 'meta-mud-player-save';
+export const WORLD_SAVE_FORMAT = 'meta-mud-world-save';
 export const SAVE_FORMAT_VERSION = 1;
 
 export interface SaveMeta {
   savedAt: number;
+}
+
+export interface SplitSaveMeta extends SaveMeta {
+  worldId: Id;
+  worldVersion: string;
 }
 
 export interface SaveEnvelope {
@@ -43,8 +51,40 @@ export interface SaveEnvelope {
   state: GameState;
 }
 
+export interface PlayerSaveEnvelope {
+  format: typeof PLAYER_SAVE_FORMAT;
+  formatVersion: number;
+  savedAt: number;
+  worldId: Id;
+  worldVersion: string;
+  player: PlayerState;
+}
+
+export interface WorldSaveEnvelope {
+  format: typeof WORLD_SAVE_FORMAT;
+  formatVersion: number;
+  savedAt: number;
+  worldId: Id;
+  worldVersion: string;
+  rng: number;
+  world: WorldState;
+}
+
 export interface LoadSaveResult {
   state: GameState;
+  warnings: string[];
+  savedAt: number;
+}
+
+export interface LoadPlayerSaveResult {
+  player: PlayerState;
+  warnings: string[];
+  savedAt: number;
+}
+
+export interface LoadWorldSaveResult {
+  world: WorldState;
+  rng: number;
   warnings: string[];
   savedAt: number;
 }
@@ -746,6 +786,8 @@ function cleanStatuses(
 function cleanActiveDungeon(
   raw: unknown,
   bundle: WorldBundle,
+  playerId: Id,
+  warnRemovedItem: (itemId: Id) => void,
 ): ActiveDungeonState | null {
   if (!isRecord(raw) || typeof raw.dungeonId !== 'string') {
     return null;
@@ -759,16 +801,50 @@ function cleanActiveDungeon(
     typeof raw.returnRoomId === 'string'
       ? applyRename(raw.returnRoomId, bundle.manifest.idRenames)
       : bundle.manifest.start.room;
+  const enteredAtTick =
+    typeof raw.enteredAtTick === 'number' && Number.isFinite(raw.enteredAtTick)
+      ? Math.max(0, Math.floor(raw.enteredAtTick))
+      : 0;
+  const instance = buildDungeonInstanceState(
+    bundle,
+    def.id,
+    playerId,
+    enteredAtTick,
+  );
+  const { idRenames } = bundle.manifest;
+  if (instance) {
+    if (typeof raw.instanceId === 'string' && raw.instanceId.length > 0) {
+      instance.instanceId = raw.instanceId;
+    }
+    if (isRecord(raw.roomItems)) {
+      for (const [rawRoomId, rawStacks] of Object.entries(raw.roomItems)) {
+        const roomId = applyRename(rawRoomId, idRenames);
+        if (!Object.hasOwn(instance.roomItems, roomId) || !Array.isArray(rawStacks)) {
+          continue;
+        }
+        const cleaned: ItemStack[] = [];
+        cleanItemStacks(rawStacks, bundle, warnRemovedItem, cleaned);
+        setOwnProp(instance.roomItems, roomId, cleaned);
+      }
+    }
+    if (isRecord(raw.propStates)) {
+      for (const [rawPropId, rawMap] of Object.entries(raw.propStates)) {
+        const propId = applyRename(rawPropId, idRenames);
+        if (!Object.hasOwn(instance.propStates, propId) || !isRecord(rawMap)) {
+          continue;
+        }
+        setOwnProp(instance.propStates, propId, cloneFlags(rawMap));
+      }
+    }
+  }
   return {
     dungeonId: def.id,
     returnRoomId: Object.hasOwn(bundle.rooms, rawReturn)
       ? rawReturn
       : bundle.manifest.start.room,
-    enteredAtTick:
-      typeof raw.enteredAtTick === 'number' && Number.isFinite(raw.enteredAtTick)
-        ? Math.max(0, Math.floor(raw.enteredAtTick))
-        : 0,
+    enteredAtTick,
     clearedInRun: raw.clearedInRun === true,
+    ...(instance ? instance : {}),
   };
 }
 
@@ -957,7 +1033,12 @@ function cleanPlayer(
       ? Math.max(0, Math.floor(rawPlayer.inventoryBonusSlots))
       : 0;
   const statuses = cleanStatuses(rawPlayer.statuses, bundle, worldTick);
-  const activeDungeon = cleanActiveDungeon(rawPlayer.activeDungeon, bundle);
+  const activeDungeon = cleanActiveDungeon(
+    rawPlayer.activeDungeon,
+    bundle,
+    rawPlayer.id,
+    warnRemovedItem,
+  );
   const dungeonRecords = cleanDungeonRecords(rawPlayer.dungeonRecords, bundle);
   const activeIdle = cleanActiveIdle(rawPlayer.activeIdle, bundle, worldTick);
 
@@ -1015,7 +1096,15 @@ interface ParsedSaveData {
   };
 }
 
-function parseValidatedSave(json: string, bundle: WorldBundle): ParsedSaveData {
+function parseEnvelopeHeader(
+  json: string,
+  expectedFormat: string,
+  bundle: WorldBundle,
+): Record<string, unknown> & {
+  savedAt: number;
+  worldId: string;
+  worldVersion: string;
+} {
   if (typeof json !== 'string') {
     throw new SaveLoadError('不是有效的存档文件');
   }
@@ -1027,7 +1116,7 @@ function parseValidatedSave(json: string, bundle: WorldBundle): ParsedSaveData {
     throw new SaveLoadError('不是有效的存档文件');
   }
 
-  if (!isRecord(parsed) || parsed.format !== SAVE_FORMAT) {
+  if (!isRecord(parsed) || parsed.format !== expectedFormat) {
     throw new SaveLoadError('不是有效的存档文件');
   }
 
@@ -1061,6 +1150,16 @@ function parseValidatedSave(json: string, bundle: WorldBundle): ParsedSaveData {
     throw new SaveLoadError('不是有效的存档文件');
   }
 
+  return parsed as Record<string, unknown> & {
+    savedAt: number;
+    worldId: string;
+    worldVersion: string;
+  };
+}
+
+function parseValidatedSave(json: string, bundle: WorldBundle): ParsedSaveData {
+  const parsed = parseEnvelopeHeader(json, SAVE_FORMAT, bundle);
+
   const rawState = parsed.state;
   if (
     !isRecord(rawState) ||
@@ -1088,6 +1187,31 @@ function parseValidatedSave(json: string, bundle: WorldBundle): ParsedSaveData {
   };
 }
 
+function createWarningTracker(warnings: string[]): (itemId: Id) => void {
+  const warnedRemovedItems = new Set<Id>();
+  return (itemId: Id): void => {
+    if (warnedRemovedItems.has(itemId)) {
+      return;
+    }
+    warnedRemovedItems.add(itemId);
+    warnings.push(`物品「${itemId}」已不存在，已移除`);
+  };
+}
+
+function getCleanPlayerContext(bundle: WorldBundle): {
+  mutableStatIds: ReadonlySet<Id>;
+  slotIds: ReadonlySet<Id>;
+} {
+  return {
+    mutableStatIds: new Set<Id>(
+      bundle.manifest.stats
+        .filter((stat) => stat.kind !== 'derived')
+        .map((stat) => stat.id),
+    ),
+    slotIds: new Set<Id>(bundle.manifest.equipmentSlots.map((slot) => slot.id)),
+  };
+}
+
 /**
  * 将游戏状态序列化为 JSON 存档字符串（时间由调用方显式传入）。
  */
@@ -1104,6 +1228,119 @@ export function serializeSave(state: GameState, meta: SaveMeta): string {
 }
 
 /**
+ * 将单个玩家状态序列化为独立的云端存档 JSON（时间与世界标识由调用方显式传入）。
+ */
+export function serializePlayerSave(
+  player: PlayerState,
+  meta: SplitSaveMeta,
+): string {
+  const envelope: PlayerSaveEnvelope = {
+    format: PLAYER_SAVE_FORMAT,
+    formatVersion: SAVE_FORMAT_VERSION,
+    savedAt: meta.savedAt,
+    worldId: meta.worldId,
+    worldVersion: meta.worldVersion,
+    player,
+  };
+  return JSON.stringify(envelope);
+}
+
+/**
+ * 将公共世界状态与随机数序列化为独立的云端世界存档 JSON。
+ */
+export function serializeWorldSave(
+  world: WorldState,
+  rng: number,
+  meta: SplitSaveMeta,
+): string {
+  const envelope: WorldSaveEnvelope = {
+    format: WORLD_SAVE_FORMAT,
+    formatVersion: SAVE_FORMAT_VERSION,
+    savedAt: meta.savedAt,
+    worldId: meta.worldId,
+    worldVersion: meta.worldVersion,
+    rng: rng >>> 0,
+    world,
+  };
+  return JSON.stringify(envelope);
+}
+
+/**
+ * 宽容加载单玩家云端存档 JSON，复用意图与全量存档一致的字段清洗逻辑。
+ */
+export function loadPlayerSave(
+  json: string,
+  bundle: WorldBundle,
+  worldTick = 0,
+): LoadPlayerSaveResult {
+  const parsed = parseEnvelopeHeader(json, PLAYER_SAVE_FORMAT, bundle);
+  const warnings: string[] = [];
+  const warnRemovedItem = createWarningTracker(warnings);
+  const { mutableStatIds, slotIds } = getCleanPlayerContext(bundle);
+  const player = cleanPlayer(
+    parsed.player,
+    bundle,
+    mutableStatIds,
+    slotIds,
+    warnings,
+    warnRemovedItem,
+    worldTick,
+  );
+  if (parsed.worldVersion !== bundle.manifest.version) {
+    warnings.push(
+      `玩家存档来自世界版本 ${parsed.worldVersion}，当前版本 ${bundle.manifest.version}`,
+    );
+  }
+  return {
+    player,
+    warnings,
+    savedAt: parsed.savedAt,
+  };
+}
+
+/**
+ * 宽容加载独立公共世界状态 JSON。
+ */
+export function loadWorldSave(
+  json: string,
+  bundle: WorldBundle,
+): LoadWorldSaveResult {
+  const parsed = parseEnvelopeHeader(json, WORLD_SAVE_FORMAT, bundle);
+  const rawWorld = parsed.world;
+  if (
+    typeof parsed.rng !== 'number' ||
+    !Number.isFinite(parsed.rng) ||
+    !isRecord(rawWorld) ||
+    typeof rawWorld.tick !== 'number' ||
+    !Number.isFinite(rawWorld.tick) ||
+    !isRecord(rawWorld.flags) ||
+    !isRecord(rawWorld.roomItems)
+  ) {
+    throw new SaveLoadError('不是有效的存档文件');
+  }
+
+  const warnings: string[] = [];
+  const warnRemovedItem = createWarningTracker(warnings);
+  const world: WorldState = {
+    tick: rawWorld.tick,
+    flags: cloneFlags(rawWorld.flags),
+    roomItems: cleanRoomItems(rawWorld.roomItems, bundle, warnRemovedItem),
+    propStates: cleanPropStates(rawWorld.propStates, bundle),
+  };
+  if (parsed.worldVersion !== bundle.manifest.version) {
+    warnings.push(
+      `世界存档来自版本 ${parsed.worldVersion}，当前版本 ${bundle.manifest.version}`,
+    );
+  }
+  return {
+    world,
+    rng: parsed.rng >>> 0,
+    warnings,
+    savedAt: parsed.savedAt,
+  };
+}
+
+/**
  * 解析并宽容加载 JSON 存档，套用 ID 改名映射并清理已删除或新增的世界元素。
  */
 export function loadSave(json: string, bundle: WorldBundle): LoadSaveResult {
@@ -1113,23 +1350,8 @@ export function loadSave(json: string, bundle: WorldBundle): LoadSaveResult {
   );
 
   const warnings: string[] = [];
-  const warnedRemovedItems = new Set<Id>();
-  const warnRemovedItem = (itemId: Id): void => {
-    if (warnedRemovedItems.has(itemId)) {
-      return;
-    }
-    warnedRemovedItems.add(itemId);
-    warnings.push(`物品「${itemId}」已不存在，已移除`);
-  };
-
-  const mutableStatIds = new Set<Id>(
-    bundle.manifest.stats
-      .filter((stat) => stat.kind !== 'derived')
-      .map((stat) => stat.id),
-  );
-  const slotIds = new Set<Id>(
-    bundle.manifest.equipmentSlots.map((slot) => slot.id),
-  );
+  const warnRemovedItem = createWarningTracker(warnings);
+  const { mutableStatIds, slotIds } = getCleanPlayerContext(bundle);
 
   const players: Record<Id, PlayerState> = {};
   for (const [playerKey, rawPlayer] of Object.entries(rawState.players)) {

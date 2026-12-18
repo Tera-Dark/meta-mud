@@ -1,8 +1,24 @@
 import type { DungeonDef, Id, WorldBundle } from '../content/types';
 import type { EffectContext } from '../engine/context';
 import { requirePlayer } from '../engine/events';
+import type { PlayerState } from '../state/types';
 import { stopIdleActivity } from './idle';
 import { checkActionBlockedByStatus } from './status';
+
+/**
+ * 判断两名玩家是否处于同一可见实例作用域（主世界或相同秘境 instanceId）。
+ */
+export function isSameVisibleInstance(
+  a: Pick<PlayerState, 'activeDungeon'>,
+  b: Pick<PlayerState, 'activeDungeon'>,
+): boolean {
+  const instA = a.activeDungeon?.instanceId;
+  const instB = b.activeDungeon?.instanceId;
+  if (instA || instB) {
+    return instA !== undefined && instA === instB;
+  }
+  return true;
+}
 
 /**
  * 查找指定 ID 的秘境副本定义。

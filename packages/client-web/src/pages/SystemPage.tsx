@@ -1,9 +1,9 @@
 import { type ChangeEvent, useState } from 'react';
 import { type GameState, loadSave } from '@mud/engine-core';
-import type { GameSession } from '../game/GameSession';
+import type { GameSessionLike } from '../game/sessionTypes';
 
 export interface SystemPageProps {
-  session: GameSession;
+  session: GameSessionLike;
   title?: string;
   debugEnabled?: boolean;
   showOnboardingRestart?: boolean;
@@ -63,7 +63,11 @@ export function SystemPage({
     setBusy(true);
     try {
       await session.saveNow();
-      setNotice(`已保存至存档位 ${session.slot}。`);
+      setNotice(
+        session.mode === 'remote'
+          ? '联机进度已由服务器实时托管保存。'
+          : `已保存至存档位 ${session.slot}。`,
+      );
     } catch (err) {
       setError(err instanceof Error ? err.message : '保存存档失败');
     } finally {
@@ -160,7 +164,11 @@ export function SystemPage({
           {manifest.description && (
             <p className="entity-card-desc">{manifest.description}</p>
           )}
-          <p className="system-slot-meta">当前使用：存档位 {session.slot}</p>
+          <p className="system-slot-meta">
+            {session.mode === 'remote' && session.onlineStatus
+              ? `当前使用：联机服务器（${session.onlineStatus.username} · 在线 ${session.onlineStatus.onlineCount} 人）`
+              : `当前使用：存档位 ${session.slot}`}
+          </p>
         </div>
       </div>
 
@@ -259,16 +267,18 @@ export function SystemPage({
             导出存档
           </button>
 
-          <label className="btn menu-upload-label">
-            <span>导入存档</span>
-            <input
-              type="file"
-              accept=".json,application/json"
-              className="sr-only"
-              disabled={busy}
-              onChange={handleFileChange}
-            />
-          </label>
+          {session.mode !== 'remote' && (
+            <label className="btn menu-upload-label">
+              <span>导入存档</span>
+              <input
+                type="file"
+                accept=".json,application/json"
+                className="sr-only"
+                disabled={busy}
+                onChange={handleFileChange}
+              />
+            </label>
+          )}
 
           <button
             type="button"

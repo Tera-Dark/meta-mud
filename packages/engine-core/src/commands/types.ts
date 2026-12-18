@@ -60,6 +60,20 @@ export type Command =
   | { type: 'resetDungeon'; playerId: Id }
   | { type: 'startIdle'; playerId: Id; activityId: Id }
   | { type: 'stopIdle'; playerId: Id }
+  | { type: 'say'; playerId: Id; text: string }
+  | { type: 'worldChat'; playerId: Id; text: string }
+  | { type: 'whisper'; playerId: Id; targetPlayerId: Id; text: string }
+  | { type: 'inspectPlayer'; playerId: Id; targetPlayerId: Id }
+  | { type: 'challengePlayer'; playerId: Id; targetPlayerId: Id; mode?: 'spar' | 'real' }
+  | { type: 'acceptChallenge'; playerId: Id; battleId: Id }
+  | { type: 'declineChallenge'; playerId: Id; battleId: Id }
+  | {
+      type: 'pvpAction';
+      playerId: Id;
+      action: 'attack' | 'skill' | 'defend' | 'flee';
+      moveId?: Id;
+    }
+  | { type: 'closePvp'; playerId: Id }
   | { type: 'tick'; ticks: number }
   | { type: 'debug.goto'; playerId: Id; room: Id }
   | { type: 'debug.give'; playerId: Id; item: Id; count?: number }

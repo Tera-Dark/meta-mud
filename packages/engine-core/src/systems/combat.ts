@@ -1,6 +1,6 @@
 import type { Id, SkillMoveDef, WorldBundle } from '../content/types';
 import type { CommandContext, EffectContext } from '../engine/context';
-import { requireItemDef, requirePlayer } from '../engine/events';
+import { requireItemDef, requirePlayer, requireRoom } from '../engine/events';
 import { nextRandom } from '../rng';
 import type {
   CombatExchangeStep,
@@ -18,9 +18,13 @@ import {
   resolveSkillTier,
 } from './skills';
 import { getStat, getStatMax } from './stats';
-import { checkActionBlockedByStatus } from './status';
+import {
+  checkActionBlockedByStatus,
+  computeStatusDamageMultiplier,
+  computeStatusReflectRatio,
+} from './status';
 
-const FALLBACK_MOVE: SkillMoveDef = {
+export const FALLBACK_MOVE: SkillMoveDef = {
   id: 'basic_strike',
   name: '顺势一击',
   minLevel: 1,
@@ -34,7 +38,7 @@ function clamp(n: number, min: number, max: number): number {
   return Math.max(min, Math.min(max, n));
 }
 
-function formatMoveText(
+export function formatMoveText(
   template: string,
   vars: {
     attacker: string;
@@ -52,7 +56,7 @@ function formatMoveText(
     .replaceAll('{damage}', String(vars.damage));
 }
 
-function pickRandomMove(
+export function pickRandomMove(
   moves: readonly SkillMoveDef[],
   level: number,
   ctx: EffectContext,
@@ -81,10 +85,10 @@ function pickEnemyMove(
   return pool[Math.min(pool.length - 1, idx)] ?? FALLBACK_MOVE;
 }
 
-function readCombatResource(
+export function readCombatResource(
   bundle: WorldBundle,
   playerId: Id,
-  ctx: CommandContext,
+  ctx: { state: EffectContext['state'] },
 ): {
   hpStat: Id;
   hp: number;
@@ -127,7 +131,7 @@ function readCombatResource(
   };
 }
 
-function resolveStrike(
+export function resolveStrike(
   attackerAtk: number,
   defenderDef: number,
   attackerDodge: number,
@@ -136,7 +140,7 @@ function resolveStrike(
   defending: boolean,
   levelBonus: number,
   critChance: number,
-  ctx: CommandContext,
+  ctx: EffectContext,
 ): { hit: boolean; dodged: boolean; crit: boolean; damage: number } {
   const dodgeChance = clamp(
     (defenderDodge - attackerDodge) * 0.015 + 0.08 - (move.hitBonus ?? 0),
@@ -191,6 +195,11 @@ export function beginCombatSession(
   );
   if (statusBlock) {
     return statusBlock;
+  }
+
+  const room = requireRoom(ctx.bundle, player.room);
+  if (mode === 'real' && room.behaviors?.includes('safe_zone')) {
+    return '此处乃安全清修之地，仅可点到为止切磋，禁止生死搏杀。';
   }
 
   const npc = getRoomVisibleNpcs(
@@ -554,7 +563,30 @@ export function executeCombatTurn(
           ctx,
         );
         const minEnemyHp = combat.mode === 'spar' ? 1 : 0;
-        const baseDmg = strike.hit ? strike.damage : 0;
+        let baseDmg = strike.hit ? strike.damage : 0;
+        if (baseDmg > 0) {
+          const outMul = computeStatusDamageMultiplier(
+            ctx.bundle,
+            player,
+            'attacker',
+          );
+          if (outMul !== 1) {
+            baseDmg = Math.max(0, Math.round(baseDmg * outMul));
+          }
+          if (ctx.modifyDamage) {
+            baseDmg = ctx.modifyDamage({
+              attackerSide: 'player',
+              attackerId: player.id,
+              defenderId: combat.npcId,
+              moveId: chosenMove.id,
+              moveName: chosenMove.name,
+              baseDamage: strike.damage,
+              damage: baseDmg,
+              isCrit: strike.crit,
+              isDefending: false,
+            });
+          }
+        }
         let dmg = baseDmg;
         let brokeEnemyCharge = false;
         let brokenEnemyMoveName = '';
@@ -736,7 +768,30 @@ export function executeCombatTurn(
         0.14,
         ctx,
       );
-      const dmg = strike.hit ? strike.damage : 0;
+      let dmg = strike.hit ? strike.damage : 0;
+      if (dmg > 0) {
+        const inMul = computeStatusDamageMultiplier(
+          ctx.bundle,
+          player,
+          'defender',
+        );
+        if (inMul !== 1) {
+          dmg = Math.max(0, Math.round(dmg * inMul));
+        }
+        if (ctx.modifyDamage) {
+          dmg = ctx.modifyDamage({
+            attackerSide: 'enemy',
+            attackerId: combat.npcId,
+            defenderId: player.id,
+            moveId: enemyMove.id,
+            moveName: enemyMove.name,
+            baseDamage: strike.damage,
+            damage: dmg,
+            isCrit: strike.crit,
+            isDefending: combat.playerDefending,
+          });
+        }
+      }
       const rawPlayerNext = playerHpAfter - dmg;
       const sparLost = combat.mode === 'spar' && rawPlayerNext <= 1;
       const nextHp =
@@ -751,6 +806,25 @@ export function executeCombatTurn(
           stat: res.hpStat,
           value: nextHp,
         });
+      }
+
+      const reflectRatio =
+        dmg > 0 ? computeStatusReflectRatio(ctx.bundle, player) : 0;
+      const reflectDmg =
+        reflectRatio > 0 ? Math.max(1, Math.round(dmg * reflectRatio)) : 0;
+      if (reflectDmg > 0) {
+        const minEnemyHp = combat.mode === 'spar' ? 1 : 0;
+        const nextEnemyHp = Math.max(minEnemyHp, combat.enemyHp - reflectDmg);
+        combat.enemyHp = nextEnemyHp;
+        appendCombatLog(
+          combat,
+          nextTurn,
+          `护体反震生效！${combat.enemyName}受到 ${reflectDmg} 点反震伤害！`,
+          'important',
+        );
+        if (combat.enemyHp <= minEnemyHp && (combat.mode === 'real' || nextEnemyHp <= 1)) {
+          combat.outcome = 'victory';
+        }
       }
 
       let brokePlayerCharge = false;
@@ -816,7 +890,7 @@ export function executeCombatTurn(
         );
       }
 
-      if (nextHp <= 0 || sparLost) {
+      if (combat.outcome === 'ongoing' && (nextHp <= 0 || sparLost)) {
         combat.outcome = 'defeat';
       }
     }

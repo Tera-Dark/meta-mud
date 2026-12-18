@@ -21,7 +21,7 @@ export const takeCommand: CommandHandler = (cmd, ctx) => {
     return '这里没有这件东西。';
   }
 
-  const roomStacks = getRoomStacks(ctx.state, player.room);
+  const roomStacks = getRoomStacks(ctx.state, player.room, ctx.playerId);
   const available = roomStacks ? countItem(roomStacks, itemId) : 0;
   if (available <= 0) {
     return '这里没有这件东西。';
@@ -43,6 +43,7 @@ export const takeCommand: CommandHandler = (cmd, ctx) => {
     room: player.room,
     item: itemId,
     count: actualCount,
+    playerId: ctx.playerId,
   });
   ctx.emit({
     type: 'itemAdded',
@@ -96,6 +97,7 @@ export const dropCommand: CommandHandler = (cmd, ctx) => {
     room: player.room,
     item: itemId,
     count: actualCount,
+    playerId: ctx.playerId,
   });
   ctx.emit({
     type: 'log',

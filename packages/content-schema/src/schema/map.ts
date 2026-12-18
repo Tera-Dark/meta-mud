@@ -96,6 +96,7 @@ export const authorRoomSchema = z.object({
   props: z.array(propSchema).optional(),
   searchEffects: z.array(z.unknown()).optional(),
   backdrop: backdropSchema.optional(),
+  behaviors: z.array(z.string().min(1)).optional(),
 });
 
 export const mapFileSchema = z

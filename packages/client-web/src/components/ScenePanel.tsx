@@ -5,7 +5,7 @@ import { ItemTitle } from './ItemTitle';
 import { SceneBackdrop } from './SceneBackdrop';
 
 export type SelectedEntityKey = {
-  kind: 'npc' | 'prop' | 'item';
+  kind: 'npc' | 'prop' | 'item' | 'player';
   id: string;
 } | null;
 
@@ -14,7 +14,7 @@ export interface ScenePanelProps {
   highlightTarget?: OnboardingHighlight;
   selectedEntity?: SelectedEntityKey;
   roomTransition?: RoomTransitionInfo | null;
-  onSelectEntity(target: { kind: 'npc' | 'prop' | 'item'; id: string }): void;
+  onSelectEntity(target: { kind: 'npc' | 'prop' | 'item' | 'player'; id: string }): void;
   onTake(itemId: string): void;
   terms?: Record<string, string>;
 }
@@ -33,8 +33,12 @@ export function ScenePanel({
 }: ScenePanelProps) {
   const characterLabel = terms?.character ?? '人物';
 
+  const onlinePlayers = room.players ?? [];
   const hasContent =
-    room.npcs.length > 0 || room.props.length > 0 || room.items.length > 0;
+    room.npcs.length > 0 ||
+    onlinePlayers.length > 0 ||
+    room.props.length > 0 ||
+    room.items.length > 0;
 
   const isEntering = Boolean(roomTransition && roomTransition.roomId === room.id);
   const motionStyle: CSSProperties | undefined = isEntering
@@ -103,6 +107,45 @@ export function ScenePanel({
                       )}
                       {npc.hasDialogue && (
                         <span className="chip-tag">可谈</span>
+                      )}
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+          )}
+
+          {onlinePlayers.length > 0 && (
+            <div className="entity-chip-row">
+              <span className="scene-row-label">在线侠客</span>
+              <div className="entity-chip-list">
+                {onlinePlayers.map((op) => {
+                  const isActive =
+                    selectedEntity?.kind === 'player' &&
+                    selectedEntity.id === op.id;
+                  return (
+                    <button
+                      key={op.id}
+                      type="button"
+                      aria-expanded={isActive}
+                      className={
+                        isActive
+                          ? 'entity-chip entity-chip-active entity-chip-player'
+                          : 'entity-chip entity-chip-player'
+                      }
+                      onClick={() =>
+                        onSelectEntity({ kind: 'player', id: op.id })
+                      }
+                    >
+                      <span className="player-online-dot" aria-hidden="true" />
+                      <span>{op.name}</span>
+                      {op.realmName && (
+                        <span className="chip-tag">{op.realmName}</span>
+                      )}
+                      {op.activityLabel && (
+                        <span className="chip-tag chip-tag-done">
+                          {op.activityLabel}
+                        </span>
                       )}
                     </button>
                   );

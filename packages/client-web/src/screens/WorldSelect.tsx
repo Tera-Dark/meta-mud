@@ -18,6 +18,7 @@ export interface WorldSelectProps {
   customWorlds?: CustomWorldEntry[];
   onPick(bundle: WorldBundle): void;
   onOpenStudio?(projectId?: string): void;
+  onOpenOnline?(): void;
   layoutPref?: LayoutPreference;
   onToggleLayoutPref?(): void;
 }
@@ -37,6 +38,7 @@ export function WorldSelect({
   customWorlds = [],
   onPick,
   onOpenStudio,
+  onOpenOnline,
   layoutPref = 'auto',
   onToggleLayoutPref,
 }: WorldSelectProps) {
@@ -277,6 +279,15 @@ export function WorldSelect({
                 onClick={onToggleLayoutPref}
               >
                 {isDesktop ? '切为手机竖屏' : '切为电脑横屏'}
+              </button>
+            )}
+            {onOpenOnline && (
+              <button
+                type="button"
+                className="btn btn-sm"
+                onClick={onOpenOnline}
+              >
+                联机江湖
               </button>
             )}
             {onOpenStudio && (

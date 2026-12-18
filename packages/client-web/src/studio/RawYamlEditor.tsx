@@ -10,6 +10,41 @@ export interface RawYamlEditorProps {
 /**
  * 自由扩展多文件 YAML 源码编辑器：支持新建任意目录/扩展文件与实时双向同步。
  */
+const DEFAULT_INK_TEMPLATE = `# id: dlg.story_ink
+# start: intro
+# speaker: 江湖说书人
+
+=== intro ===
+炉火微明，说书人正要开讲，只见 {{player.name}} 步入茶馆。
+* [抱拳落座听书] ~ setFlag heard_ink_story = true -> branch_listen
++ [拱手问候便告辞] -> END
+
+=== branch_listen ===
+“今日说的正是当年奇遇……”
++ [继续倾听后续] {flag:heard_ink_story} -> END
+`;
+
+function createDefaultBodyForPath(trimmed: string): string {
+  if (trimmed.toLowerCase().endsWith('.ink')) {
+    return DEFAULT_INK_TEMPLATE;
+  }
+  return trimmed.startsWith('items/')
+    ? 'items: []\n'
+    : trimmed.startsWith('npcs/')
+      ? 'npcs: []\n'
+      : trimmed.startsWith('skills/')
+        ? 'skills: []\n'
+        : trimmed.startsWith('maps/')
+          ? 'area:\n  id: area.extra\n  name: 扩展区域\nrooms: []\n'
+          : trimmed.startsWith('quests/')
+            ? 'quests: []\n'
+            : trimmed.startsWith('clues/')
+              ? 'clues: []\n'
+              : trimmed.startsWith('dialogues/')
+                ? 'dialogues: []\n'
+                : 'events: []\n';
+}
+
 export function RawYamlEditor({ files, errors, onChange }: RawYamlEditorProps) {
   const fileNames = Object.keys(files).sort();
   const [selectedFile, setSelectedFile] = useState<string>(
@@ -26,7 +61,8 @@ export function RawYamlEditor({ files, errors, onChange }: RawYamlEditorProps) {
     e.preventDefault();
     let trimmed = newPath.trim().replace(/\\/g, '/').replace(/^\/+/, '');
     if (!trimmed) return;
-    if (!trimmed.endsWith('.yaml') && !trimmed.endsWith('.yml')) {
+    const lower = trimmed.toLowerCase();
+    if (!lower.endsWith('.yaml') && !lower.endsWith('.yml') && !lower.endsWith('.ink')) {
       trimmed = `${trimmed}.yaml`;
     }
     if (Object.hasOwn(files, trimmed)) {
@@ -35,25 +71,25 @@ export function RawYamlEditor({ files, errors, onChange }: RawYamlEditorProps) {
       return;
     }
 
-    const defaultBody = trimmed.startsWith('items/')
-      ? 'items: []\n'
-      : trimmed.startsWith('npcs/')
-        ? 'npcs: []\n'
-        : trimmed.startsWith('skills/')
-          ? 'skills: []\n'
-          : trimmed.startsWith('maps/')
-            ? 'area:\n  id: area.extra\n  name: 扩展区域\nrooms: []\n'
-            : trimmed.startsWith('quests/')
-              ? 'quests: []\n'
-              : trimmed.startsWith('clues/')
-                ? 'clues: []\n'
-                : trimmed.startsWith('dialogues/')
-                  ? 'dialogues: []\n'
-                  : 'events: []\n';
-
-    onChange({ ...files, [trimmed]: defaultBody });
+    onChange({ ...files, [trimmed]: createDefaultBodyForPath(trimmed) });
     setSelectedFile(trimmed);
     setNewPath('');
+  }
+
+  function handleCreateInkScript() {
+    let candidate = 'dialogues/story.ink';
+    let idx = 2;
+    while (Object.hasOwn(files, candidate)) {
+      candidate = `dialogues/story_${idx}.ink`;
+      idx += 1;
+    }
+    const stem = candidate
+      .split('/')
+      .pop()!
+      .replace(/\.ink$/i, '');
+    const content = DEFAULT_INK_TEMPLATE.replace('dlg.story_ink', `dlg.${stem}`);
+    onChange({ ...files, [candidate]: content });
+    setSelectedFile(candidate);
   }
 
   return (
@@ -72,6 +108,14 @@ export function RawYamlEditor({ files, errors, onChange }: RawYamlEditorProps) {
             + 扩展文件
           </button>
         </form>
+        <button
+          type="button"
+          className="btn btn-xs"
+          style={{ width: '100%', marginBottom: 8 }}
+          onClick={handleCreateInkScript}
+        >
+          + .ink 剧情脚本
+        </button>
 
         <ul className="studio-entity-list" aria-label="世界文件树">
           {fileNames.map((fn) => {

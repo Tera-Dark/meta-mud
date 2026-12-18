@@ -1,20 +1,12 @@
 import { useEffect, useState } from 'react';
 import type { Command, GameState } from '@mud/engine-core';
-import { AfterlifeModal } from '../components/AfterlifeModal';
-import { AppearanceModal } from '../components/AppearanceModal';
-import { CombatArena } from '../components/CombatArena';
-import { CommandDocsModal } from '../components/CommandDocsModal';
 import { DesktopCommandRail } from '../components/DesktopCommandRail';
-import { DungeonModal } from '../components/DungeonModal';
-import { IdleModal } from '../components/IdleModal';
+import { GameModals } from '../components/GameModals';
 import { LeftOverlayDock } from '../components/LeftOverlayDock';
-import { ModalSheet } from '../components/ModalSheet';
-import { QuickBarEditor } from '../components/QuickBarEditor';
-import { ScriptDrawer } from '../components/ScriptDrawer';
-import { ShopModal } from '../components/ShopModal';
 import { StatusBar } from '../components/StatusBar';
 import { TabBar } from '../components/TabBar';
 import { GameSession, type SessionDeps } from '../game/GameSession';
+import type { GameSessionLike } from '../game/sessionTypes';
 import { useActionChannel } from '../game/useActionChannel';
 import { useDesktopHotkeys } from '../game/useDesktopHotkeys';
 import { useGame } from '../game/useGame';
@@ -28,7 +20,6 @@ import {
 import { CharacterPage } from '../pages/CharacterPage';
 import { CluesPage } from '../pages/CluesPage';
 import { InventoryPage } from '../pages/InventoryPage';
-import { MapPage } from '../pages/MapPage';
 import { QuestsPage } from '../pages/QuestsPage';
 import { ScenePage } from '../pages/ScenePage';
 import { SkillsPage } from '../pages/SkillsPage';
@@ -40,8 +31,8 @@ import {
 import { applyTheme } from '../theme/applyTheme';
 
 export interface GameScreenProps {
-  session: GameSession;
-  onReplaceSession?(nextSession: GameSession): void;
+  session: GameSessionLike;
+  onReplaceSession?(nextSession: GameSessionLike): void;
   onBackToTitle(): void;
   deps?: Partial<SessionDeps>;
   enableActionChannel?: boolean;
@@ -61,8 +52,8 @@ export function GameScreen({
   const isDesktop = useIsDesktop(layoutPref);
   const hasWideViewport = useHasWideViewport();
   const [localSessionState, setLocalSessionState] = useState<{
-    base: GameSession;
-    current: GameSession;
+    base: GameSessionLike;
+    current: GameSessionLike;
   } | null>(null);
   const [activeTab, setActiveTab] = useState<SystemPageId>('scene');
   const [inspectorTab, setInspectorTab] = useState<SystemPageId>('character');
@@ -114,6 +105,7 @@ export function GameScreen({
     clues,
     skills,
     combat,
+    pvp = null,
     dialogue,
     dungeon,
     idle,
@@ -129,17 +121,15 @@ export function GameScreen({
   } = useRoomTransition(room.id, room.name);
 
   function handleMoveDir(dir: string) {
-    const beforeRoomId =
-      activeSession.engine.state.players[activeSession.playerId]?.room;
+    const beforeRoomId = activeSession.getSnapshot().room.id;
     recordIntentDir(dir);
     const res = activeSession.dispatch({
       type: 'move',
       playerId: activeSession.playerId,
       dir,
     });
-    const afterRoomId =
-      activeSession.engine.state.players[activeSession.playerId]?.room;
-    if (!res.ok || afterRoomId === beforeRoomId) {
+    const afterRoomId = activeSession.getSnapshot().room.id;
+    if (!res.ok || (activeSession.mode === 'local' && afterRoomId === beforeRoomId)) {
       triggerBlockedMove(dir);
     }
   }
@@ -195,6 +185,13 @@ export function GameScreen({
     openDungeonModal: () => openDungeonModal(),
     openIdleModal: () => openIdleModal(),
   });
+
+  const remoteLastError = activeSession.onlineStatus?.lastError;
+  useEffect(() => {
+    if (remoteLastError) {
+      setQuickFeedback({ ok: false, message: remoteLastError });
+    }
+  }, [remoteLastError, setQuickFeedback]);
 
   const pages = resolveSystemPages(terms);
   const inspectorPages = pages.filter((p) => p.id !== 'scene');
@@ -518,6 +515,35 @@ export function GameScreen({
           answer,
         })
       }
+      onInspectPlayer={(targetPlayerId) =>
+        dispatchWithFeedback({
+          type: 'inspectPlayer',
+          playerId: activeSession.playerId,
+          targetPlayerId,
+        })
+      }
+      onWhisper={(targetPlayerId, text) =>
+        dispatchWithFeedback({
+          type: 'whisper',
+          playerId: activeSession.playerId,
+          targetPlayerId,
+          text,
+        })
+      }
+      onChallengePlayer={(targetPlayerId, mode) =>
+        dispatchWithFeedback({
+          type: 'challengePlayer',
+          playerId: activeSession.playerId,
+          targetPlayerId,
+          mode,
+        })
+      }
+      onlineStatus={activeSession.onlineStatus}
+      onSendChat={
+        activeSession.sendChat
+          ? (channelKind, text) => activeSession.sendChat!(channelKind, text)
+          : undefined
+      }
     />
   );
 
@@ -682,6 +708,7 @@ export function GameScreen({
         combat={combat}
         activeIdle={idle.active}
         activeDungeon={dungeon.active}
+        onlineStatus={activeSession.onlineStatus}
         roomTransitionSeq={roomTransition?.seq ?? 0}
         onCancelChannel={cancelChannel}
         onStopIdle={() =>
@@ -713,6 +740,21 @@ export function GameScreen({
         showLayoutToggle={hasWideViewport}
         isDesktop={isDesktop}
         onToggleLayoutPref={onToggleLayoutPref}
+        pvpInvites={pvp?.incomingInvites}
+        onAcceptPvp={(battleId) =>
+          dispatchWithFeedback({
+            type: 'acceptChallenge',
+            playerId: activeSession.playerId,
+            battleId,
+          })
+        }
+        onDeclinePvp={(battleId) =>
+          dispatchWithFeedback({
+            type: 'declineChallenge',
+            playerId: activeSession.playerId,
+            battleId,
+          })
+        }
       />
 
       {isDesktop ? (
@@ -873,224 +915,50 @@ export function GameScreen({
         </div>
       )}
 
-      {mapOpen && (
-        <ModalSheet
-          ariaLabel="区域全图浮层"
-          title={terms?.map ?? '区域全图'}
-          className="map-modal"
-          bodyClassName="modal-body-flush"
-          onClose={() => setMapOpen(false)}
-        >
-          <MapPage
-            session={activeSession}
-            currentMap={map}
-            title={terms?.map ?? '地图'}
-            onTravelTo={handleTravelTo}
-          />
-        </ModalSheet>
-      )}
-
-      {scriptOpen && (
-        <ScriptDrawer
-          worldId={worldId}
-          debugEnabled={debugEnabled}
-          pinnedScriptIds={pinnedScriptIds}
-          onTogglePin={handleTogglePinScript}
-          onScriptsChanged={notifyScriptsChanged}
-          onOpenDocs={openDocsModal}
-          onClose={() => setScriptOpen(false)}
-          onExecuteCommand={handleExecuteCommand}
-          onRunScript={handleRunScript}
-        />
-      )}
-
-      {docsOpen && (
-        <CommandDocsModal
-          debugEnabled={debugEnabled}
-          onRunCommand={handleExecuteCommand}
-          onPinCommand={handlePinCommand}
-          onClose={() => setDocsOpen(false)}
-        />
-      )}
-
-      {quickEditorOpen && (
-        <QuickBarEditor
-          bundle={activeSession.bundle}
-          config={quickConfig}
-          scripts={allScripts}
-          inventory={player.inventory}
-          onChange={updateQuickConfig}
-          onOpenDocs={openDocsModal}
-          onReset={resetQuickConfig}
-          onClose={() => setQuickEditorOpen(false)}
-        />
-      )}
-
-      {activeShopNpc && (
-        <ShopModal
-          npc={activeShopNpc}
-          inventory={player.inventory}
-          money={player.money ?? 0}
-          currencyLabel={currencyLabel}
-          onBuy={handleBuy}
-          onSell={handleSell}
-          onClose={() => setShopNpcId(null)}
-        />
-      )}
-
-      {appearanceOpen && player.appearance && (
-        <AppearanceModal
-          appearance={player.appearance}
-          onSelect={(appearanceId) => {
-            activeSession.dispatch({
-              type: 'selectAppearance',
-              playerId: activeSession.playerId,
-              appearanceId,
-            });
-          }}
-          onClose={() => setAppearanceOpen(false)}
-        />
-      )}
-
-      {dungeonOpen && (
-        <DungeonModal
-          dungeon={dungeon}
-          onEnter={(dungeonId) => {
-            const res = dispatchWithFeedback({
-              type: 'enterDungeon',
-              playerId: activeSession.playerId,
-              dungeonId,
-            });
-            if (res.ok) {
-              setDungeonOpen(false);
-              setActiveTab('scene');
-            }
-          }}
-          onLeave={() => {
-            const res = dispatchWithFeedback({
-              type: 'leaveDungeon',
-              playerId: activeSession.playerId,
-            });
-            if (res.ok) {
-              setDungeonOpen(false);
-              setActiveTab('scene');
-            }
-          }}
-          onReset={() => {
-            const res = dispatchWithFeedback({
-              type: 'resetDungeon',
-              playerId: activeSession.playerId,
-            });
-            if (res.ok) {
-              setDungeonOpen(false);
-              setActiveTab('scene');
-            }
-          }}
-          onClose={() => setDungeonOpen(false)}
-        />
-      )}
-
-      {idleOpen && (
-        <IdleModal
-          idle={idle}
-          onStart={(activityId) =>
-            dispatchWithFeedback({
-              type: 'startIdle',
-              playerId: activeSession.playerId,
-              activityId,
-            })
-          }
-          onStop={() =>
-            dispatchWithFeedback({
-              type: 'stopIdle',
-              playerId: activeSession.playerId,
-            })
-          }
-          onClose={() => setIdleOpen(false)}
-        />
-      )}
-
-      {combat && combat.active && (
-        <CombatArena
-          combat={combat}
-          hasAfterlife={Boolean(activeSession.bundle.manifest.lifecycle?.afterlife)}
-          onAttack={() =>
-            activeSession.dispatch({
-              type: 'combatTurn',
-              playerId: activeSession.playerId,
-              action: 'attack',
-            })
-          }
-          onUseMove={(moveId) =>
-            activeSession.dispatch({
-              type: 'combatTurn',
-              playerId: activeSession.playerId,
-              action: 'skill',
-              moveId,
-            })
-          }
-          onDefend={() =>
-            activeSession.dispatch({
-              type: 'combatTurn',
-              playerId: activeSession.playerId,
-              action: 'defend',
-            })
-          }
-          onUseItem={(itemId) =>
-            activeSession.dispatch({
-              type: 'combatTurn',
-              playerId: activeSession.playerId,
-              action: 'item',
-              itemId,
-            })
-          }
-          onFlee={() =>
-            activeSession.dispatch({
-              type: 'combatTurn',
-              playerId: activeSession.playerId,
-              action: 'flee',
-            })
-          }
-          onClose={() =>
-            activeSession.dispatch({
-              type: 'closeCombat',
-              playerId: activeSession.playerId,
-            })
-          }
-        />
-      )}
-
-      {player.afterlife?.active && !(combat && combat.active) && (
-        <AfterlifeModal
-          bundle={activeSession.bundle}
-          playerName={player.name}
-          afterlife={player.afterlife}
-          profile={player.profile}
-          seedBase={activeSession.engine.state.rng || 7}
-          onResolve={(optionId, rebirth) => {
-            activeSession.dispatch({
-              type: 'resolveAfterlife',
-              playerId: activeSession.playerId,
-              optionId,
-              ...(rebirth
-                ? {
-                    rebirth: {
-                      playerName: rebirth.playerName,
-                      ...(rebirth.identity ? { identity: rebirth.identity } : {}),
-                      ...(rebirth.originId ? { originId: rebirth.originId } : {}),
-                      ...(rebirth.appearanceId
-                        ? { appearanceId: rebirth.appearanceId }
-                        : {}),
-                      talentIds: rebirth.talentIds,
-                      rolledStats: rebirth.rolledStats,
-                    },
-                  }
-                : {}),
-            });
-            setActiveTab('scene');
-          }}
-        />
-      )}
+      <GameModals
+        activeSession={activeSession}
+        player={player}
+        map={map}
+        combat={combat}
+        pvp={pvp}
+        dungeon={dungeon}
+        idle={idle}
+        quickConfig={quickConfig}
+        allScripts={allScripts}
+        pinnedScriptIds={pinnedScriptIds}
+        activeShopNpc={activeShopNpc}
+        currencyLabel={currencyLabel}
+        debugEnabled={debugEnabled}
+        mapOpen={mapOpen}
+        scriptOpen={scriptOpen}
+        docsOpen={docsOpen}
+        quickEditorOpen={quickEditorOpen}
+        appearanceOpen={appearanceOpen}
+        dungeonOpen={dungeonOpen}
+        idleOpen={idleOpen}
+        onCloseMap={() => setMapOpen(false)}
+        onCloseScript={() => setScriptOpen(false)}
+        onCloseDocs={() => setDocsOpen(false)}
+        onCloseQuickEditor={() => setQuickEditorOpen(false)}
+        onCloseShop={() => setShopNpcId(null)}
+        onCloseAppearance={() => setAppearanceOpen(false)}
+        onCloseDungeon={() => setDungeonOpen(false)}
+        onCloseIdle={() => setIdleOpen(false)}
+        onOpenDocs={openDocsModal}
+        onTravelTo={handleTravelTo}
+        onTogglePinScript={handleTogglePinScript}
+        onScriptsChanged={notifyScriptsChanged}
+        onExecuteCommand={handleExecuteCommand}
+        onRunScript={handleRunScript}
+        onPinCommand={handlePinCommand}
+        onUpdateQuickConfig={updateQuickConfig}
+        onResetQuickConfig={resetQuickConfig}
+        onBuy={handleBuy}
+        onSell={handleSell}
+        onSwitchToScene={() => setActiveTab('scene')}
+        dispatchRaw={(cmd) => activeSession.dispatch(cmd)}
+        dispatchWithFeedback={dispatchWithFeedback}
+      />
 
       {!isDesktop && (
         <TabBar

@@ -1,11 +1,6 @@
 import { useEffect, useState } from 'react';
-import {
-  findPathToRoom,
-  getOnboardingView,
-  parseTextCommand,
-} from '@mud/engine-core';
 import type { ScriptRunResult } from '../components/ScriptDrawer';
-import type { GameSession } from './GameSession';
+import type { GameSessionLike } from './sessionTypes';
 import {
   type OnboardingProgress,
   loadOnboardingProgress,
@@ -27,7 +22,7 @@ import {
 import type { SystemPageId } from '../systems/systemPages';
 
 export interface UseGameActionsParams {
-  activeSession: GameSession;
+  activeSession: GameSessionLike;
   activeTab: SystemPageId;
   debugEnabled: boolean;
   startChannel(
@@ -98,11 +93,11 @@ export function useGameActions({
       : loadOnboardingProgress(worldId, sessionSlot);
 
   const manualDoneSet = new Set(onboardingProgress.manualDone);
-  const onboardingView = getOnboardingView(
-    activeSession.engine,
-    activeSession.playerId,
-    manualDoneSet,
-  );
+  const onboardingView = activeSession.getOnboardingView(manualDoneSet);
+
+  useEffect(() => {
+    activeSession.syncManualOnboarding?.(onboardingProgress.manualDone);
+  }, [activeSession, onboardingProgress.manualDone]);
 
   // 将所有已达成过的引导步骤自动锁存，避免离开目标房间、读档或复活后引导进度倒退或覆盖 dismissed 状态
   useEffect(() => {
@@ -206,12 +201,7 @@ export function useGameActions({
   }
 
   function handleExecuteCommand(input: string): string | null {
-    const parsed = parseTextCommand(input, {
-      bundle: activeSession.bundle,
-      state: activeSession.engine.state,
-      playerId: activeSession.playerId,
-      debug: debugEnabled,
-    });
+    const parsed = activeSession.parseTextCommand(input, debugEnabled);
     if (!parsed.ok) {
       return parsed.error;
     }
@@ -272,11 +262,7 @@ export function useGameActions({
   }
 
   function handleTravelTo(targetRoomId: string): string | null {
-    const pathRes = findPathToRoom(
-      activeSession.engine,
-      activeSession.playerId,
-      targetRoomId,
-    );
+    const pathRes = activeSession.findPathToRoom(targetRoomId);
     if (!pathRes.ok) {
       return pathRes.reason;
     }

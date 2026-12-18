@@ -17,6 +17,7 @@ import type {
   BlockedMoveInfo,
   RoomTransitionInfo,
 } from '../game/useRoomTransition';
+import type { ChatChannel, OnlineStatusInfo } from '../game/sessionTypes';
 import { MessageLog } from '../components/MessageLog';
 import { OnboardingBanner } from '../components/OnboardingBanner';
 import { ScenePanel } from '../components/ScenePanel';
@@ -50,11 +51,16 @@ export interface ScenePageProps {
   onUseOn?(itemId: string, targetId: string, targetKind: 'prop' | 'npc'): void;
   onPuzzleStep?(propId: string, step: string): void;
   onPuzzleAnswer?(propId: string, answer: string): void;
+  onInspectPlayer?(targetPlayerId: string): void;
+  onWhisper?(targetPlayerId: string, text: string): void;
+  onChallengePlayer?(targetPlayerId: string, mode: 'spar' | 'real'): void;
+  onlineStatus?: OnlineStatusInfo;
+  onSendChat?(channel: ChatChannel, text: string): { ok: boolean; error?: string };
 }
 
 type SelectionState = {
   roomId: string;
-  kind: 'npc' | 'prop' | 'item';
+  kind: 'npc' | 'prop' | 'item' | 'player';
   id: string;
 } | null;
 
@@ -94,6 +100,11 @@ export function ScenePage({
   onUseOn,
   onPuzzleStep,
   onPuzzleAnswer,
+  onInspectPlayer,
+  onWhisper,
+  onChallengePlayer,
+  onlineStatus,
+  onSendChat,
 }: ScenePageProps) {
   const [selection, setSelection] = useState<SelectionState>(null);
 
@@ -110,6 +121,11 @@ export function ScenePage({
   } else if (activeSelection?.kind === 'item') {
     const item = room.items.find((i) => i.item === activeSelection.id);
     if (item) modalTarget = { kind: 'item', item };
+  } else if (activeSelection?.kind === 'player') {
+    const otherPlayer = (room.players ?? []).find(
+      (p) => p.id === activeSelection.id,
+    );
+    if (otherPlayer) modalTarget = { kind: 'player', player: otherPlayer };
   }
 
   return (
@@ -159,7 +175,11 @@ export function ScenePage({
         onOpenMap={onOpenMap}
       />
 
-      <MessageLog entries={log} />
+      <MessageLog
+        entries={log}
+        onlineStatus={onlineStatus}
+        onSendChat={onSendChat}
+      />
 
       {modalTarget && (
         <EntityDetailModal
@@ -178,6 +198,9 @@ export function ScenePage({
           onUseOn={onUseOn}
           onPuzzleStep={onPuzzleStep}
           onPuzzleAnswer={onPuzzleAnswer}
+          onInspectPlayer={onInspectPlayer}
+          onWhisper={onWhisper}
+          onChallengePlayer={onChallengePlayer}
         />
       )}
 

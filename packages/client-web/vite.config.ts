@@ -12,4 +12,22 @@ export default defineConfig({
       allow: [repoRoot],
     },
   },
+  build: {
+    rolldownOptions: {
+      output: {
+        codeSplitting: {
+          groups: [
+            {
+              name: 'vendor-react',
+              test: /node_modules[\\/](react|react-dom|scheduler)[\\/]/,
+            },
+            {
+              name: 'vendor-schema',
+              test: /node_modules[\\/](yaml|zod)[\\/]/,
+            },
+          ],
+        },
+      },
+    },
+  },
 });

@@ -18,6 +18,7 @@ import {
   type PlayerOriginProfile,
   type PlayerSkillRecord,
   type PlayerState,
+  type PvpBattleState,
 } from '../state/types';
 import { addToStacks, removeFromStacks } from '../systems/inventory';
 
@@ -27,8 +28,8 @@ export type GameEvent =
   | { type: 'roomVisited'; playerId: Id; room: Id }
   | { type: 'itemAdded'; playerId: Id; item: Id; count: number }
   | { type: 'itemRemoved'; playerId: Id; item: Id; count: number }
-  | { type: 'roomItemAdded'; room: Id; item: Id; count: number }
-  | { type: 'roomItemRemoved'; room: Id; item: Id; count: number }
+  | { type: 'roomItemAdded'; room: Id; item: Id; count: number; playerId?: Id }
+  | { type: 'roomItemRemoved'; room: Id; item: Id; count: number; playerId?: Id }
   | { type: 'equipped'; playerId: Id; slot: Id; item: Id }
   | { type: 'unequipped'; playerId: Id; slot: Id; item: Id }
   | { type: 'statSet'; playerId: Id; stat: Id; value: number }
@@ -54,7 +55,7 @@ export type GameEvent =
     }
   | { type: 'dialogueMoved'; playerId: Id; nodeId: Id }
   | { type: 'dialogueEnded'; playerId: Id }
-  | { type: 'propStateSet'; prop: Id; key: string; value: FlagValue }
+  | { type: 'propStateSet'; prop: Id; key: string; value: FlagValue; playerId?: Id }
   | { type: 'puzzleProgressed'; playerId: Id; prop: Id; steps: string[] }
   | { type: 'roomSearched'; playerId: Id; room: Id }
   | { type: 'npcAffinityChanged'; playerId: Id; npc: Id; value: number }
@@ -65,6 +66,9 @@ export type GameEvent =
   | { type: 'combatStarted'; playerId: Id; combat: CombatState }
   | { type: 'combatUpdated'; playerId: Id; combat: CombatState }
   | { type: 'combatEnded'; playerId: Id; outcome: CombatState['outcome']; npcId: Id }
+  | { type: 'pvpBattleCreated'; battle: PvpBattleState }
+  | { type: 'pvpBattleUpdated'; battle: PvpBattleState }
+  | { type: 'pvpBattleClosed'; battleId: Id; playerId?: Id }
   | {
       type: 'playerEnteredAfterlife';
       playerId: Id;
@@ -243,10 +247,82 @@ export function requireDialogueDef(
   return dialogues[dialogueId]!;
 }
 
+export function buildDungeonInstanceState(
+  bundle: WorldBundle,
+  dungeonId: Id,
+  playerId: Id,
+  tick: number,
+): {
+  instanceId: Id;
+  roomItems: Record<Id, ItemStack[]>;
+  propStates: Record<Id, Record<string, FlagValue>>;
+} | null {
+  const def = bundle.manifest.dungeons?.find((d) => d.id === dungeonId);
+  if (!def) {
+    return null;
+  }
+  const roomItems: Record<Id, ItemStack[]> = {};
+  const propStates: Record<Id, Record<string, FlagValue>> = {};
+  for (const room of Object.values(bundle.rooms)) {
+    if (room.area !== def.areaId) {
+      continue;
+    }
+    roomItems[room.id] = room.items.map((s) => ({
+      item: s.item,
+      count: s.count,
+    }));
+    for (const prop of room.props ?? []) {
+      propStates[prop.id] = prop.initialState ? { ...prop.initialState } : {};
+    }
+  }
+  return {
+    instanceId: `${def.id}#${playerId}#${tick}`,
+    roomItems,
+    propStates,
+  };
+}
+
+function getPlayerScopedRoomItems(
+  state: GameState,
+  roomId: Id,
+  playerId?: Id,
+): Record<Id, ItemStack[]> | undefined {
+  if (!playerId || !Object.hasOwn(state.players, playerId)) {
+    return undefined;
+  }
+  const player = state.players[playerId];
+  const inst = player?.activeDungeon?.roomItems;
+  if (inst && Object.hasOwn(inst, roomId)) {
+    return inst;
+  }
+  return undefined;
+}
+
+function getPlayerScopedPropStates(
+  state: GameState,
+  propId: Id,
+  playerId?: Id,
+): Record<Id, Record<string, FlagValue>> | undefined {
+  if (!playerId || !Object.hasOwn(state.players, playerId)) {
+    return undefined;
+  }
+  const player = state.players[playerId];
+  const inst = player?.activeDungeon?.propStates;
+  if (inst && Object.hasOwn(inst, propId)) {
+    return inst;
+  }
+  return undefined;
+}
+
 export function getRoomStacks(
   state: GameState,
   roomId: Id,
+  playerId?: Id,
 ): ItemStack[] | undefined {
+  const scoped = getPlayerScopedRoomItems(state, roomId, playerId);
+  if (scoped) {
+    return scoped[roomId];
+  }
   return Object.hasOwn(state.world.roomItems, roomId)
     ? state.world.roomItems[roomId]
     : undefined;
@@ -256,11 +332,14 @@ export function getPropStateValue(
   state: GameState,
   propId: Id,
   key: string,
+  playerId?: Id,
 ): FlagValue | undefined {
-  if (!Object.hasOwn(state.world.propStates, propId)) {
+  const scoped = getPlayerScopedPropStates(state, propId, playerId);
+  const mapSource = scoped ?? state.world.propStates;
+  if (!Object.hasOwn(mapSource, propId)) {
     return undefined;
   }
-  const propMap = state.world.propStates[propId];
+  const propMap = mapSource[propId];
   if (!propMap || !Object.hasOwn(propMap, key)) {
     return undefined;
   }
@@ -268,27 +347,20 @@ export function getPropStateValue(
 }
 
 function resetDungeonAreaInState(
-  state: GameState,
   bundle: WorldBundle,
   player: PlayerState,
   dungeonId: Id,
-): void {
+  tick: number,
+): ReturnType<typeof buildDungeonInstanceState> {
   const def = bundle.manifest.dungeons?.find((d) => d.id === dungeonId);
   if (!def) {
-    return;
+    return null;
   }
   for (const room of Object.values(bundle.rooms)) {
     if (room.area !== def.areaId) {
       continue;
     }
-    state.world.roomItems[room.id] = room.items.map((s) => ({
-      item: s.item,
-      count: s.count,
-    }));
     for (const prop of room.props ?? []) {
-      state.world.propStates[prop.id] = prop.initialState
-        ? { ...prop.initialState }
-        : {};
       if (Object.hasOwn(player.puzzleProgress, prop.id)) {
         delete player.puzzleProgress[prop.id];
       }
@@ -302,6 +374,7 @@ function resetDungeonAreaInState(
       delete player.flags[flagKey];
     }
   }
+  return buildDungeonInstanceState(bundle, dungeonId, player.id, tick);
 }
 
 /**
@@ -356,10 +429,12 @@ export function applyEvent(
     case 'roomItemAdded': {
       requireRoom(bundle, ev.room);
       const def = requireItemDef(bundle, ev.item);
-      let stacks = getRoomStacks(state, ev.room);
+      const scoped = getPlayerScopedRoomItems(state, ev.room, ev.playerId);
+      const targetMap = scoped ?? state.world.roomItems;
+      let stacks = Object.hasOwn(targetMap, ev.room) ? targetMap[ev.room] : undefined;
       if (!stacks) {
         stacks = [];
-        state.world.roomItems[ev.room] = stacks;
+        targetMap[ev.room] = stacks;
       }
       addToStacks(stacks, def, ev.count);
       return;
@@ -367,7 +442,7 @@ export function applyEvent(
 
     case 'roomItemRemoved': {
       requireRoom(bundle, ev.room);
-      const stacks = getRoomStacks(state, ev.room);
+      const stacks = getRoomStacks(state, ev.room, ev.playerId);
       if (stacks) {
         removeFromStacks(stacks, ev.item, ev.count);
       }
@@ -500,12 +575,14 @@ export function applyEvent(
     }
 
     case 'propStateSet': {
-      let propMap = Object.hasOwn(state.world.propStates, ev.prop)
-        ? state.world.propStates[ev.prop]
+      const scoped = getPlayerScopedPropStates(state, ev.prop, ev.playerId);
+      const targetMap = scoped ?? state.world.propStates;
+      let propMap = Object.hasOwn(targetMap, ev.prop)
+        ? targetMap[ev.prop]
         : undefined;
       if (!propMap) {
         propMap = {};
-        state.world.propStates[ev.prop] = propMap;
+        targetMap[ev.prop] = propMap;
       }
       propMap[ev.key] = ev.value;
       return;
@@ -570,6 +647,56 @@ export function applyEvent(
     case 'combatEnded': {
       const player = requirePlayer(state, ev.playerId);
       player.combat = null;
+      return;
+    }
+
+    case 'pvpBattleCreated': {
+      if (!state.pvpBattles) {
+        state.pvpBattles = {};
+      }
+      state.pvpBattles[ev.battle.battleId] = structuredClone(ev.battle);
+      return;
+    }
+
+    case 'pvpBattleUpdated': {
+      if (!state.pvpBattles) {
+        state.pvpBattles = {};
+      }
+      const nextBattle = structuredClone(ev.battle);
+      state.pvpBattles[nextBattle.battleId] = nextBattle;
+      if (nextBattle.status === 'active') {
+        const cPlayer = state.players[nextBattle.challengerId];
+        const dPlayer = state.players[nextBattle.defenderId];
+        if (cPlayer) cPlayer.activePvpBattleId = nextBattle.battleId;
+        if (dPlayer) dPlayer.activePvpBattleId = nextBattle.battleId;
+      }
+      return;
+    }
+
+    case 'pvpBattleClosed': {
+      if (ev.playerId) {
+        const player = Object.hasOwn(state.players, ev.playerId)
+          ? state.players[ev.playerId]
+          : undefined;
+        if (player && player.activePvpBattleId === ev.battleId) {
+          player.activePvpBattleId = null;
+        }
+        const stillReferenced = Object.values(state.players).some(
+          (p) => p.activePvpBattleId === ev.battleId,
+        );
+        if (!stillReferenced && state.pvpBattles) {
+          delete state.pvpBattles[ev.battleId];
+        }
+        return;
+      }
+      for (const p of Object.values(state.players)) {
+        if (p.activePvpBattleId === ev.battleId) {
+          p.activePvpBattleId = null;
+        }
+      }
+      if (state.pvpBattles) {
+        delete state.pvpBattles[ev.battleId];
+      }
       return;
     }
 
@@ -677,12 +804,18 @@ export function applyEvent(
     case 'dungeonEntered': {
       const player = requirePlayer(state, ev.playerId);
       requireRoom(bundle, ev.entryRoom);
-      resetDungeonAreaInState(state, bundle, player, ev.dungeonId);
+      const instance = resetDungeonAreaInState(
+        bundle,
+        player,
+        ev.dungeonId,
+        ev.tick,
+      );
       player.activeDungeon = {
         dungeonId: ev.dungeonId,
         returnRoomId: ev.returnRoomId,
         enteredAtTick: ev.tick,
         clearedInRun: false,
+        ...(instance ? instance : {}),
       };
       if (!player.dungeonRecords) {
         player.dungeonRecords = {};
@@ -717,10 +850,20 @@ export function applyEvent(
     case 'dungeonReset': {
       const player = requirePlayer(state, ev.playerId);
       requireRoom(bundle, ev.entryRoom);
-      resetDungeonAreaInState(state, bundle, player, ev.dungeonId);
+      const instance = resetDungeonAreaInState(
+        bundle,
+        player,
+        ev.dungeonId,
+        ev.tick,
+      );
       if (player.activeDungeon && player.activeDungeon.dungeonId === ev.dungeonId) {
         player.activeDungeon.enteredAtTick = ev.tick;
         player.activeDungeon.clearedInRun = false;
+        if (instance) {
+          player.activeDungeon.instanceId = instance.instanceId;
+          player.activeDungeon.roomItems = instance.roomItems;
+          player.activeDungeon.propStates = instance.propStates;
+        }
       }
       player.room = ev.entryRoom;
       player.visitedRooms[ev.entryRoom] = true;

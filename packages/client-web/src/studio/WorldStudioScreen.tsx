@@ -1,6 +1,12 @@
 import { type ChangeEvent, useEffect, useRef, useState } from 'react';
 import { type CompileResult, compileWorld } from '@mud/content-schema';
 import type { WorldBundle } from '@mud/engine-core';
+import { ModalSheet } from '../components/ModalSheet';
+import {
+  loadOnlinePrefs,
+  normalizeServerUrl,
+  saveOnlinePrefs,
+} from '../persistence/onlineStore';
 import '../theme/styles/studio.css';
 import {
   type ProjectPresetKind,
@@ -79,6 +85,19 @@ export function WorldStudioScreen({
   const [newPreset, setNewPreset] = useState<ProjectPresetKind>('template');
   const [diagOpen, setDiagOpen] = useState(false);
   const [studioNotice, setStudioNotice] = useState<string | null>(null);
+  const [publishOpen, setPublishOpen] = useState(false);
+  const [publishServerUrl, setPublishServerUrl] = useState(
+    () => loadOnlinePrefs().serverUrl,
+  );
+  const [publishToken, setPublishToken] = useState(
+    () => loadOnlinePrefs().token ?? '',
+  );
+  const [publishUsername, setPublishUsername] = useState(
+    () => loadOnlinePrefs().username ?? '',
+  );
+  const [publishPassword, setPublishPassword] = useState('');
+  const [publishing, setPublishing] = useState(false);
+  const [publishFeedback, setPublishFeedback] = useState<string | null>(null);
   const saveTimerRef = useRef<number | null>(null);
 
   const activeProject =
@@ -367,32 +386,48 @@ export function WorldStudioScreen({
           )}
 
           {compiled?.ok && activeProject && (
-            <button
-              type="button"
-              className="btn btn-sm btn-primary"
-              onClick={async () => {
-                const latest =
-                  debouncedCompile?.files === activeProject.files
-                    ? compiled
-                    : compileWorld(activeProject.files);
-                setDebouncedCompile({
-                  projectId: activeProject.projectId,
-                  files: activeProject.files,
-                  result: latest,
-                });
-                if (!latest.ok) {
-                  setDiagOpen(true);
-                  setStudioNotice(
-                    `当前世界仍有 ${latest.errors.length} 处校验错误，请修复后再试玩。`,
-                  );
-                  return;
-                }
-                await persistProjectNow(activeProject);
-                onPlayBundle(latest.bundle);
-              }}
-            >
-              一键试玩 ▶
-            </button>
+            <>
+              <button
+                type="button"
+                className="btn btn-sm"
+                onClick={() => {
+                  const prefs = loadOnlinePrefs();
+                  setPublishServerUrl(prefs.serverUrl);
+                  setPublishToken(prefs.token ?? '');
+                  setPublishUsername(prefs.username ?? '');
+                  setPublishFeedback(null);
+                  setPublishOpen(true);
+                }}
+              >
+                发布联机
+              </button>
+              <button
+                type="button"
+                className="btn btn-sm btn-primary"
+                onClick={async () => {
+                  const latest =
+                    debouncedCompile?.files === activeProject.files
+                      ? compiled
+                      : compileWorld(activeProject.files);
+                  setDebouncedCompile({
+                    projectId: activeProject.projectId,
+                    files: activeProject.files,
+                    result: latest,
+                  });
+                  if (!latest.ok) {
+                    setDiagOpen(true);
+                    setStudioNotice(
+                      `当前世界仍有 ${latest.errors.length} 处校验错误，请修复后再试玩。`,
+                    );
+                    return;
+                  }
+                  await persistProjectNow(activeProject);
+                  onPlayBundle(latest.bundle);
+                }}
+              >
+                一键试玩 ▶
+              </button>
+            </>
           )}
         </div>
       </header>
@@ -545,6 +580,185 @@ export function WorldStudioScreen({
             )}
           </div>
         </div>
+      )}
+
+      {publishOpen && activeProject && (
+        <ModalSheet
+          ariaLabel="发布到联机服务器"
+          title="发布到联机服务器"
+          badge="热更新"
+          onClose={() => setPublishOpen(false)}
+        >
+          <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
+            <label style={{ display: 'flex', flexDirection: 'column', gap: 4, fontSize: 13 }}>
+              <span>联机服务器地址</span>
+              <input
+                type="text"
+                className="text-input"
+                aria-label="联机服务器地址"
+                value={publishServerUrl}
+                onChange={(e) => setPublishServerUrl(e.target.value)}
+                placeholder="http://localhost:3001"
+              />
+            </label>
+
+            <label style={{ display: 'flex', flexDirection: 'column', gap: 4, fontSize: 13 }}>
+              <span>发布令牌 / 登录 Token</span>
+              <input
+                type="text"
+                className="text-input"
+                aria-label="发布令牌"
+                value={publishToken}
+                onChange={(e) => setPublishToken(e.target.value)}
+                placeholder="填入已登录 Token 或服务器 MUD_PUBLISH_TOKEN"
+              />
+            </label>
+
+            <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'center' }}>
+              <input
+                type="text"
+                className="text-input"
+                aria-label="联机账号"
+                value={publishUsername}
+                onChange={(e) => setPublishUsername(e.target.value)}
+                placeholder="若无 Token 可填账号"
+                style={{ flex: 1, minWidth: 120 }}
+              />
+              <input
+                type="password"
+                className="text-input"
+                aria-label="联机密码"
+                value={publishPassword}
+                onChange={(e) => setPublishPassword(e.target.value)}
+                placeholder="密码"
+                style={{ flex: 1, minWidth: 110 }}
+              />
+              <button
+                type="button"
+                className="btn btn-sm"
+                disabled={publishing || !publishUsername.trim() || !publishPassword}
+                onClick={async () => {
+                  const baseUrl = normalizeServerUrl(publishServerUrl);
+                  if (!baseUrl) return;
+                  setPublishing(true);
+                  setPublishFeedback(null);
+                  try {
+                    const res = await fetch(`${baseUrl}/api/auth/login`, {
+                      method: 'POST',
+                      headers: { 'Content-Type': 'application/json' },
+                      body: JSON.stringify({
+                        username: publishUsername.trim(),
+                        password: publishPassword,
+                      }),
+                    });
+                    const data = (await res.json()) as {
+                      ok: boolean;
+                      token?: string;
+                      username?: string;
+                      error?: string;
+                    };
+                    if (!res.ok || !data.ok || !data.token) {
+                      setPublishFeedback(data.error ?? '登录获取 Token 失败。');
+                      return;
+                    }
+                    setPublishToken(data.token);
+                    saveOnlinePrefs({
+                      serverUrl: baseUrl,
+                      token: data.token,
+                      username: data.username ?? publishUsername.trim(),
+                    });
+                    setPublishFeedback('已获取联机登录 Token，可直接点击「立即发布 / 热更新」。');
+                  } catch (err) {
+                    setPublishFeedback(
+                      err instanceof Error ? `请求失败：${err.message}` : '请求服务器失败',
+                    );
+                  } finally {
+                    setPublishing(false);
+                  }
+                }}
+              >
+                登录取 Token
+              </button>
+            </div>
+
+            {publishFeedback && (
+              <p className="entity-modal-feedback" role="status">
+                {publishFeedback}
+              </p>
+            )}
+
+            <div className="entity-modal-actions">
+              <button
+                type="button"
+                className="btn btn-primary"
+                disabled={publishing}
+                onClick={async () => {
+                  const baseUrl = normalizeServerUrl(publishServerUrl);
+                  const token = publishToken.trim();
+                  if (!baseUrl) {
+                    setPublishFeedback('请先填写服务器地址。');
+                    return;
+                  }
+                  if (!token) {
+                    setPublishFeedback('请先填写发布令牌或先登录获取 Token。');
+                    return;
+                  }
+                  setPublishing(true);
+                  setPublishFeedback(null);
+                  try {
+                    await persistProjectNow(activeProject);
+                    const res = await fetch(`${baseUrl}/api/worlds/publish`, {
+                      method: 'POST',
+                      headers: {
+                        'Content-Type': 'application/json',
+                        Authorization: `Bearer ${token}`,
+                      },
+                      body: JSON.stringify({ files: activeProject.files }),
+                    });
+                    const data = (await res.json()) as {
+                      ok: boolean;
+                      mode?: 'mounted' | 'reloaded';
+                      worldName?: string;
+                      version?: string;
+                      onlinePlayersMigrated?: number;
+                      error?: string;
+                    };
+                    if (!res.ok || !data.ok) {
+                      setPublishFeedback(data.error ?? `发布失败（HTTP ${res.status}）`);
+                      return;
+                    }
+                    saveOnlinePrefs({
+                      serverUrl: baseUrl,
+                      token,
+                      ...(publishUsername.trim() ? { username: publishUsername.trim() } : {}),
+                    });
+                    const msg =
+                      data.mode === 'reloaded'
+                        ? `在线热更新成功：「${data.worldName}」v${data.version}，已无损迁移 ${data.onlinePlayersMigrated ?? 0} 位在线侠客。`
+                        : `新世界上线成功：「${data.worldName}」v${data.version} 已挂载至联机大厅。`;
+                    setPublishFeedback(msg);
+                    setStudioNotice(msg);
+                  } catch (err) {
+                    setPublishFeedback(
+                      err instanceof Error ? `发布异常：${err.message}` : '无法连接联机服务器',
+                    );
+                  } finally {
+                    setPublishing(false);
+                  }
+                }}
+              >
+                {publishing ? '正在发布…' : '立即发布 / 热更新'}
+              </button>
+              <button
+                type="button"
+                className="btn"
+                onClick={() => setPublishOpen(false)}
+              >
+                关闭
+              </button>
+            </div>
+          </div>
+        </ModalSheet>
       )}
     </main>
   );

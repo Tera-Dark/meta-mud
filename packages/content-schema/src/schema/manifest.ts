@@ -408,6 +408,12 @@ export const statusEffectDefSchema = z.object({
   blockedMessage: z.string().min(1).optional(),
   cureHint: z.string().min(1).optional(),
   badgeColor: z.string().min(1).optional(),
+  tickInterval: z.number().int().min(1).optional(),
+  tickStats: z.record(z.string(), z.number().finite()).optional(),
+  tickMessage: z.string().min(1).optional(),
+  damageOutMul: z.number().finite().min(0).optional(),
+  damageInMul: z.number().finite().min(0).optional(),
+  reflectRatio: z.number().finite().min(0).optional(),
 });
 
 export const manifestSchema = z.object({

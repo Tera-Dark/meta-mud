@@ -117,7 +117,7 @@ export function parseTextCommand(
   };
 
   const findRoomItemId = (query: string): Id | undefined => {
-    const stacks = getRoomStacks(ctx.state, room.id) ?? [];
+    const stacks = getRoomStacks(ctx.state, room.id, ctx.playerId) ?? [];
     for (const stack of stacks) {
       const def = ctx.bundle.items[stack.item];
       if (def && (def.id === query || def.name === query)) {

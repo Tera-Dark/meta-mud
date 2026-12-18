@@ -88,6 +88,9 @@ export function compileMapEntries(
       if (rawRoom.backdrop !== undefined) {
         roomDef.backdrop = rawRoom.backdrop;
       }
+      if (rawRoom.behaviors !== undefined) {
+        roomDef.behaviors = rawRoom.behaviors;
+      }
       if (rawRoom.descriptions !== undefined) {
         const descriptions: ConditionalText[] = rawRoom.descriptions.map((ct, ctIdx) => {
           const out: ConditionalText = { text: ct.text };

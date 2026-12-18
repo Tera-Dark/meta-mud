@@ -369,6 +369,12 @@ export interface StatusEffectDef {
   blockedMessage?: string;
   cureHint?: string;
   badgeColor?: string;
+  tickInterval?: number;
+  tickStats?: Record<Id, number>;
+  tickMessage?: string;
+  damageOutMul?: number;
+  damageInMul?: number;
+  reflectRatio?: number;
 }
 
 export interface OnboardingStepDef {
@@ -685,6 +691,7 @@ export interface RoomDef {
   props?: PropDef[];
   searchEffects?: Effect[];
   backdrop?: BackdropDef;
+  behaviors?: string[];
 }
 
 export interface ItemDef {

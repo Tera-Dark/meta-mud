@@ -6,6 +6,7 @@ import type {
 } from '../content/types';
 import type { EffectContext } from '../engine/context';
 import type { PlayerState } from '../state/types';
+import { getStat, getStatMax } from './stats';
 
 /**
  * 查找世界中配置的定时状态定义。
@@ -150,6 +151,162 @@ export function expirePlayerStatuses(ctx: EffectContext): void {
           playerId: player.id,
           text: `经过一番调息静养，「${def?.name ?? rec.statusId}」状态已自然消退，周身重归清明！`,
           style: 'important',
+        });
+      }
+    }
+  }
+}
+
+/**
+ * 汇总当前玩家活跃状态带来的伤害输出或承受倍率。
+ */
+export function computeStatusDamageMultiplier(
+  bundle: WorldBundle,
+  player: Pick<PlayerState, 'statuses'>,
+  role: 'attacker' | 'defender',
+): number {
+  let mul = 1;
+  if (!player.statuses) {
+    return mul;
+  }
+  for (const rec of Object.values(player.statuses)) {
+    const def = findStatusDef(bundle, rec.statusId);
+    if (!def) {
+      continue;
+    }
+    const factor = role === 'attacker' ? def.damageOutMul : def.damageInMul;
+    if (typeof factor === 'number' && Number.isFinite(factor) && factor >= 0) {
+      mul *= factor;
+    }
+  }
+  return mul;
+}
+
+/**
+ * 汇总当前玩家活跃状态带来的受击反伤总比例。
+ */
+export function computeStatusReflectRatio(
+  bundle: WorldBundle,
+  player: Pick<PlayerState, 'statuses'>,
+): number {
+  let ratio = 0;
+  if (!player.statuses) {
+    return ratio;
+  }
+  for (const rec of Object.values(player.statuses)) {
+    const def = findStatusDef(bundle, rec.statusId);
+    if (
+      def &&
+      typeof def.reflectRatio === 'number' &&
+      Number.isFinite(def.reflectRatio) &&
+      def.reflectRatio > 0
+    ) {
+      ratio += def.reflectRatio;
+    }
+  }
+  return ratio;
+}
+
+/**
+ * 在时间推进后结算活跃状态的周期性资源变化（如持续损耗/回复）以及休养区房间的定时恢复。
+ */
+export function processStatusTicks(ctx: EffectContext): void {
+  const nowTick = ctx.state.world.tick;
+  for (const player of Object.values(ctx.state.players)) {
+    if (player.statuses) {
+      for (const rec of Object.values(player.statuses)) {
+        if (nowTick >= rec.expiresAtTick) {
+          continue;
+        }
+        const def = findStatusDef(ctx.bundle, rec.statusId);
+        if (!def?.tickInterval || def.tickInterval <= 0 || !def.tickStats) {
+          continue;
+        }
+        const elapsed = nowTick - rec.appliedAtTick;
+        if (elapsed <= 0 || elapsed % def.tickInterval !== 0) {
+          continue;
+        }
+
+        let changed = false;
+        for (const [statId, delta] of Object.entries(def.tickStats)) {
+          const statDef = ctx.bundle.manifest.stats.find((s) => s.id === statId);
+          if (!statDef || statDef.kind === 'derived' || delta === 0) {
+            continue;
+          }
+          const cur = getStat(ctx.bundle, player, statId);
+          let nextVal = cur + delta;
+          if (statDef.kind === 'resource') {
+            const minVal = statDef.min ?? 0;
+            const maxVal = getStatMax(ctx.bundle, player, statId);
+            nextVal = Math.max(minVal, Math.min(maxVal, nextVal));
+          } else {
+            if (statDef.min !== undefined) {
+              nextVal = Math.max(statDef.min, nextVal);
+            }
+            if (statDef.max !== undefined) {
+              const maxLimit = Number(statDef.max);
+              if (Number.isFinite(maxLimit)) {
+                nextVal = Math.min(maxLimit, nextVal);
+              }
+            }
+          }
+          if (nextVal !== cur) {
+            ctx.emit({
+              type: 'statSet',
+              playerId: player.id,
+              stat: statId,
+              value: nextVal,
+            });
+            changed = true;
+          }
+        }
+
+        if (changed && def.tickMessage) {
+          ctx.emit({
+            type: 'log',
+            playerId: player.id,
+            text: def.tickMessage,
+            style: def.severity === 'debuff' ? 'error' : 'system',
+          });
+        }
+      }
+    }
+
+    // 房间行为 rest_regen：休养区每 10 tick 为非战斗玩家回复少量生存资源
+    const room = Object.hasOwn(ctx.bundle.rooms, player.room)
+      ? ctx.bundle.rooms[player.room]
+      : undefined;
+    if (
+      room?.behaviors?.includes('rest_regen') &&
+      nowTick > 0 &&
+      nowTick % 10 === 0 &&
+      !player.afterlife?.active &&
+      !player.activeIdle &&
+      !(player.combat && player.combat.outcome === 'ongoing')
+    ) {
+      let rested = false;
+      for (const statDef of ctx.bundle.manifest.stats) {
+        if (statDef.kind !== 'resource') {
+          continue;
+        }
+        const cur = getStat(ctx.bundle, player, statDef.id);
+        const maxVal = getStatMax(ctx.bundle, player, statDef.id);
+        if (cur < maxVal) {
+          ctx.emit({
+            type: 'statSet',
+            playerId: player.id,
+            stat: statDef.id,
+            value: Math.min(maxVal, cur + 2),
+          });
+          rested = true;
+        }
+      }
+      if (rested) {
+        ctx.emit({
+          type: 'log',
+          playerId: player.id,
+          text: `在「${room.name}」静憩调息，精神与体魄有所恢复。`,
+          style: 'system',
         });
       }
     }

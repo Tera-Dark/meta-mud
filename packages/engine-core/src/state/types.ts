@@ -41,6 +41,9 @@ export interface ActiveDungeonState {
   returnRoomId: Id;
   enteredAtTick: number;
   clearedInRun: boolean;
+  instanceId?: Id;
+  roomItems?: Record<Id, ItemStack[]>;
+  propStates?: Record<Id, Record<string, FlagValue>>;
 }
 
 export interface DungeonRecord {
@@ -120,6 +123,55 @@ export interface CombatState {
   log: CombatLogEntry[];
 }
 
+export interface PvpActionInput {
+  action: 'attack' | 'skill' | 'defend' | 'flee';
+  moveId?: Id;
+}
+
+export interface PvpFighterSnapshot {
+  playerId: Id;
+  name: string;
+  title?: string;
+  weaponType: WeaponType;
+  weaponName: string;
+  skillName?: string;
+  hp: number;
+  maxHp: number;
+  energy: number;
+  maxEnergy: number;
+  attack: number;
+  defense: number;
+  dodge: number;
+  critChance: number;
+  defending: boolean;
+  cooldowns: Record<Id, number>;
+}
+
+export interface PvpReplayFrame {
+  turn: number;
+  actions: Record<Id, PvpActionInput>;
+  steps: CombatExchangeStep[];
+  hpAfter: Record<Id, number>;
+}
+
+export interface PvpBattleState {
+  battleId: Id;
+  roomId: Id;
+  mode: 'spar' | 'real';
+  status: 'pending' | 'active' | 'finished';
+  challengerId: Id;
+  defenderId: Id;
+  createdAtTick: number;
+  turn: number;
+  fighters: Record<Id, PvpFighterSnapshot>;
+  pendingActions: Record<Id, PvpActionInput>;
+  winnerId?: Id;
+  outcomeText?: string;
+  lastExchange: CombatExchangeStep[];
+  log: CombatLogEntry[];
+  replay: PvpReplayFrame[];
+}
+
 export interface PlayerOriginProfile {
   identity?: string;
   originId?: Id;
@@ -161,6 +213,7 @@ export interface PlayerState {
   skills: Record<Id, PlayerSkillRecord>;
   equippedSkills: Record<Id, Id | null>;
   combat: CombatState | null;
+  activePvpBattleId?: Id | null;
   profile?: PlayerOriginProfile;
   afterlife?: AfterlifeState | null;
   realmId?: Id;
@@ -186,6 +239,7 @@ export interface GameState {
   rng: number;
   world: WorldState;
   players: Record<Id, PlayerState>;
+  pvpBattles?: Record<Id, PvpBattleState>;
   /** 跨周目预留区。 */
   legacy: Record<string, unknown>;
 }

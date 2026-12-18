@@ -3,17 +3,20 @@ import type {
   PlayerInventoryView,
   RoomItemView,
   RoomNpcView,
+  RoomPlayerView,
   RoomPropView,
 } from '@mud/engine-core';
 import { formatModifierTags } from '../utils/formatModifiers';
 import { isProtectedQuestItem } from '../utils/itemTags';
 import { ItemTitle } from './ItemTitle';
 import { ModalSheet } from './ModalSheet';
+import { PortraitAvatar } from './PortraitAvatar';
 
 export type EntityModalTarget =
   | { kind: 'npc'; npc: RoomNpcView }
   | { kind: 'prop'; prop: RoomPropView }
-  | { kind: 'item'; item: RoomItemView };
+  | { kind: 'item'; item: RoomItemView }
+  | { kind: 'player'; player: RoomPlayerView };
 
 export interface EntityDetailModalProps {
   target: EntityModalTarget;
@@ -31,6 +34,9 @@ export interface EntityDetailModalProps {
   onUseOn?(itemId: string, targetId: string, targetKind: 'prop' | 'npc'): void;
   onPuzzleStep?(propId: string, step: string): void;
   onPuzzleAnswer?(propId: string, answer: string): void;
+  onInspectPlayer?(targetPlayerId: string): void;
+  onWhisper?(targetPlayerId: string, text: string): void;
+  onChallengePlayer?(targetPlayerId: string, mode: 'spar' | 'real'): void;
 }
 
 /**
@@ -52,8 +58,12 @@ export function EntityDetailModal({
   onUseOn,
   onPuzzleStep,
   onPuzzleAnswer,
+  onInspectPlayer,
+  onWhisper,
+  onChallengePlayer,
 }: EntityDetailModalProps) {
   const [codeAnswer, setCodeAnswer] = useState('');
+  const [whisperText, setWhisperText] = useState('');
   const [feedback, setFeedback] = useState<string | null>(null);
   const [snapshotLog, setSnapshotLog] = useState<string | undefined>(undefined);
   const [hasActed, setHasActed] = useState(false);
@@ -63,10 +73,13 @@ export function EntityDetailModal({
       ? `npc:${target.npc.id}`
       : target.kind === 'prop'
         ? `prop:${target.prop.id}`
-        : `item:${target.item.item}`;
+        : target.kind === 'player'
+          ? `player:${target.player.id}`
+          : `item:${target.item.item}`;
 
   useEffect(() => {
     setCodeAnswer('');
+    setWhisperText('');
     setFeedback(null);
     setSnapshotLog(undefined);
     setHasActed(false);
@@ -382,6 +395,111 @@ export function EntityDetailModal({
               </div>
             )}
           </div>
+        )}
+
+        {liveFeedback && (
+          <p className="entity-modal-feedback" role="status">
+            {liveFeedback}
+          </p>
+        )}
+      </ModalSheet>
+    );
+  }
+
+  if (target.kind === 'player') {
+    const other = target.player;
+    return (
+      <ModalSheet
+        ariaLabel={`${other.name}详情`}
+        title={other.name}
+        badge="同游侠客"
+        className="entity-modal"
+        headerExtra={
+          other.realmName ? (
+            <span className="npc-card-title">{other.realmName}</span>
+          ) : undefined
+        }
+        onClose={onClose}
+      >
+        <div className="online-player-profile-row">
+          {other.portraitPreset && (
+            <PortraitAvatar
+              preset={other.portraitPreset}
+              name={other.name}
+              size="lg"
+            />
+          )}
+          <div className="online-player-meta-list">
+            {other.identity && (
+              <span className="clue-category-tag">身份：{other.identity}</span>
+            )}
+            {other.originName && (
+              <span className="clue-category-tag">出身：{other.originName}</span>
+            )}
+            {other.appearanceName && (
+              <span className="clue-category-tag">
+                容貌：{other.appearanceName}
+              </span>
+            )}
+            {other.activityLabel && (
+              <span className="npc-affinity-badge">
+                状态：{other.activityLabel}
+              </span>
+            )}
+          </div>
+        </div>
+
+        <div className="entity-modal-actions">
+          {onInspectPlayer && (
+            <button
+              type="button"
+              className="btn btn-sm"
+              onClick={() => {
+                recordAction(`正在端详「${other.name}」…`);
+                onInspectPlayer(other.id);
+              }}
+            >
+              端详仪容与装束
+            </button>
+          )}
+          {onChallengePlayer && (
+            <button
+              type="button"
+              className="btn btn-sm btn-primary"
+              onClick={() => {
+                onChallengePlayer(other.id, 'spar');
+                onClose();
+              }}
+            >
+              邀请切磋
+            </button>
+          )}
+        </div>
+
+        {onWhisper && (
+          <form
+            className="puzzle-code-form"
+            onSubmit={(e) => {
+              e.preventDefault();
+              const text = whisperText.trim();
+              if (!text) return;
+              recordAction(`已向「${other.name}」密语传音。`);
+              onWhisper(other.id, text);
+              setWhisperText('');
+            }}
+          >
+            <input
+              type="text"
+              className="text-input"
+              aria-label={`密语${other.name}`}
+              value={whisperText}
+              onChange={(e) => setWhisperText(e.target.value)}
+              placeholder={`向「${other.name}」发送密语…`}
+            />
+            <button type="submit" className="btn btn-sm btn-primary">
+              密语传音
+            </button>
+          </form>
         )}
 
         {liveFeedback && (

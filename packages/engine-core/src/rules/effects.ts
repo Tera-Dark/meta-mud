@@ -392,6 +392,7 @@ export const builtinEffects: Record<string, EffectHandler> = {
       prop: params.prop,
       key: params.key,
       value: params.value as FlagValue,
+      playerId: ctx.playerId,
     });
   },
 
@@ -403,13 +404,19 @@ export const builtinEffects: Record<string, EffectHandler> = {
       typeof params.delta === 'number' && Number.isFinite(params.delta)
         ? params.delta
         : 1;
-    const prev = getPropStateValue(ctx.state, params.prop, params.key);
+    const prev = getPropStateValue(
+      ctx.state,
+      params.prop,
+      params.key,
+      ctx.playerId,
+    );
     const base = typeof prev === 'number' && Number.isFinite(prev) ? prev : 0;
     ctx.emit({
       type: 'propStateSet',
       prop: params.prop,
       key: params.key,
       value: base + delta,
+      playerId: ctx.playerId,
     });
   },
 

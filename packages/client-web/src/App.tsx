@@ -16,7 +16,8 @@ function compileProjectCached(
   projectCompileCache.set(files, result);
   return result;
 }
-import type { GameSession } from './game/GameSession';
+import { OnlineConnectModal } from './components/OnlineConnectModal';
+import type { GameSessionLike } from './game/sessionTypes';
 import {
   type StoredWorldProject,
   listCustomProjects,
@@ -48,7 +49,7 @@ type AppScreen =
   | { kind: 'world-select' }
   | { kind: 'studio'; initialProjectId?: string }
   | { kind: 'slot-select'; bundle: WorldBundle }
-  | { kind: 'game'; bundle: WorldBundle; session: GameSession };
+  | { kind: 'game'; bundle: WorldBundle; session: GameSessionLike };
 
 export interface AppProps {
   worlds?: BuiltinWorld[];
@@ -67,6 +68,7 @@ export function App({ worlds }: AppProps) {
   );
   const isDesktop = useIsDesktop(layoutPref);
   const [screen, setScreen] = useState<AppScreen>({ kind: 'world-select' });
+  const [onlineModalOpen, setOnlineModalOpen] = useState(false);
 
   function toggleLayoutPref() {
     const next: LayoutPreference = isDesktop ? 'mobile' : 'desktop';
@@ -112,12 +114,13 @@ export function App({ worlds }: AppProps) {
     setScreen({ kind: 'slot-select', bundle });
   }
 
-  function handleStartGame(session: GameSession) {
+  function handleStartGame(session: GameSessionLike) {
+    setOnlineModalOpen(false);
     applyTheme(session.bundle.manifest.theme);
     setScreen({ kind: 'game', bundle: session.bundle, session });
   }
 
-  function handleReplaceSession(nextSession: GameSession) {
+  function handleReplaceSession(nextSession: GameSessionLike) {
     setScreen((prev) => {
       if (prev.kind === 'game' && prev.session !== nextSession) {
         prev.session.stop();
@@ -152,6 +155,7 @@ export function App({ worlds }: AppProps) {
           onPick={handlePickWorld}
           layoutPref={layoutPref}
           onToggleLayoutPref={toggleLayoutPref}
+          onOpenOnline={() => setOnlineModalOpen(true)}
           onOpenStudio={(projectId) => {
             applyTheme(undefined);
             setScreen({
@@ -208,6 +212,13 @@ export function App({ worlds }: AppProps) {
             onToggleLayoutPref={toggleLayoutPref}
           />
         </Suspense>
+      )}
+
+      {onlineModalOpen && (
+        <OnlineConnectModal
+          onConnected={handleStartGame}
+          onClose={() => setOnlineModalOpen(false)}
+        />
       )}
     </div>
   );

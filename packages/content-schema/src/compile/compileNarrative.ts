@@ -14,6 +14,7 @@ import { cluesFileSchema } from '../schema/clues';
 import { dialoguesFileSchema } from '../schema/dialogues';
 import { eventsFileSchema } from '../schema/events';
 import { questsFileSchema } from '../schema/quests';
+import { compileInkDialogueFile } from './compileInkDialogue';
 import {
   type CompileContext,
   createRuleCollector,
@@ -27,6 +28,10 @@ export function compileDialogueEntries(
   ctx: CompileContext,
 ): void {
   for (const [file, text] of dialogueEntries) {
+    if (file.toLowerCase().endsWith('.ink')) {
+      compileInkDialogueFile(file, text, ctx);
+      continue;
+    }
     const yamlRes = parseYamlFile(file, text);
     if (yamlRes.errors.length > 0) {
       ctx.errors.push(...yamlRes.errors);

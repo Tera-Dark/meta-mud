@@ -3,13 +3,21 @@ import type {
   CombatChargeState,
   CombatExchangeStep,
   CombatView,
+  PvpReplayFrame,
 } from '@mud/engine-core';
 import { StickFighterSvg, type StickPose } from './StickFighterSvg';
+
+export interface CombatArenaPvpMeta {
+  waitingForOpponent: boolean;
+  replay?: PvpReplayFrame[];
+  outcomeText?: string;
+}
 
 export interface CombatArenaProps {
   combat: CombatView;
   hasAfterlife?: boolean;
   autoFightDefault?: boolean;
+  pvpMeta?: CombatArenaPvpMeta;
   onAttack(): void;
   onUseMove(moveId: string): void;
   onDefend(): void;
@@ -166,6 +174,7 @@ export function CombatArena({
   combat,
   hasAfterlife = false,
   autoFightDefault,
+  pvpMeta,
   onAttack,
   onUseMove,
   onDefend,
@@ -176,9 +185,10 @@ export function CombatArena({
   const isJsdom =
     typeof navigator !== 'undefined' && /jsdom/i.test(navigator.userAgent);
   const [autoFight, setAutoFight] = useState(
-    () => autoFightDefault ?? !isJsdom,
+    () => (pvpMeta ? false : (autoFightDefault ?? !isJsdom)),
   );
   const [beatVersion, setBeatVersion] = useState(0);
+  const [replayOpen, setReplayOpen] = useState(false);
   const logBoxRef = useRef<HTMLDivElement | null>(null);
   const onAttackRef = useRef(onAttack);
   useEffect(() => {
@@ -193,9 +203,10 @@ export function CombatArena({
   }, [combat.log.length]);
 
   const isOngoing = combat.outcome === 'ongoing';
+  const waitingForPvp = Boolean(pvpMeta?.waitingForOpponent);
 
   useEffect(() => {
-    if (!autoFight || !isOngoing) return;
+    if (!autoFight || !isOngoing || pvpMeta) return;
     let intervalId: number | undefined;
     const firstTimer = window.setTimeout(() => {
       onAttackRef.current();
@@ -256,8 +267,9 @@ export function CombatArena({
         ? `${combat.player.name} 与 ${combat.enemy.name} 正在自动交手，可随时插招施放绝学或破招！`
         : `${combat.player.name} 与 ${combat.enemy.name} 摆开架势，一触即发！`;
 
-  const outcomeTitle =
-    combat.outcome === 'victory'
+  const outcomeTitle = !isOngoing && pvpMeta?.outcomeText
+    ? pvpMeta.outcomeText
+    : combat.outcome === 'victory'
       ? combat.mode === 'real'
         ? `激战告捷！你击败了${combat.enemy.name}`
         : `比试胜出！${combat.enemy.name}抱拳认输`
@@ -321,13 +333,19 @@ export function CombatArena({
 
           <div className="combat-header-actions">
             {isOngoing ? (
-              <button
-                type="button"
-                className={autoFight ? 'btn btn-sm btn-primary' : 'btn btn-sm'}
-                onClick={() => setAutoFight((v) => !v)}
-              >
-                {autoFight ? '暂停自动' : '自动交手'}
-              </button>
+              pvpMeta ? (
+                <span className="combat-turn-badge">
+                  {waitingForPvp ? '等待对手' : '请你出招'}
+                </span>
+              ) : (
+                <button
+                  type="button"
+                  className={autoFight ? 'btn btn-sm btn-primary' : 'btn btn-sm'}
+                  onClick={() => setAutoFight((v) => !v)}
+                >
+                  {autoFight ? '暂停自动' : '自动交手'}
+                </button>
+              )
             ) : (
               <span className="combat-turn-badge">战局已定</span>
             )}
@@ -512,10 +530,16 @@ export function CombatArena({
         <div className="combat-controls">
           {isOngoing ? (
             <>
+              {waitingForPvp && (
+                <div className="pvp-waiting-hint" role="status">
+                  已递招静候对手出招，待双方定招后同步结算…
+                </div>
+              )}
               <div className="combat-primary-actions">
                 <button
                   type="button"
                   className="btn btn-primary"
+                  disabled={waitingForPvp}
                   onClick={handleManualAttack}
                 >
                   {combat.playerCharge ? '释放蓄力招式' : '出招过手'}
@@ -523,11 +547,17 @@ export function CombatArena({
                 <button
                   type="button"
                   className="btn"
+                  disabled={waitingForPvp}
                   onClick={handleInterceptDefend}
                 >
                   {combat.playerCharge ? '散势守御' : '调息防御'}
                 </button>
-                <button type="button" className="btn" onClick={onFlee}>
+                <button
+                  type="button"
+                  className="btn"
+                  disabled={waitingForPvp}
+                  onClick={onFlee}
+                >
                   抽身撤退
                 </button>
               </div>
@@ -537,6 +567,7 @@ export function CombatArena({
                   <span className="combat-sub-label">绝招（可随时插招）：</span>
                   {combat.activeMoves.map((move) => {
                     const disabled =
+                      waitingForPvp ||
                       Boolean(combat.playerCharge) ||
                       !move.unlocked ||
                       move.cooldownLeft > 0 ||
@@ -594,6 +625,7 @@ export function CombatArena({
                       key={item.item}
                       type="button"
                       className="btn btn-sm"
+                      disabled={waitingForPvp}
                       onClick={() => handleInterceptItem(item.item)}
                     >
                       服 {item.name} ×{item.count}
@@ -603,19 +635,51 @@ export function CombatArena({
               )}
             </>
           ) : (
-            <div className="combat-outcome-bar">
-              <strong className="combat-outcome-text">{outcomeTitle}</strong>
-              <button
-                type="button"
-                className="btn btn-primary"
-                onClick={onClose}
-              >
-                {combat.outcome === 'defeat' &&
-                combat.mode === 'real' &&
-                hasAfterlife
-                  ? '前往阴司'
-                  : '收剑离场'}
-              </button>
+            <div className="combat-outcome-wrap">
+              <div className="combat-outcome-bar">
+                <strong className="combat-outcome-text">{outcomeTitle}</strong>
+                <div className="combat-outcome-actions">
+                  {pvpMeta?.replay && pvpMeta.replay.length > 0 && (
+                    <button
+                      type="button"
+                      className="btn btn-sm"
+                      onClick={() => setReplayOpen((open) => !open)}
+                    >
+                      {replayOpen ? '收起回放' : `战报回放 (${pvpMeta.replay.length}回)`}
+                    </button>
+                  )}
+                  <button
+                    type="button"
+                    className="btn btn-primary"
+                    onClick={onClose}
+                  >
+                    {combat.outcome === 'defeat' &&
+                    combat.mode === 'real' &&
+                    hasAfterlife
+                      ? '前往阴司'
+                      : '收剑离场'}
+                  </button>
+                </div>
+              </div>
+              {replayOpen && pvpMeta?.replay && (
+                <div className="pvp-replay-panel" aria-label="对决战报回放">
+                  {pvpMeta.replay.map((frame) => (
+                    <div key={frame.turn} className="pvp-replay-frame">
+                      <div className="pvp-replay-turn">
+                        第 {frame.turn} 回合 · 剩余 {Object.values(frame.hpAfter).join(' / ')}
+                      </div>
+                      <div className="pvp-replay-steps">
+                        {frame.steps.map((step, sIdx) => (
+                          <div key={sIdx} className="pvp-replay-line">
+                            {step.actorName}·{step.moveName}
+                            {step.damage > 0 ? `（伤 ${step.damage}）` : ''}
+                          </div>
+                        ))}
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              )}
             </div>
           )}
         </div>

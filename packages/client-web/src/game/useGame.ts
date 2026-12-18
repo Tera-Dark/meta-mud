@@ -1,72 +1,20 @@
 import { useCallback, useRef, useSyncExternalStore } from 'react';
-import {
-  type ActiveDialogueView,
-  type AreaMapView,
-  type ClueView,
-  type CombatView,
-  type DungeonView,
-  type IdleView,
-  type LogEntry,
-  type PlayerView,
-  type QuestView,
-  type RoomView,
-  type SkillView,
-  getAreaMapView,
-  getClueView,
-  getCombatView,
-  getDialogueView,
-  getDungeonView,
-  getIdleView,
-  getPlayerView,
-  getQuestView,
-  getRoomView,
-  getSkillView,
-} from '@mud/engine-core';
-import type { GameSession } from './GameSession';
+import type { GameSessionLike, GameSnapshot } from './sessionTypes';
 
-export interface GameSnapshot {
-  room: RoomView;
-  player: PlayerView;
-  map: AreaMapView;
-  quests: QuestView;
-  clues: ClueView;
-  skills: SkillView;
-  combat: CombatView | null;
-  dialogue: ActiveDialogueView | null;
-  dungeon: DungeonView;
-  idle: IdleView;
-  log: LogEntry[];
-}
-
-function buildGameSnapshot(session: GameSession): GameSnapshot {
-  const playerState = session.engine.state.players[session.playerId];
-  return {
-    room: getRoomView(session.engine, session.playerId),
-    player: getPlayerView(session.engine, session.playerId),
-    map: getAreaMapView(session.engine, session.playerId),
-    quests: getQuestView(session.engine, session.playerId),
-    clues: getClueView(session.engine, session.playerId),
-    skills: getSkillView(session.engine, session.playerId),
-    combat: getCombatView(session.engine, session.playerId),
-    dialogue: getDialogueView(session.engine, session.playerId),
-    dungeon: getDungeonView(session.engine, session.playerId),
-    idle: getIdleView(session.engine, session.playerId),
-    log: playerState ? playerState.log.slice() : [],
-  };
-}
+export type { GameSnapshot } from './sessionTypes';
 
 /**
- * 订阅指定会话的引擎状态变化并返回缓存稳定的画面快照。
+ * 订阅单机或联机会话的状态变化并返回缓存稳定的画面快照。
  */
-export function useGame(session: GameSession): GameSnapshot {
+export function useGame(session: GameSessionLike): GameSnapshot {
   const cacheRef = useRef<{
-    session: GameSession;
+    session: GameSessionLike;
     version: number;
     snapshot: GameSnapshot;
   } | null>(null);
 
   const subscribe = useCallback(
-    (onStoreChange: () => void) => session.engine.subscribe(onStoreChange),
+    (onStoreChange: () => void) => session.subscribe(onStoreChange),
     [session],
   );
 
@@ -81,7 +29,7 @@ export function useGame(session: GameSession): GameSnapshot {
       return cached.snapshot;
     }
 
-    const snapshot = buildGameSnapshot(session);
+    const snapshot = session.getSnapshot();
     cacheRef.current = {
       session,
       version: currentVersion,
@@ -90,5 +38,5 @@ export function useGame(session: GameSession): GameSnapshot {
     return snapshot;
   }, [session]);
 
-  return useSyncExternalStore(subscribe, getSnapshot);
+  return useSyncExternalStore(subscribe, getSnapshot, getSnapshot);
 }

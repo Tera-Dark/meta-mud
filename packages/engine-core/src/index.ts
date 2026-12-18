@@ -102,10 +102,18 @@ export type {
   PlayerSkillRecord,
   PlayerState,
   PlayerStatusRecord,
+  PvpActionInput,
+  PvpBattleState,
+  PvpFighterSnapshot,
+  PvpReplayFrame,
   WorldState,
 } from './state/types';
-export { createNewGame } from './state/newGame';
-export type { NewGameOptions } from './state/newGame';
+export {
+  createInitialWorldState,
+  createNewGame,
+  createPlayerState,
+} from './state/newGame';
+export type { NewGameOptions, NewPlayerOptions } from './state/newGame';
 export { rollBirthStats } from './systems/lifecycle';
 export type { BirthRollResult, RebirthInput } from './systems/lifecycle';
 export {
@@ -138,9 +146,16 @@ export {
   applyPlayerStatus,
   checkActionBlockedByStatus,
   clearPlayerStatus,
+  computeStatusDamageMultiplier,
+  computeStatusReflectRatio,
   expirePlayerStatuses,
   findStatusDef,
+  processStatusTicks,
 } from './systems/status';
+export {
+  DEFAULT_PUBLIC_RESPAWN_TICKS,
+  respawnPublicRoomItems,
+} from './systems/respawn';
 export {
   COMPASS_DIRS,
   DIR_OFFSETS,
@@ -170,6 +185,7 @@ export type {
   RoomExitView,
   RoomItemView,
   RoomNpcView,
+  RoomPlayerView,
   RoomPropActionView,
   RoomPropPuzzleView,
   RoomPropView,
@@ -224,6 +240,7 @@ export {
   enterDungeon,
   findDungeonDef,
   isRoomInDungeonArea,
+  isSameVisibleInstance,
   leaveDungeon,
   resetActiveDungeon,
 } from './systems/dungeon';
@@ -253,7 +270,21 @@ export type {
   CombatFighterView,
   CombatView,
 } from './view/combatView';
-export { applyEvent } from './engine/events';
+export { getPvpView } from './view/pvpView';
+export type {
+  PvpActiveBattleView,
+  PvpInviteView,
+  PvpView,
+} from './view/pvpView';
+export {
+  checkCommandStateGuard,
+  evaluateAccessLock,
+} from './engine/cmdGuard';
+export {
+  applyEvent,
+  getPropStateValue,
+  getRoomStacks,
+} from './engine/events';
 export type { GameEvent } from './engine/events';
 export type {
   CommandContext,
@@ -263,7 +294,11 @@ export type {
   EffectHandler,
   EvalContext,
 } from './engine/context';
-export type { EnginePlugin } from './engine/plugin';
+export type {
+  DamageHookPayload,
+  EngineHooks,
+  EnginePlugin,
+} from './engine/plugin';
 export { Engine } from './engine/engine';
 export type { DispatchResult, EngineOptions } from './engine/engine';
 export { builtinConditions } from './rules/conditions';
@@ -276,14 +311,25 @@ export {
   readFlag,
 } from './rules/exprScope';
 export {
+  PLAYER_SAVE_FORMAT,
   SAVE_FORMAT,
   SAVE_FORMAT_VERSION,
   SaveLoadError,
+  WORLD_SAVE_FORMAT,
+  loadPlayerSave,
   loadSave,
+  loadWorldSave,
+  serializePlayerSave,
   serializeSave,
+  serializeWorldSave,
 } from './save/save';
 export type {
+  LoadPlayerSaveResult,
   LoadSaveResult,
+  LoadWorldSaveResult,
+  PlayerSaveEnvelope,
   SaveEnvelope,
   SaveMeta,
+  SplitSaveMeta,
+  WorldSaveEnvelope,
 } from './save/save';

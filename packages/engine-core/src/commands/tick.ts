@@ -1,6 +1,7 @@
 import type { CommandHandler } from '../engine/context';
 import { processAllPlayersIdleTick } from '../systems/idle';
-import { expirePlayerStatuses } from '../systems/status';
+import { respawnPublicRoomItems } from '../systems/respawn';
+import { expirePlayerStatuses, processStatusTicks } from '../systems/status';
 import { isPositiveInt } from './helpers';
 
 export const tickCommand: CommandHandler = (cmd, ctx) => {
@@ -10,5 +11,9 @@ export const tickCommand: CommandHandler = (cmd, ctx) => {
   }
   ctx.emit({ type: 'timeAdvanced', ticks });
   expirePlayerStatuses(ctx);
+  if (ticks <= 10) {
+    processStatusTicks(ctx);
+    respawnPublicRoomItems(ctx);
+  }
   processAllPlayersIdleTick(ctx);
 };

@@ -7,10 +7,9 @@ import {
 import { getStatMax } from '../systems/stats';
 import type { GameState, PlayerState, WorldState } from './types';
 
-export interface NewGameOptions {
+export interface NewPlayerOptions {
   playerId: string;
   playerName: string;
-  seed: number;
   identity?: string;
   originId?: string;
   talentIds?: string[];
@@ -18,6 +17,11 @@ export interface NewGameOptions {
   appearanceId?: string;
   reincarnationCount?: number;
   deathCount?: number;
+  tick?: number;
+}
+
+export interface NewGameOptions extends NewPlayerOptions {
+  seed: number;
 }
 
 function cloneItemStacks(items: readonly ItemStack[]): ItemStack[] {
@@ -90,13 +94,13 @@ export function seedMissingPropStates(
 }
 
 /**
- * 基于世界包与玩家初始选项创建可 JSON 序列化的全新游戏状态。
+ * 基于世界包与玩家初始选项创建单个可序列化的玩家状态（供单机开局与联机权威服动态建角共用）。
  */
-export function createNewGame(
+export function createPlayerState(
   bundle: WorldBundle,
-  opts: NewGameOptions,
-): GameState {
-  const { manifest, rooms } = bundle;
+  opts: NewPlayerOptions,
+): PlayerState {
+  const { manifest } = bundle;
 
   const hasBirthChoices =
     Boolean(manifest.lifecycle?.birth) ||
@@ -119,6 +123,7 @@ export function createNewGame(
     : undefined;
 
   const startRoom = birth?.startRoom ?? manifest.start.room;
+  const birthTick = opts.tick ?? 0;
 
   const equipment: Record<string, string | null> = {};
   for (const slot of manifest.equipmentSlots) {
@@ -161,14 +166,14 @@ export function createNewGame(
       parts.push(`携带命格：${birth.profile.talentNames.join('、')}`);
     }
     initialLogs.push({
-      tick: 0,
+      tick: birthTick,
       text: `第 ${birth?.profile.reincarnationCount ?? 1} 世「${opts.playerName}」降世（${parts.join('，')}）。`,
       style: 'important',
     });
   }
   if (manifest.onboarding?.introText) {
     initialLogs.push({
-      tick: 0,
+      tick: birthTick,
       text: manifest.onboarding.introText,
       style: 'important',
     });
@@ -220,6 +225,14 @@ export function createNewGame(
     birth ? birth.statOverrides : manifest.start.stats,
   );
 
+  return player;
+}
+
+/**
+ * 构建指定世界包的初始公共世界状态（时钟、全局标记、地面初始物品与物件状态）。
+ */
+export function createInitialWorldState(bundle: WorldBundle): WorldState {
+  const { manifest, rooms } = bundle;
   const roomItems: WorldState['roomItems'] = {};
   for (const [roomId, room] of Object.entries(rooms)) {
     roomItems[roomId] = cloneItemStacks(room.items);
@@ -228,12 +241,24 @@ export function createNewGame(
   const propStates: WorldState['propStates'] = {};
   seedMissingPropStates(bundle, propStates);
 
-  const world: WorldState = {
+  return {
     tick: manifest.time.startHour * manifest.time.ticksPerHour,
     flags: {},
     roomItems,
     propStates,
   };
+}
+
+/**
+ * 基于世界包与玩家初始选项创建可 JSON 序列化的全新游戏状态。
+ */
+export function createNewGame(
+  bundle: WorldBundle,
+  opts: NewGameOptions,
+): GameState {
+  const { manifest } = bundle;
+  const world = createInitialWorldState(bundle);
+  const player = createPlayerState(bundle, opts);
 
   return {
     schemaVersion: 1,

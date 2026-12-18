@@ -1,4 +1,10 @@
-import type { BackdropDef, Id, WeaponType, WorldBundle } from '../content/types';
+import type {
+  BackdropDef,
+  Id,
+  PortraitPresetId,
+  WeaponType,
+  WorldBundle,
+} from '../content/types';
 import {
   getRoomStacks,
   requireItemDef,
@@ -6,9 +12,11 @@ import {
   requireRoom,
 } from '../engine/events';
 import { readFlag } from '../rules/exprScope';
-import type { GameState } from '../state/types';
+import type { GameState, PlayerState } from '../state/types';
 import { groupStacksByItem } from '../systems/inventory';
+import { isSameVisibleInstance } from '../systems/dungeon';
 import { getRoomVisibleNpcs } from '../systems/npcs';
+import { getCurrentRealmDef } from '../systems/progression';
 import { renderTemplate, resolveRoomDescription } from '../systems/template';
 import {
   type StatModifierView,
@@ -106,6 +114,28 @@ export interface RoomPropView {
   puzzle?: RoomPropPuzzleView;
 }
 
+export interface RoomPlayerView {
+  id: Id;
+  name: string;
+  identity?: string;
+  originName?: string;
+  realmName?: string;
+  realmTitle?: string;
+  appearanceId?: Id;
+  appearanceName?: string;
+  portraitPreset?: PortraitPresetId;
+  activityLabel?: string;
+}
+
+function resolvePlayerActivityLabel(player: PlayerState): string | undefined {
+  if (player.afterlife?.active) return '往生境';
+  if (player.combat?.outcome === 'ongoing') return '切磋中';
+  if (player.activeDungeon) return '秘境中';
+  if (player.activeIdle) return '挂机中';
+  if (player.activeDialogue) return '交谈中';
+  return undefined;
+}
+
 export interface RoomView {
   id: Id;
   name: string;
@@ -116,6 +146,7 @@ export interface RoomView {
   exits: RoomExitView[];
   items: RoomItemView[];
   npcs: RoomNpcView[];
+  players: RoomPlayerView[];
   props: RoomPropView[];
   searchable: boolean;
   backdrop?: BackdropDef;
@@ -182,7 +213,7 @@ export function getRoomView(
       if (destHasPuzzle) {
         exitView.hasPuzzle = true;
       }
-      if ((getRoomStacks(src.state, destRoom.id) ?? []).length > 0) {
+      if ((getRoomStacks(src.state, destRoom.id, playerId) ?? []).length > 0) {
         exitView.hasItems = true;
       }
     }
@@ -192,7 +223,7 @@ export function getRoomView(
     exits.push(exitView);
   }
 
-  const roomStacks = getRoomStacks(src.state, room.id) ?? [];
+  const roomStacks = getRoomStacks(src.state, room.id, playerId) ?? [];
   const items: RoomItemView[] = groupStacksByItem(roomStacks).map((stack) => {
     const def = requireItemDef(src.bundle, stack.item);
     return {
@@ -358,6 +389,38 @@ export function getRoomView(
     (room.searchEffects && room.searchEffects.length > 0) || hasSearchEvent,
   );
 
+  const players: RoomPlayerView[] = Object.values(src.state.players)
+    .filter(
+      (other) =>
+        other.id !== playerId &&
+        other.room === room.id &&
+        isSameVisibleInstance(player, other),
+    )
+    .sort((a, b) => a.name.localeCompare(b.name, 'zh-CN'))
+    .map((other) => {
+      const realm = getCurrentRealmDef(src.bundle, other);
+      const appearance = other.appearanceId
+        ? src.bundle.manifest.appearances?.find(
+            (a) => a.id === other.appearanceId,
+          )
+        : undefined;
+      const activityLabel = resolvePlayerActivityLabel(other);
+      return {
+        id: other.id,
+        name: other.name,
+        ...(other.profile?.identity ? { identity: other.profile.identity } : {}),
+        ...(other.profile?.originName
+          ? { originName: other.profile.originName }
+          : {}),
+        ...(realm ? { realmName: realm.name } : {}),
+        ...(realm?.title ? { realmTitle: realm.title } : {}),
+        ...(other.appearanceId ? { appearanceId: other.appearanceId } : {}),
+        ...(appearance ? { appearanceName: appearance.name } : {}),
+        ...(appearance ? { portraitPreset: appearance.preset } : {}),
+        ...(activityLabel ? { activityLabel } : {}),
+      };
+    });
+
   const backdrop = room.backdrop ?? area.backdrop;
   const view: RoomView = {
     id: room.id,
@@ -368,6 +431,7 @@ export function getRoomView(
     exits,
     items,
     npcs,
+    players,
     props,
     searchable,
     ...(backdrop ? { backdrop } : {}),

@@ -72,7 +72,7 @@ export const examineCommand: CommandHandler = (cmd, ctx) => {
     return;
   }
 
-  const roomStacks = getRoomStacks(ctx.state, player.room);
+  const roomStacks = getRoomStacks(ctx.state, player.room, ctx.playerId);
   const onGround = roomStacks ? countItem(roomStacks, target) > 0 : false;
   const inInventory = countItem(player.inventory, target) > 0;
   const isEquipped = Object.values(player.equipment).includes(target);

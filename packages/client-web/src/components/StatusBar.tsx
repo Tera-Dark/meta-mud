@@ -4,8 +4,10 @@ import type {
   ActiveIdleView,
   CombatView,
   PlayerView,
+  PvpInviteView,
   RoomView,
 } from '@mud/engine-core';
+import type { OnlineStatusInfo } from '../game/sessionTypes';
 import type { ActiveChannelState } from '../game/useActionChannel';
 import { PortraitAvatar } from './PortraitAvatar';
 
@@ -18,6 +20,8 @@ export interface StatusBarProps {
   combat?: CombatView | null;
   activeIdle?: ActiveIdleView | null;
   activeDungeon?: ActiveDungeonView | null;
+  onlineStatus?: OnlineStatusInfo;
+  pvpInvites?: PvpInviteView[];
   roomTransitionSeq?: number;
   onCancelChannel?(): void;
   onStopIdle?(): void;
@@ -25,6 +29,8 @@ export interface StatusBarProps {
   onOpenDungeon?(): void;
   onResetDungeon?(): void;
   onLeaveDungeon?(): void;
+  onAcceptPvp?(battleId: string): void;
+  onDeclinePvp?(battleId: string): void;
   onOpenMap(): void;
   onOpenAppearance?(): void;
   onOpenCharacter?(): void;
@@ -49,6 +55,8 @@ export function StatusBar({
   combat = null,
   activeIdle = null,
   activeDungeon = null,
+  onlineStatus,
+  pvpInvites = [],
   roomTransitionSeq = 0,
   onCancelChannel,
   onStopIdle,
@@ -56,6 +64,8 @@ export function StatusBar({
   onOpenDungeon,
   onResetDungeon,
   onLeaveDungeon,
+  onAcceptPvp,
+  onDeclinePvp,
   onOpenMap,
   onOpenAppearance,
   onOpenCharacter,
@@ -328,6 +338,50 @@ export function StatusBar({
           ))}
         </div>
       )}
+      {pvpInvites.length > 0 && (
+        <div className="pvp-invite-strip" role="region" aria-label="切磋邀战通知">
+          {pvpInvites.map((inv) => (
+            <div key={inv.battleId} className="pvp-invite-item">
+              <span>
+                ⚔ 「{inv.fromName}」向你发起
+                {inv.mode === 'real' ? '生死对决' : '比武切磋'}邀请
+              </span>
+              <div className="pvp-invite-actions">
+                {onAcceptPvp && (
+                  <button
+                    type="button"
+                    className="btn btn-xs btn-primary"
+                    onClick={() => onAcceptPvp(inv.battleId)}
+                  >
+                    应战
+                  </button>
+                )}
+                {onDeclinePvp && (
+                  <button
+                    type="button"
+                    className="btn btn-xs"
+                    onClick={() => onDeclinePvp(inv.battleId)}
+                  >
+                    婉拒
+                  </button>
+                )}
+              </div>
+            </div>
+          ))}
+        </div>
+      )}
+      {onlineStatus &&
+        (onlineStatus.connectionState === 'reconnecting' ||
+          onlineStatus.connectionState === 'kicked' ||
+          onlineStatus.connectionState === 'disconnected') && (
+          <div className="online-alert-strip" role="alert">
+            <span>
+              {onlineStatus.connectionState === 'kicked'
+                ? onlineStatus.kickedReason ?? '账号已在别处登录，当前会话已断开。'
+                : '联机连接已中断，正在尝试重新连接服务器…'}
+            </span>
+          </div>
+        )}
     </header>
   );
 }

@@ -2,16 +2,16 @@ import { readFile, readdir, stat } from 'node:fs/promises';
 import * as path from 'node:path';
 import type { WorldFiles } from '../files';
 
-function isYamlFile(name: string): boolean {
+function isWorldScriptFile(name: string): boolean {
   const lower = name.toLowerCase();
-  return lower.endsWith('.yaml') || lower.endsWith('.yml');
+  return lower.endsWith('.yaml') || lower.endsWith('.yml') || lower.endsWith('.ink');
 }
 
 function toPosixPath(relPath: string): string {
   return relPath.split(path.sep).join('/').replace(/\\/g, '/');
 }
 
-async function collectYamlPaths(
+async function collectWorldPaths(
   rootDir: string,
   currentDir: string,
   out: string[],
@@ -20,16 +20,16 @@ async function collectYamlPaths(
   for (const entry of entries) {
     const fullPath = path.join(currentDir, entry.name);
     if (entry.isDirectory()) {
-      await collectYamlPaths(rootDir, fullPath, out);
+      await collectWorldPaths(rootDir, fullPath, out);
     } else if (entry.isFile()) {
-      if (isYamlFile(entry.name)) {
+      if (isWorldScriptFile(entry.name)) {
         out.push(toPosixPath(path.relative(rootDir, fullPath)));
       }
     } else if (entry.isSymbolicLink()) {
       const targetStat = await stat(fullPath);
       if (targetStat.isDirectory()) {
-        await collectYamlPaths(rootDir, fullPath, out);
-      } else if (targetStat.isFile() && isYamlFile(entry.name)) {
+        await collectWorldPaths(rootDir, fullPath, out);
+      } else if (targetStat.isFile() && isWorldScriptFile(entry.name)) {
         out.push(toPosixPath(path.relative(rootDir, fullPath)));
       }
     }
@@ -37,12 +37,12 @@ async function collectYamlPaths(
 }
 
 /**
- * 递归读取世界包目录中的所有 `.yaml` / `.yml` 文件，返回以 `/` 分隔相对路径为键的 `WorldFiles`。
+ * 递归读取世界包目录中的所有 `.yaml` / `.yml` / `.ink` 文件，返回以 `/` 分隔相对路径为键的 `WorldFiles`。
  */
 export async function readWorldDir(dir: string): Promise<WorldFiles> {
   const rootDir = path.resolve(dir);
   const relPaths: string[] = [];
-  await collectYamlPaths(rootDir, rootDir, relPaths);
+  await collectWorldPaths(rootDir, rootDir, relPaths);
   relPaths.sort((a, b) => (a < b ? -1 : a > b ? 1 : 0));
 
   const files: WorldFiles = {};
