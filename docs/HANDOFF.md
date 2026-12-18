@@ -1,11 +1,11 @@
 # 元MUD（Meta-MUD）阶段进度交接单
 
-> **归档日期**：2026-12-16  
-> **当前分支**：`main`（已完成 M1–M13）
+> **归档日期**：2026-12-17  
+> **当前分支**：`main`（已完成 M1–M15）
 
 ---
 
-## 一、已完成里程碑（M1 – M13）
+## 一、已完成里程碑（M1 – M15）
 
 | 里程碑 | 核心成果 | 关键入口 |
 |---|---|---|
@@ -24,27 +24,28 @@
 | **M11 · 行囊分类容量、武学阶级与自动战斗升级** | 行囊装备/药物/杂物分类搜索与软硬容量上限（`inventory`）、武学品阶与参研/演练体系（`skillSystem`）、《放置江湖》式开战自动轮询交手 + 绝招/伤药破招打断与圆体尖肢火柴人挥击反馈 | `packages/engine-core/src/systems/inventory.ts`、`packages/engine-core/src/systems/skills.ts`、`packages/client-web/src/components/StickFighterSvg.tsx` |
 | **M12 · 高频快捷栏直出、战败虚弱惩罚与完整新手教学** | 高频功能置顶与行囊快捷栏配置、实战身陨复活后 10 分钟（600 tick）虚弱状态（全属性 -20%、行为受限 `blockedActions`、郎中诊治驱散）、8 步新手教学与早期晋升指引（试炼小镇主城扩至 12 场景） | `packages/engine-core/src/systems/status.ts`、`packages/client-web/src/components/StatusBar.tsx` |
 | **M13 · AI 实图美术替换、十档男女容貌、独立秘境与挂机锻炼** | 移除全部 SVG 背景与头像并实装 41 张优化 WebP 资产（15 张虚化宣纸背景 + 男女各十档共 20 张立绘 + 6 张特殊/活动预留立绘）、可重置无每日上限独立秘境副本（荒村古刹秘境 / 断剑古冢秘境 + 星辰阁预留）与确定性 tick 挂机锻炼（含读档离线追赶，上限 8 小时 / 28,800 tick） | `packages/engine-core/src/systems/dungeon.ts`、`packages/engine-core/src/systems/idle.ts`、`packages/client-web/src/components/DungeonModal.tsx`、`packages/client-web/src/components/IdleModal.tsx` |
+| **M14 · 多人联机权威底座** | 基于 Node 原生 `node:sqlite` + `ws` 建成 `@mud/server`（注册登录、云端创角、多人同房侠客卡片/私聊/世界聊天、权威世界状态落库、离线挂机结算与顶号处理），前端通过 `GameSessionLike` / `RemoteGameSession` 无缝兼容单机与联机双模式 | `packages/server/src/createServer.ts`、`packages/server/src/world/WorldRuntime.ts`、`packages/client-web/src/game/RemoteGameSession.ts` |
+| **M15-A · 底层框架升级（Tier 1）** | 多人独立副本实例隔离（`instanceId` + 实例级 `roomItems`/`propStates`）、公共主城地上物品周期重生（`systems/respawn.ts`）、`EngineHooks` 管道（`beforeCommand`/`afterEvents`/`onTick`/`modifyDamage`）、状态效果周期 tick/伤害乘区/反震（`systems/status.ts`）、房间行为标签（`safe_zone`/`rest_regen`）与服务端 11 域增量 `statePatch` 同步 | `packages/engine-core/src/engine/plugin.ts`、`packages/engine-core/src/systems/respawn.ts`、`packages/engine-core/src/systems/status.ts`、`packages/server/src/world/WorldRuntime.ts` |
+| **M15-B · 底层框架升级（Tier 2）** | `CmdSet` 统一状态指令守卫与声明式 `evaluateAccessLock`（`engine/cmdGuard.ts`）、双人实时回合制 PVP 对决状态机与确定性 `replay` 战报回放（`systems/pvp.ts` / `view/pvpView.ts` / `CombatArena.tsx`）、弹窗编排抽离 `GameModals.tsx`、修复 960–1179px 窄桌面三栏自适应及 Vite 8 分包优化（主入口降至 456.37 kB） | `packages/engine-core/src/engine/cmdGuard.ts`、`packages/engine-core/src/systems/pvp.ts`、`packages/client-web/src/components/GameModals.tsx`、`packages/client-web/vite.config.ts` |
+| **M15-C · 底层框架升级（Tier 3）** | Ink 风格 `.ink` 分支叙事编译器（支持 Knot、`*`/`+` 选项、`{条件 \| 提示}`、`~` 效果、`-> target`/`-> END` 与交叉引用检查）、服务端零停机热重载 `reloadBundle`（无损迁移世界与在线侠客进度并推送 `worldReloaded`）、`POST /api/worlds/publish` & `/reload` 接口及创世工坊一键「发布联机」/「+ .ink 剧情脚本」 | `packages/content-schema/src/compile/compileInkDialogue.ts`、`packages/server/src/createServer.ts`、`packages/client-web/src/studio/RawYamlEditor.tsx`、`packages/client-web/src/studio/WorldStudioScreen.tsx` |
 
 ---
 
-## 二、当前质量基线（截至 2026-12-16）
+## 二、当前质量基线（截至 2026-12-17）
 
-- **TypeScript 类型检查**：`pnpm typecheck`（`engine-core` / `content-schema` / `client-web` 全部通过）。
-- **单元测试**：`pnpm test` **47 个测试文件全部通过，238 项测试 238/238 通过**（覆盖 M1–M13 引擎、Schema 与 UI 用例，含 `m10ProgressionAppearance`、`m11InventorySkillCombat`、`m12StatusOnboardingWorld`、`m13DungeonIdleAppearance`、`m10UpgradeUi`、`m11UpgradeUi`、`m12QuickbarWeaknessUi`、`m13VisualDungeonIdleUi`）。
+- **TypeScript 类型检查**：`pnpm typecheck`（`engine-core` / `content-schema` / `server` / `client-web` 4 个包全部通过）。
+- **单元测试**：`pnpm test` **55 个测试文件全部通过，259 项测试 259/259 通过**（覆盖 M1–M15 全系列引擎、Schema、联机服务端与前端 UI 用例，含 `m15FrameworkCore`、`m15PvpCmdGuard`、`m15PvpUi`、`m15InkNarrative`、`m15StudioPublishUi`、`multiplayerServer`）。
 - **世界包校验**：
-  - `pnpm validate ../../worlds/sample-town` 通过（`试炼小镇`：20 个房间，22 件物品，含 2 个 4 房独立秘境）；
+  - `pnpm validate ../../worlds/sample-town` 通过（`试炼小镇`：20 个房间，22 件物品）；
   - `pnpm validate ../../worlds/_template` 通过（`规范示范界`：3 个房间，5 件物品）。
-- **生产构建**：`pnpm --filter @mud/client-web build` 通过，产物内置 `dist/assets/backdrops`（15 张 WebP）与 `dist/assets/portraits`（26 张 WebP）。
-- **纯引擎洁癖守卫**：`packages/engine-core/src` 零 `Math.random` / `Date.now` / 定时器 / DOM / 硬编码世界观词汇。
+- **生产构建与分包**：`pnpm --filter @mud/client-web build` 595ms 通过，`dist/assets/index-BWaMC8mZ.js` 为 `456.37 kB`（< 500 kB，零告警；另独立拆分 `vendor-react`、`vendor-schema`、`GameScreen`、`WorldStudioScreen` 及 `dist/assets/backdrops`、`dist/assets/portraits` 41 张 WebP）。
+- **纯引擎洁癖守卫**：`packages/engine-core/src` 零第三方运行时依赖，零 `Math.random` / `Date.now` / 定时器 / DOM / 硬编码世界观词汇。
 - **CI 自动化闸门**：[deploy-pages.yml](../.github/workflows/deploy-pages.yml) 已覆盖 `typecheck`、纯引擎红线扫描、`pnpm test`、`pnpm validate` 与生产构建。
-- **已知界面观察**：约 954px 窄桌面预览窗格下，三栏指挥台右侧查验区最右边缘存在约 20–30px 轻度裁切；常规桌面宽屏（如 1440px）正常。
 
 ---
 
 ## 三、后续演进方向
 
-1. 优化 `960–1180px` 中等桌面宽屏三栏右栏自适应空间，并实装星辰阁活动副本（`dungeon.star_pavilion`）与门派剧情纵深。
-2. 补充全新原创世界观剧本包（如赛博/修仙/古龙悬疑模板）上架 `worlds/` 并通过 `创世工坊` 实操打磨。
-3. 探索多人联网后端架构：基于 `@mud/engine-core` 已有纯事件驱动状态机，接入 WebSocket 房间同步与权威服务端校验。
-4. 增加创世工坊项目一键打包导出标准 `worlds/<id>/` 多文件 `.zip` 下载能力。
-5. 进一步拆分 `client-web` 入口包中的 `@mud/content-schema`（`yaml` / `zod`）至工坊或异步加载路径，压低 `index-*.js` 体积至 500 kB 警告线以下。
+1. 实装星辰阁活动副本（`dungeon.star_pavilion`）与更多门派剧情纵深（可用 `.ink` 剧情脚本与 YAML 组合创作）。
+2. 补充全新原创世界观剧本包（如赛博/修仙/古龙悬疑模板）上架 `worlds/` 并通过 `创世工坊` 一键发布至联机服。
+3. 增加创世工坊项目一键打包导出标准 `worlds/<id>/` 多文件 `.zip` 下载能力。

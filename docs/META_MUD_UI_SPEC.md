@@ -18,10 +18,10 @@
 - **第一行（活动状态横幅）**：闲置时显示 `闲庭信步 · 区域·场景` 及右对齐时辰与货币；动作读条时自动变为实时进度条 + 剩余秒数 + `取消` 按钮；切磋/对话/蓄力期同步展示蓄力名称与抗打断阈值。
 - **第二行（身份与位置）**：侠客名 + 可点击打开区域全图的位置胶囊按钮。
 - **第三行（分色三列资源条）**：按序对应血/生命（朱砂 `--status-crimson`）、内力/法力/能量（松烟翠 `--status-jade`）、精力/耐力（古铜金 `--status-ochre`），单行紧凑对齐。
-- **并行状态扩展区**：状态栏支持并存三个独立语义区域——异常/增益状态胶囊（`aria-label="异常与增益状态"`，如复活虚弱倒计时）、挂机进度条（含一键收功）以及独立秘境标识条（`aria-label="秘境标识"`，含一键撤离与重置）。
+- **并行状态扩展区**：状态栏支持并存四个独立语义区域——异常/增益状态胶囊（`aria-label="异常与增益状态"`，如复活虚弱倒计时）、挂机进度条（含一键收功）、独立秘境标识条（`aria-label="秘境标识"`，含一键撤离与重置）以及联机切磋邀战通知栏（`aria-label="切磋邀战通知"`，支持一键「应战」/「婉拒」）。
 
 ### 双端响应式布局与空间动效标准
-- **双端布局（[useViewportMode.ts](../packages/client-web/src/game/useViewportMode.ts)）**：视口 `>= 960px` 自动切换为电脑横屏三栏指挥台（左 [DesktopCommandRail.tsx](../packages/client-web/src/components/DesktopCommandRail.tsx) + 中三段主场景 + 右 `1–6` 常驻系统查验区），顶栏保留一键互切按钮；支持 `WASD` / 方向键走图、`F` 搜寻、`L` 环顾、`M` 全图、`1–6` 切页（[useDesktopHotkeys.ts](../packages/client-web/src/game/useDesktopHotkeys.ts)，打开模态弹窗时自动屏蔽不穿透）。
+- **双端布局（[useViewportMode.ts](../packages/client-web/src/game/useViewportMode.ts)）**：视口 `>= 960px` 自动切换为电脑横屏三栏指挥台（左 [DesktopCommandRail.tsx](../packages/client-web/src/components/DesktopCommandRail.tsx) + 中三段主场景 + 右 `1–6` 常驻系统查验区），并在 `960–1179px` 窄桌面与 `>= 1180px` 宽屏区间采用自适应网格列宽防止右栏裁切；顶栏保留一键互切按钮；支持 `WASD` / 方向键走图、`F` 搜寻、`L` 环顾、`M` 全图、`1–6` 切页（[useDesktopHotkeys.ts](../packages/client-web/src/game/useDesktopHotkeys.ts)，打开模态弹窗时自动屏蔽不穿透）。
 - **桌面端去重**：桌面端左栏已常驻「江湖追踪」引导卡（附「跳过引导」），主场景中隐藏内联 `OnboardingBanner`；左栏顶排工具条（全图/脚本/手册）与下方快捷网格互不重复。
 - **空间移动与交互动效（[motion.css](../packages/client-web/src/theme/styles/motion.css) + [useRoomTransition.ts](../packages/client-web/src/game/useRoomTransition.ts)）**：移动切换房间触发方向感知入场、罗盘镜头推入与中心落位脉冲、受阻出口轻震、到达微标（`+ 抵「地名」`）及新日志滑入高光，并全面兼容 `prefers-reduced-motion`。
 
@@ -36,11 +36,11 @@
    - 弹窗卡 `.modal-sheet` 顶部带 `3px solid var(--accent)` 印章色顶条与 `180ms` 展开微动效（`modalUnfurl`），自带打开自动聚焦、Tab 焦点循环陷阱与关闭还原触发焦点；
    - 统一支持 **`Escape` 键关闭**、**点击遮罩外区关闭** 与右上角「关闭」按钮；[QuickBarEditor.tsx](../packages/client-web/src/components/QuickBarEditor.tsx) 同样通过 `ModalSheet` 渲染并按玩家当前行囊过滤可用道具防剧透。
 2. **实体交互弹窗（[EntityDetailModal.tsx](../packages/client-web/src/components/EntityDetailModal.tsx)）**
-   - 分别承担 **人物（NPC）**、**机关/物件（Prop）** 与 **地面物品（Item）** 的完整交互；
-   - 弹窗内触发 **「交谈」「买卖交易」「切磋武艺」「出手较量」** 时，先自动关闭实体弹窗，再无缝切入对应的对话/商铺/比斗专题弹窗，**杜绝双层弹窗重叠**；
-   - 触发 **「端详」「赠予」「出示」「机关交互」「解谜试答」** 等不切屏操作时，在当前弹窗底部 `role="status"` 区域实时回显最新引擎见闻日志便于连续交互，并在赠送列表自动屏蔽关键道具。
-3. **专题功能弹窗（单层 `ModalSheet` 承载）**
-   - [AppearanceModal.tsx](../packages/client-web/src/components/AppearanceModal.tsx)（全部 / 男侠十档 / 女侠十档 / 特殊限定四类页签，与创角页 [OriginCreationForm.tsx](../packages/client-web/src/components/OriginCreationForm.tsx) 性别联动）、[DungeonModal.tsx](../packages/client-web/src/components/DungeonModal.tsx)（独立副本进入 / 重置 / 首通奖励预览）与 [IdleModal.tsx](../packages/client-web/src/components/IdleModal.tsx)（挂机锻炼选择与周期收益预览）。
+   - 分别承担 **人物（NPC）**、**机关/物件（Prop）**、**地面物品（Item）** 与 **同房在线侠客（Player）** 的完整交互；
+   - 弹窗内触发 **「交谈」「买卖交易」「切磋武艺」「出手较量」「邀请切磋」** 时，先自动关闭实体弹窗，再无缝切入对应的对话/商铺/比斗专题弹窗，**杜绝双层弹窗重叠**；
+   - 触发 **「端详」「赠予」「出示」「机关交互」「解谜试答」「端详仪容与装束」「密语传音」** 等不切屏操作时，在当前弹窗底部 `role="status"` 区域实时回显最新引擎见闻日志便于连续交互，并在赠送列表自动屏蔽关键道具。
+3. **专题功能弹窗（[GameModals.tsx](../packages/client-web/src/components/GameModals.tsx) 统一挂载单层 `ModalSheet`）**
+   - 统一收口全图、脚本抽屉、指令手册、快捷功架编排、商铺、[AppearanceModal.tsx](../packages/client-web/src/components/AppearanceModal.tsx)（全部 / 男侠十档 / 女侠十档 / 特殊限定四类页签，与创角页 [OriginCreationForm.tsx](../packages/client-web/src/components/OriginCreationForm.tsx) 性别联动）、[DungeonModal.tsx](../packages/client-web/src/components/DungeonModal.tsx)（独立副本进入 / 重置 / 首通奖励预览）、[IdleModal.tsx](../packages/client-web/src/components/IdleModal.tsx)（挂机锻炼选择与周期收益预览）、[CombatArena.tsx](../packages/client-web/src/components/CombatArena.tsx)（PvE 自动交手与联机双人实时 PVP 回合等待/战报回放）、[AfterlifeModal.tsx](../packages/client-web/src/components/AfterlifeModal.tsx) 以及联机大厅 [OnlineConnectModal.tsx](../packages/client-web/src/components/OnlineConnectModal.tsx)。
 
 ---
 
@@ -138,5 +138,5 @@ theme:
    - `数值与地府`：通用属性公式、轮回司诞生与往生配置；
    - `地图拓扑`：2D 拓扑节点画布 + 八方向/上下一键新建双向相连房间 + 人物/物品挂载；
    - `物品装备` / `人物NPC` / `武学流派` / `剧情事件`：全量可视化编辑与蓄力/读条配置；
-   - `YAML扩展`：任意新建多文件 `.yaml`（如 `maps/dlc.yaml`、`items/legendary.yaml`）并实时接入 `compileWorld` 逐项中文校验，通过后点击「一键试玩 ▶」即刻入界游玩。
+   - `YAML / Ink 扩展`：通过 [RawYamlEditor.tsx](../packages/client-web/src/studio/RawYamlEditor.tsx) 任意新建多文件 `.yaml`（如 `maps/dlc.yaml`、`items/legendary.yaml`）或 Ink 风格分支叙事脚本 `dialogues/*.ink`（一键「+ .ink 剧情脚本」），并实时接入 `compileWorld` 逐项中文校验；校验通过后可点击「一键试玩 ▶」单机入界，或点击「发布联机」将当前项目零停机发布/热更新至 `@mud/server`。
 

@@ -34,6 +34,7 @@
 | 构建前端 | `pnpm --filter @mud/client-web build` |
 | 校验世界包 | `pnpm validate ../../worlds/sample-town` / `pnpm validate ../../worlds/_template` |
 | 本地开发 | `pnpm dev` |
+| 启动联机服 | `pnpm dev:server`（端口 `3001`） |
 
 ---
 
@@ -43,7 +44,7 @@
 - **Vite 相对路径**：[vite.config.ts](packages/client-web/vite.config.ts) 已配置 `base: './'`，用于兼容 GitHub Pages 子路径 `/meta-mud/` 与本地预览，切勿改回根绝对路径 `/` 导致 Pages 资源 404。
 - **测试环境与动作读条**：`GameScreen` 在 `jsdom` 下默认跳过真实计时读条以防旧测试超时；若要在单测中验证真实读条进度条，请显式传入 `enableActionChannel={true}`。涉及 `SlotSelect` 或 `worldProjectStore` 的单测文件顶部须导入 `import 'fake-indexeddb/auto';` 并在 `beforeEach` 调用 `clear()`。
 - **美术资产与相对路径**：场景背景与角色立绘严禁回退为手写 `<svg>`；`packages/client-web/public/assets/` 下所有 `.webp` 资源须统一经 [assetUrl.ts](packages/client-web/src/utils/assetUrl.ts)（基于 `import.meta.env.BASE_URL`）引用。
-- **Schema 依赖与单测/语义隔离**：`backdropKindSchema`/`backdropSchema` 须留在 `packages/content-schema/src/schema/manifest.ts` 防止与 `map.ts` 产生 ESM 循环依赖；调用 `debug.*` 指令的单测须传 `new Engine(world, { debug: true })`；`StatusBar.tsx` 中 `aria-label="秘境标识"` 须与 `aria-label="异常与增益状态"` 保持独立容器。
+- **Schema 依赖与单测/语义隔离**：`backdropKindSchema`/`backdropSchema` 须留在 `packages/content-schema/src/schema/manifest.ts` 防止与 `map.ts` 产生 ESM 循环依赖；调用 `debug.*` 指令的单测须传 `new Engine(world, { debug: true })`；`StatusBar.tsx` 中 `aria-label="秘境标识"`、`aria-label="异常与增益状态"` 与 `aria-label="切磋邀战通知"` 须保持独立容器；主界面弹窗统一挂载于 [GameModals.tsx](packages/client-web/src/components/GameModals.tsx) 且严禁双层叠窗；`packages/server/data/` 下 SQLite 运行数据禁止提交入库。
 
 ---
 
@@ -52,6 +53,7 @@
 | 关注主题 | 目标文档 |
 |---|---|
 | UI 三段式布局、弹窗栈、L0–L5 令牌、轮回规范与创世工坊架构 | [docs/META_MUD_UI_SPEC.md](docs/META_MUD_UI_SPEC.md) |
-| M1–M13 完成清单、测试基线、已知优化项与演进方向 | [docs/HANDOFF.md](docs/HANDOFF.md) |
+| 多人联机服 API、环境变量与零停机热重载运维 | [docs/MULTIPLAYER_SERVER.md](docs/MULTIPLAYER_SERVER.md) |
+| M1–M15 完成清单、测试基线与演进方向 | [docs/HANDOFF.md](docs/HANDOFF.md) |
 | 新建世界观包目录复制与校验步骤 | [worlds/_template/README.md](worlds/_template/README.md) |
 | 初始引擎核心设计规范 | [docs/superpowers/specs/2026-12-12-meta-mud-engine-design.md](docs/superpowers/specs/2026-12-12-meta-mud-engine-design.md) |

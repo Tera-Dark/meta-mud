@@ -11,7 +11,7 @@
    - `terms`（重命名“人物 / 气血 / 银两 / 武学 / 行囊”等概念以贴合你的世界观）
    - `stats`（复用 `primary / vital / combat / progression / economy` 五组结构）
    - 模板 `world.yaml` 同时预置了 `progression`（境界）、`appearances`（容貌）、`inventory`（行囊容量）、`skillSystem`（武学品阶）、`statusEffects`（状态效果）与 `idleActivities`（挂机活动），并可按需增配 `dungeons` 与 `isDungeon: true` 独立副本地图
-3. 在 `maps/core.yaml`、`items/core.yaml`、`npcs/core.yaml`、`skills/core.yaml`、`dialogues/core.yaml`、`quests/core.yaml`、`clues/core.yaml`、`events/core.yaml` 中扩充你的剧情与内容。剧情或解谜用关键道具请在 `tags` 中加入 `关键道具`，前端会自动禁止误丢弃与误赠予。
+3. 在 `maps/core.yaml`、`items/core.yaml`、`npcs/core.yaml`、`skills/core.yaml`、`dialogues/core.yaml`、`quests/core.yaml`、`clues/core.yaml`、`events/core.yaml` 中扩充你的剧情与内容；`dialogues/` 目录也支持直接编写 Ink 风格 `.ink` 分支叙事脚本（通过 `=== 节点 ===` 与 `*`/`+` 选项组织多分支对话）。剧情或解谜用关键道具请在 `tags` 中加入 `关键道具`，前端会自动禁止误丢弃与误赠予。
 4. 在仓库根目录执行校验命令确认零报错：
 
 ```powershell
